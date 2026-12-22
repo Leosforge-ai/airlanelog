@@ -100,13 +100,21 @@ Aircraft or type changes end a segment. For gaps longer than 45 minutes,
 test flight continuity directly. Both observations must be airborne, at
 least 1,000 ft barometric altitude and outside the stop condition. Reject
 conflicting observed callsigns. A missing callsign across a UTC boundary
-is inconclusive. Use great-circle displacement divided by elapsed time.
+is inconclusive. Since Bronze can forward-fill a stale callsign, compare
+the preceding value both with the resumed value and with the last
+nonempty value in the first five minutes after coverage returns.
+Use great-circle displacement divided by elapsed time.
 For the turboprops in `tracks.TURBOPROPS`, accept 100–750 km/h for up to
 8 hours. For jets, accept 150–1,150 km/h for up to 18 hours. These broad
 diagnostic limits allow long oceanic sectors and reject near-stationary
 returns. They are provisional, especially for strong winds and detours.
 Retain both sides of long gaps for this check instead of discarding the
 first new observation as a spike. No caller-supplied oceanic mask is needed.
+If several individually credible bridges produce a chain longer than the
+same duration envelope measured from first to last airborne observation,
+undo the long bridge with the lowest implied speed and check each side
+again. Flag the split as `CHAIN_DURATION`. Never split an uninterrupted
+sequence on this test. Extremely long services may still be fragmented.
 
 Record each separation above 300 s within a leg in `gap_durations_s`,
 `gap_count` and the `GAP_BRIDGED` flag. `max_gap_s` is the maximum sample
@@ -115,8 +123,7 @@ uses barometric altitude minus field elevation without QNH correction.
 Do not extrapolate climb or descent to an airport. Endpoint inference
 and reporting scope await owner decisions. The global 15% gate stands.
 
-A single day cannot prove truncation. Mark an
-open edge when the airborne segment lacks a ground endpoint and starts or
+A single day cannot prove truncation. Mark an open edge when the airborne segment lacks a ground endpoint and starts or
 ends within 45 minutes of the missing partition.
 
 Require two airborne observations. Departure and arrival are the first
@@ -145,8 +152,7 @@ or timestamps. Above 5%, use INCOMPLETE_TRACK. `gap_interpolated_pct`
 measures elapsed time covered by long bridges or touching repaired pings,
 counting each interval once.
 
-Subdivide airborne intervals into equal steps
-of at most 120 s, interpolating midpoint TAS and altitude. For gaps above
+Subdivide airborne intervals into equal steps of at most 120 s, interpolating midpoint TAS and altitude. For gaps above
 300 s generate great-circle midpoints, assume level flight, and record
 the percentage of elapsed airborne time bridged. Coordinates are transient.
 The flow model uses flight conditions only. Surface fuel uses observed

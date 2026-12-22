@@ -157,6 +157,53 @@ def continuity_issue(df):
     )
 
 
+def limit_chains(frame):
+    """Undo the least plausible bridge when a chain exceeds the transit envelope.
+
+    A ground turnaround or callsign change may itself be unobserved. Several
+    credible individual gaps can then create a physically implausible flight.
+    Never cut a continuous series or use surface waiting time as flight time.
+    """
+    air = (
+        frame.filter(~c("is_on_ground"))
+        .group_by("leg")
+        .agg(
+            c("idx").first().alias("start"),
+            c("idx").last().alias("end"),
+            c("type").first().is_in(TURBOPROPS).alias("prop"),
+            (c(T).last() - c(T).first()).alias("span"),
+        )
+        .filter(c("span") > 8 * 3600000)
+    )
+    if not air.height:
+        return frame
+    t, dt, lat, lon = [frame[name].to_numpy() for name in (T, "dt_s", "lat", "lon")]
+    undo = np.zeros(frame.height, dtype=bool)
+    for _, start, end, prop, _ in air.iter_rows():
+        limit = (8 if prop else 18) * 3600000
+        pending = [(start, end)]
+        while pending:
+            a, b = pending.pop()
+            if t[b] - t[a] <= limit:
+                continue
+            idx = a + 1 + np.flatnonzero(dt[a + 1 : b + 1] > 2700)
+            if not len(idx):
+                continue
+            speeds = distance(lat[idx - 1], lon[idx - 1], lat[idx], lon[idx]) / dt[idx]
+            cut = int(idx[speeds.argmin()])
+            undo[cut] = True
+            pending.extend([(a, cut - 1), (cut, b)])
+    if not undo.any():
+        return frame
+    return frame.with_columns(
+        (c("leg") + pl.Series(undo).cum_sum()).alias("leg"),
+        pl.when(pl.Series(undo))
+        .then(pl.lit("CHAIN_DURATION"))
+        .otherwise(c("split_reason"))
+        .alias("split_reason"),
+    )
+
+
 def split(df, db, digest, path):
     """Cut on extended stops or when adjacent observations contradict continuity."""
     df = df.with_row_index("idx")
@@ -168,13 +215,28 @@ def split(df, db, digest, path):
     ).fill_null(False)
     df = df.with_columns(stop.alias("stop"))
     long_gap = c("dt_s") > 2700
+    # Bronze forward-fills sparse callsigns. A first post-gap value may
+    # still belong to the previous flight until the first new snapshot.
+    df = df.with_columns(long_gap.fill_null(True).cum_sum().alias("piece"))
+    resumed = (
+        c("flight")
+        .filter(c(T) <= c(T).first() + 300000)
+        .drop_nulls()
+        .last()
+        .over("piece")
+    )
+    changed = (resumed != c("flight").shift()).fill_null(False)
     reason = (
         pl.when(c("dt_s").is_null())
         .then(pl.lit("WINDOW_START"))
         .when(c("type") != c("type").shift())
         .then(pl.lit("TYPE_CHANGE"))
         .when(long_gap)
-        .then(continuity_issue(df))
+        .then(
+            pl.coalesce(
+                continuity_issue(df), pl.when(changed).then(pl.lit("CALLSIGN_CHANGE"))
+            )
+        )
         .otherwise(None)
     )
     df = df.with_columns(reason.alias("boundary")).with_columns(
@@ -192,12 +254,14 @@ def split(df, db, digest, path):
         )
     )
     cut = c("gap") | (c("later") & ~c("later").shift(fill_value=False))
-    return df.with_columns(
-        cut.cum_sum().alias("leg"),
-        pl.when(cut)
-        .then(c("boundary").fill_null("AIRPORT_DWELL"))
-        .otherwise(None)
-        .alias("split_reason"),
+    return limit_chains(
+        df.with_columns(
+            cut.cum_sum().alias("leg"),
+            pl.when(cut)
+            .then(c("boundary").fill_null("AIRPORT_DWELL"))
+            .otherwise(None)
+            .alias("split_reason"),
+        )
     )
 
 

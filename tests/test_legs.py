@@ -427,3 +427,37 @@ def test_regional_breakdown_includes_unsnapped_without_inference(tmp_path):
         assert db.execute(
             "SELECT measured_value,passed FROM control.fuel_qa WHERE gate_id=2"
         ).fetchall() == [(50, False)]
+
+
+def test_stale_callsign_and_implausible_chain(tmp_path):
+    with duckdb.connect() as db:
+        qa.apply_schema(db)
+        load.load_airports(db, AIRPORTS)
+        df = pl.DataFrame(
+            {
+                "type": ["A320"] * 6,
+                "aircraft_sk": [1] * 6,
+                "flight": ["DLH123", "DLH123", "DLH456", "DLH456", "DLH456", "DLH456"],
+                "lat": [0.0] * 6,
+                "lon": [0.0, 12.0, 12.1, 50.0, 70.0, 112.0],
+                "ts_epoch_ms": [0, 7200000, 7260000, 32460000, 57660000, 82860000],
+                "dt_s": [None, 7200, 60, 25200, 25200, 25200],
+                "is_on_ground": [False] * 6,
+                "alt_baro_ft": [30000] * 6,
+            }
+        )
+        result = tracks.split(
+            df,
+            db,
+            load.airports_mod.reference_for(AIRPORTS)["sha256"],
+            tmp_path / "p.parquet",
+        )
+        assert result["leg"].to_list() == [1, 2, 2, 2, 3, 3]
+        assert result["split_reason"].to_list() == [
+            "WINDOW_START",
+            "CALLSIGN_CHANGE",
+            None,
+            None,
+            "CHAIN_DURATION",
+            None,
+        ]
