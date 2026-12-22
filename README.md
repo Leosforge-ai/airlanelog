@@ -142,11 +142,14 @@ src/airlanelog/ingest.py      One-day CLI, Silver mapping and Bronze writer
 src/airlanelog/seeds/         Commercial types, operators, exclusions and priors
 src/airlanelog/reference/     OurAirports, OpenFlights, DESNZ and GLEC loaders
 sql/04_legs.sql               Silver and fuel fact writes
+sql/05_emissions.sql          Emissions, allocation, DESNZ comparison and fallback rows
 src/airlanelog/_unique.c      Duplicate-key fast path
 src/airlanelog/tracks.py      Signal cleaning, resampling, splits and snapping
 src/airlanelog/regions.py     Diagnostic continent grouping for gate 2
 src/airlanelog/legs.py        Local window and diagnostic outputs
 src/airlanelog/fuel.py        Isolated OpenAP worker and interval integration
+src/airlanelog/emissions.py   Runs the M5 SQL for one staged calculation
+tests/test_emissions.py       Allocation, RFI, fallback and Gold flag tests
 tests/test_legs.py            Geometry, midnight, gaps and numerical tests
 src/airlanelog/qa.py          Schema, manifest import and transactional QA
 tests/test_import.py          Import isolation test

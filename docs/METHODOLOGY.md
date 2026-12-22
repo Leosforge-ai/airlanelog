@@ -177,3 +177,47 @@ Incomplete inputs and nonfinite model outputs also take this path.
 No emissions are computed here. Future `pax_kg`, `belly_kg`, `total_kg`
 all measure WTW kg CO2e excluding RF. They represent the passenger share,
 cargo share and combined amount under the same allocation rule.
+
+
+## M5 implementation choices and limits
+
+**Factor sets.** The primary set is ISO 14083/CORSIA jet kerosene constants
+(`seeds/iso14083_corsia.toml`): lower heating value, the CORSIA combustion
+CO2 factor and the CORSIA baseline life cycle value. Upstream kg per kg is
+derived, not typed. The set is loaded unverified, covers CO2 only and is
+**not** GLEC-verified. GLEC rows load only through `verify_glec_source`, stay
+unverified until the owner checks them against the PDF, and never replace
+the primary set silently. DESNZ is a separate comparator and the only set
+that is currently verified.
+
+**Scenario.** Allocation uses the `mid` fuel scenario (trip plus taxi). Low
+and high stay in the fuel fact. This keeps one comparison row per leg and
+prevents a leg from being counted three times in Gold.
+
+**Allocation.** `total_kg` is the leg's WTW no-RF amount. `belly_kg =
+total_kg x cargo / mass`, `pax_kg = total_kg - belly_kg`, so they balance
+exactly. Equal mass counts 100 kg per passenger and the cargo. The ICAO
+rule adds 50 kg for each installed seat to the denominator and gives it to
+the passenger side. Dedicated freighters put 100% on cargo. Seats come from
+the type registry prior. Passengers are `round(load factor x seats)`. Cargo
+and load factor come from `dim_allocation_load_prior`, which holds reviewed
+priors with a source, or observed values. No prior means `load_basis =
+MISSING`, NULL splits and NULL intensities, never zero, and gate 3 blocks the
+run. Freight activity uses the great-circle distance without a detour
+uplift or distance adjustment factor (GLEC pages 21 to 22 and 94 are not
+applied). Intensities are labelled modelled in Gold.
+
+**RF.** Only rows whose factor is verified and carries a combustion CO2
+mass receive with-RF columns, by `ttw_with_rf = ttw_no_rf + 0.7 x ttw_co2`.
+WTT and CH4/N2O are unchanged. Non-RF columns are never overwritten.
+
+**Distance fallback.** Where no fuel number exists (`DISTANCE`), only
+dedicated freighters with a cargo prior get a DESNZ tonne.km row, for the
+domestic and non-UK bands. Those rows use the published total as is, are
+non-normative, are stored beside the comparison and never reach Gold's
+primary views. UK short-haul and long-haul bands lack a verified
+boundary, and DESNZ passenger factors are not loaded, so those legs get no
+emissions row and are counted as missing in `gold.mart_run_coverage`.
+
+**Fuel class.** `EXACT`, `SYNONYM` and `SURROGATE` describe the OpenAP
+match. Calibrated medians and distance rows are `FALLBACK`.

@@ -233,3 +233,17 @@ continent is returned. A leg belongs to EU, NA or another continent when
 both ends have that label, otherwise INTERREGIONAL or UNKNOWN. These are
 geographical groups, independent of EU membership. GLOBAL includes them
 all. Publication still requires the unchanged global gate.
+
+
+### M5 emissions and allocation
+
+[`05_emissions.sql`](../src/airlanelog/sql/05_emissions.sql) runs once for a
+staged calculation through `airlanelog.emissions.calculate`. It writes the
+`mid` scenario only: one normative row per leg, rule and the primary factor,
+and separate non-normative rows for DESNZ and any comparator. Allocation
+adds `fuel_model_class`, `load_basis`, `load_prior_ref`, `cargo_kg`,
+`distance_km`, `pax_km` and modelled intensities. `dim_allocation_load_prior`
+holds reviewed priors. Gold gains `mart_leg_flags_current`, three daily
+aggregates by operator, route and type, and `mart_run_coverage`. Each
+carries the shares of fuel classes, assumed loads and unverified factors,
+and none carries an aircraft key beyond the existing leg views.

@@ -190,3 +190,27 @@ flights. The revised checks keep these boundaries when continuity fails.
 Using the review's class lists, narrowbody legs per active aircraft-day
 fell from 4.53 to 3.90 and widebody from 4.07 to 2.08. Endpoint inference
 and reporting scope remain owner decisions.
+
+## M5 emissions diagnostic run (18 December window)
+
+Build on 2026-12-17 to 19 Bronze, central day 2026-12-18, 39,821 legs,
+`make test` 113 passed. Primary factor ISO 14083/CORSIA (unverified, not
+GLEC-verified), DESNZ as the isolated comparator. The run ended `QA_FAILED`
+and nothing was published.
+
+| Gate | Result |
+| --- | --- |
+| 1, 4, 5, 10 to 14 | passed |
+| 2 | **blocked**, 45.02% unknown (Europe 16.75%, North America 16.05%) |
+| 3 | **blocked**, 125,168 rows have no load prior, so pax and belly are NULL |
+| 6 | passed, DESNZ parity 0.111% |
+| 7 | passed, 0.38% unconverged or capped (was 13.63%) |
+| 8 | passed, no freight activity without loads |
+| 9 | 24 hours |
+
+32,971 legs have a fuel number: 17,862 exact and 15,109 synonym OpenAP
+matches. 6,850 legs are distance fallbacks without a number and have no
+emissions (no passenger distance factors, no load priors). The 32,971
+legs with fuel total 1,331.5 kt WTW no-RF on 347.1 kt of fuel. Per-passenger-km and per-tonne-km
+intensities stay NULL until load priors exist. A GLEC-style WTW on the same fuel
+differs by 0.1%. See [the owner checklist](docs/OWNER_CHECKLIST_M5.md).
