@@ -458,3 +458,21 @@ def test_airport_refresh_keeps_referenced_geometry_and_exposes_new_snapshot(
     """,
         [airports.reference_for(updated)["sha256"]],
     ).fetchall() == [(51.470748, 51.47)]
+
+
+def test_body_classes_cover_the_allowlist_and_known_types():
+    from airlanelog.reference import body_class
+
+    classes, ref = body_class.load_body_classes()
+    assert len(classes) == 97 and len(ref["sha256"]) == 64
+    assert {c for c, k in classes.items() if k == "WIDEBODY"} >= {"A333", "B77W", "B789", "MD11", "B744"}
+    assert [classes[c] for c in ("A320", "B738", "BCS3", "B752")] == ["NARROWBODY"] * 4
+    assert [classes[c] for c in ("AT72", "E190", "CRJ9", "DH8D")] == ["REGIONAL"] * 4
+    assert set(classes.values()) <= set(body_class.CLASSES)
+
+
+def test_body_class_reaches_the_dimension(db):
+    load.load_aircraft_types(db)
+    assert db.execute(
+        "SELECT count(*) FILTER (WHERE body_class IS NULL), count(DISTINCT body_class) FROM dim_aircraft_type"
+    ).fetchone() == (0, 3)

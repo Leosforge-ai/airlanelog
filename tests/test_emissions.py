@@ -64,7 +64,9 @@ def world(db):
     )
     db.execute("INSERT INTO silver_star.dim_operator_scd2 (operator_sk, icao_airline_code) VALUES (1,'TST')")
     db.execute(
-        """INSERT INTO silver_star.dim_aircraft_type VALUES
+        """INSERT INTO silver_star.dim_aircraft_type
+           (doc8643_typecode, seat_prior, mtow_prior_kg, seat_source, mtow_source, seat_verified,
+            mtow_verified, registry_version, registry_sha256) VALUES
            ('PAX1',100,60000,'fixture','fixture',FALSE,FALSE,'t','t'),
            ('FRT1',NULL,200000,NULL,'fixture',FALSE,FALSE,'t','t')"""
     )
@@ -353,3 +355,13 @@ def test_glec_digest_lands_in_manifest(db, world, tmp_path, monkeypatch):
     assert rows(db, run, "factor_sk=1500")[0][6] is not None
     # Rows from an unverified GLEC factor carry no RF columns.
     assert all(r[9] is None for r in rows(db, run, "factor_sk=1500"))
+
+
+def test_operator_key_is_a_stable_function_of_the_designator(db):
+    import hashlib
+
+    for prefix in ("KLM", "DLH", "UAL"):
+        expected = int(hashlib.md5(f"OP|{prefix}".encode()).hexdigest()[:12], 16) + 1
+        assert db.execute("SELECT silver_star.operator_key(?)", [prefix]).fetchone() == (expected,)
+    keys = {db.execute("SELECT silver_star.operator_key(?)", [p]).fetchone()[0] for p in ("KLM", "DLH", "UAL")}
+    assert len(keys) == 3 and min(keys) > 0

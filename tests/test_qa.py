@@ -187,7 +187,7 @@ def test_gold_contract(db, staged):
         "mart_leg_flags_current": "leg_key aircraft_sk calc_run_id wtw_no_rf_kg fuel_model_class load_basis load_prior_ref factor_standard factor_version is_factor_verified intensity_g_per_pkm_modelled intensity_g_per_tkm_modelled",
         "mart_emissions_by_operator_day": "calc_run_id dep_date operator_sk icao_airline_code legs wtw_no_rf_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified",
         "mart_emissions_by_route_day": "calc_run_id dep_date origin_airport_sk dest_airport_sk origin_icao dest_icao legs wtw_no_rf_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified",
-        "mart_emissions_by_type_day": "calc_run_id dep_date doc8643_typecode legs wtw_no_rf_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified intensity_g_per_tkm_modelled intensity_g_per_pkm_modelled",
+        "mart_emissions_by_type_day": "calc_run_id dep_date doc8643_typecode body_class legs wtw_no_rf_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified intensity_g_per_tkm_modelled intensity_g_per_pkm_modelled",
         "mart_run_coverage": "calc_run_id eligible_legs legs_with_emissions",
     }
     names = db.execute(

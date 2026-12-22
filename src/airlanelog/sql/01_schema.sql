@@ -274,3 +274,7 @@ CREATE TABLE IF NOT EXISTS silver_star.fact_leg_fallback_status (
     CHECK ((status = 'EMITTED') = (reason IS NULL))
 );
 ALTER TABLE silver_star.dim_run_manifest ADD COLUMN IF NOT EXISTS glec_source_sha256 VARCHAR;
+ALTER TABLE silver_star.dim_aircraft_type ADD COLUMN IF NOT EXISTS body_class VARCHAR;
+-- Stable operator key from the airline designator, identical in every run and database.
+CREATE OR REPLACE MACRO silver_star.operator_key(prefix) AS
+    ('0x' || left(md5('OP|' || prefix), 12))::BIGINT + 1;

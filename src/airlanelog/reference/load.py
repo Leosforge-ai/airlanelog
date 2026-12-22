@@ -13,6 +13,7 @@ import polars as pl
 
 from . import aircraft as aircraft_mod
 from . import airports as airports_mod
+from . import body_class as body_class_mod
 from . import factor_set as factor_set_mod
 from . import glec as glec_mod
 from . import iso14083 as iso_mod
@@ -193,6 +194,11 @@ def load_aircraft_types(db: duckdb.DuckDBPyConnection) -> int:
             )
             for e in entries.values()
         ],
+    )
+    classes, _ = body_class_mod.load_body_classes()
+    db.executemany(
+        "UPDATE silver_star.dim_aircraft_type SET body_class=? WHERE doc8643_typecode=?",
+        [(cls, code) for code, cls in classes.items()],
     )
     return db.execute("SELECT count(*) FROM silver_star.dim_aircraft_type").fetchone()[
         0

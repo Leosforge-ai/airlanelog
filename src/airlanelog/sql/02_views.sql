@@ -3,7 +3,7 @@ CREATE OR REPLACE VIEW silver_star.v_candidate AS
 SELECT a.*, m.leg_build_run_id, m.primary_factor_sk, m.approved_disclosure_sk,
        m.run_status, r.rule_code, l.dep_date_sk, l.dep_ts_utc, l.flight_purpose,
        l.origin_airport_sk, l.dest_airport_sk, ac.aircraft_sk,
-       l.operator_sk, ac.doc8643_typecode, f.standard_id AS factor_standard, f.version AS factor_version,
+       l.operator_sk, ac.doc8643_typecode, ty.body_class, f.standard_id AS factor_standard, f.version AS factor_version,
        (l.is_commercial AND NOT l.is_surface
         AND l.flight_purpose IN ('SCHEDULED_PAX_BELLY','DEDICATED_FREIGHTER','COMBI','DIVERSION'))
           AS eligible,
@@ -18,6 +18,7 @@ LEFT JOIN silver_star.dim_run_manifest m ON m.run_id = a.calc_run_id
 LEFT JOIN silver_star.fact_flight_leg l
   ON l.leg_key = a.leg_key AND l.leg_build_run_id = m.leg_build_run_id
 LEFT JOIN silver_star.dim_aircraft_scd2 ac ON ac.aircraft_version_sk = l.aircraft_version_sk
+LEFT JOIN silver_star.dim_aircraft_type ty ON ty.doc8643_typecode = ac.doc8643_typecode
 LEFT JOIN silver_star.dim_allocation_rule r USING (alloc_rule_sk)
 LEFT JOIN silver_star.dim_factor_set f USING (factor_sk)
 LEFT JOIN silver_star.dim_disclosure d USING (disclosure_sk);
@@ -45,7 +46,7 @@ CREATE OR REPLACE VIEW silver_star.v_publishable AS
 SELECT c.leg_key, c.aircraft_sk, c.calc_run_id, c.dep_ts_utc,
        c.origin_airport_sk, c.dest_airport_sk, c.wtw_no_rf_kg,
        c.disclosure_value, c.rule_code, c.is_default_rule, c.freight_tkm, c.belly_kg,
-       c.pax_kg, c.pax_km, c.operator_sk, c.doc8643_typecode, c.fuel_model_class,
+       c.pax_kg, c.pax_km, c.operator_sk, c.doc8643_typecode, c.body_class, c.fuel_model_class,
        c.load_basis, c.load_prior_ref, c.factor_standard, c.factor_version,
        c.is_disaggregation_verified, c.intensity_g_per_tkm, c.intensity_g_per_pkm
 FROM silver_star.v_candidate c
@@ -138,7 +139,7 @@ WHERE p.is_default_rule GROUP BY ALL;
 
 CREATE OR REPLACE VIEW gold.mart_emissions_by_type_day AS
 SELECT p.calc_run_id, CAST(p.dep_ts_utc AT TIME ZONE 'UTC' AS DATE) AS dep_date,
-       p.doc8643_typecode, count(*) AS legs, sum(p.wtw_no_rf_kg) AS wtw_no_rf_kg,
+       p.doc8643_typecode, p.body_class, count(*) AS legs, sum(p.wtw_no_rf_kg) AS wtw_no_rf_kg,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'EXACT') / count(*) AS pct_fuel_exact,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'SYNONYM') / count(*) AS pct_fuel_synonym,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'SURROGATE') / count(*) AS pct_fuel_surrogate,

@@ -3,8 +3,9 @@ SELECT row_number() OVER (ORDER BY doc8643_typecode,code),doc8643_typecode,code
 FROM silver_star.dim_aircraft_type CROSS JOIN (VALUES ('OPENAP'),('OD_TYPE_MEDIAN'),('DISTANCE')) m(code);
 
 INSERT INTO silver_star.dim_operator_scd2 (operator_sk,icao_airline_code)
-SELECT row_number() OVER (ORDER BY prefix),prefix
-FROM (SELECT DISTINCT left(flight,3) AS prefix FROM work WHERE flight IS NOT NULL);
+SELECT silver_star.operator_key(prefix),prefix
+FROM (SELECT DISTINCT left(flight,3) AS prefix FROM work WHERE flight IS NOT NULL)
+ON CONFLICT DO NOTHING;
 
 CREATE TEMP TABLE versions AS
 SELECT row_number() OVER (ORDER BY w.aircraft_sk) AS aircraft_version_sk,
