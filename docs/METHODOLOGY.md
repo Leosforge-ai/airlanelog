@@ -28,7 +28,7 @@ of Gold and audit exports. Public tracker linkage remains possible.
 
 ## 2. Fuel Burn Estimation (`OpenAP 2.6.2` + Fallbacks)
 
-- **Primary (Trajectory-based):** Flat batch-vectorized NumPy solver grouped by `openap_typecode` using `np.add.reduceat` and cached `FuelFlow` models (`@lru_cache`). Covers 36 native aircraft types plus 20+ synonyms in OpenAP `2.6.2`.
+- **Primary (Trajectory-based):** Flat batch-vectorized NumPy solver grouped by `openap_typecode` using `np.add.reduceat` and cached `FuelFlow` models (`@lru_cache`). Check model support in M4 after commercial admission. Model availability cannot admit an aircraft.
 - **Distance-aware fixed-point `mass0` solver (replaces unrealistic fixed MTOW fractions):**
   - `base_mass = oew + est_payload_kg + reserve_fuel_kg` (run separately for `low` / `mid` / `high` payload priors from `dim_load_prior`).
   - Seed `mass0 = clip(base_mass + 0.25 * max(0, mtow - base_mass), oew, mtow)`.
@@ -49,6 +49,10 @@ against the revised workbook. Record units, provenance and gas boundaries.
 Keep `is_disaggregation_verified = FALSE` until visual verification.
 Apply the analytical 1.7 multiplier only to verified combustion CO2.
 Leave CH4, N2O and WTT unchanged and keep normative results separate.
+The revised DESNZ workbook supplies aggregate CO2e and separate gas
+contributions in CO2e units. Use only its fuel combustion CO2 cell for RF.
+Freight TKM fallbacks use the published no-RF totals without a second
+gas sum, RF multiplier or detour uplift.
 
 ## 4. Payload & Cabin Allocation Formulas
 

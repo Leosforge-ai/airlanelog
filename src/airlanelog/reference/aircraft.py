@@ -3,7 +3,7 @@
 This carries no owner fields and no per-airframe data. For each curated
 ICAO type designator it records a seat count and an MTOW prior where a
 public source exists; otherwise the value is ``NULL`` and the row is
-flagged ``seat_prior_verified = FALSE`` / ``mtow_prior_verified = FALSE``.
+flagged ``seat_verified = FALSE`` / ``mtow_verified = FALSE``.
 
 The priors committed in ``seeds/aircraft_registry.toml`` were taken from
 the OpenAP 2.6.2 aircraft parameter files (LGPL-3.0 code / GPL-3.0 data,

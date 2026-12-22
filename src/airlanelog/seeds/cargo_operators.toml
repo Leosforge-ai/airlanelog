@@ -80,4 +80,3 @@ source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_sec
 cargo_source = "https://aircargo.ups.com/en-us/aircraft"
 checked = 2026-12-22
 reason = "Operator of commercial freighter services"
-

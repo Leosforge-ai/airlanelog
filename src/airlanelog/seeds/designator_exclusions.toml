@@ -279,4 +279,3 @@ source = "OpenFlights airlines.dat, ICAO TDR. AirLaneLog M3 exclusion review 202
 code = "SQC"
 reason = "Not verified as a current cargo operator for this list"
 source = "OpenFlights airlines.dat, ICAO SQC. AirLaneLog M3 exclusion review 2026-12-22."
-

@@ -20,10 +20,9 @@ retries hash the entire concatenated stream before reusing a published day.
 
 Current admission accepts categories A2 through A5, requires header flags
 and registration, and checks every observed nonblank callsign against the
-[provisional M1 lists](DATA_SOURCES.md#m1-seed-lists). Sparse point metadata
+[M3 commercial lists](DATA_SOURCES.md#commercial-admission-lists). Sparse point metadata
 can supply category evidence. Missing evidence, any prohibited category
-or flag, or an unrecognised callsign rejects the trace. M3 will verify
-the designators against OpenFlights.
+or flag, or an unrecognised callsign rejects the trace. M3 matches selected passenger identities against OpenFlights, adds documented cargo operators and applies explicit exclusions last.
 
 ## 1. Local execution
 
@@ -34,7 +33,7 @@ the designators against OpenFlights.
    - `(dbFlags & 15) == 0`.
    - At least one category in the header or a snapshot. All observed categories must be `A2`, `A3`, `A4` or `A5`.
    - ICAO type on a curated commercial type list.
-   - Callsign prefixed by a listed airline designator. M1 uses the provisional subset until M3 verification.
+   - Callsign prefixed by a listed airline designator. Operator eligibility remains subject to owner review.
 4. Write filtered Bronze points and aggregate counters. Keep `icao24` and registration only in Silver for accepted aircraft. Assign a random positive `aircraft_sk` independent of identifiers in the Silver aircraft dimension. Check uniqueness and persist the mapping. Link filtered points by this surrogate and reuse it across runs and SCD2 versions.
 5. Clean and resample with streaming Polars. Wait for D−1, D and D+1 partitions before DuckDB stitching. Keep departures on D, then estimate fuel with NumPy and OpenAP. Restatements can reuse approved fuel when only factors change.
 6. A single writer refreshes dimensions, computes allocations and runs the 14 checks. Publish only approved runs through DuckDB views over immutable files. Record checksums and paths in a run manifest. Keep failed runs isolated.
@@ -100,9 +99,12 @@ independently before enabling any expiry.
 **Dimensions:**
 - Planned `dim_date` (`date_sk` INT `YYYYMMDD`, `season_iata`, `is_reporting_period_closed`).
 - `dim_airport` (`airport_sk`, `-1` unknown sentinel, `icao_code`, `iata_code`, `country_iso2`, `is_eu_eea`, `is_uk_domestic`, `elev_ft`, `geom_point`).
+- `dim_aircraft_type` holds unverified seat and MTOW priors keyed by type, with registry version and digest. No airframe keys belong here.
 - `dim_aircraft_scd2` (`aircraft_version_sk` (unique per version), `aircraft_sk` (stable per aircraft), `-1` unknown sentinel, `icao24`, `registration`, `doc8643_typecode`, `openap_typecode`, `openap_match_mode` [`EXACT`|`SURROGATE`|`UNSUPPORTED`], `airframe_role`, `is_p2f_conversion`, `seats_installed`, `mtow_kg`, `valid_from_utc`, `valid_to_utc`, `is_current`, `classifier_rule_ver`). Joined `as-of dep_ts_utc`.
 - `dim_operator_scd2` (`operator_sk`, `-1` unknown sentinel, `icao_airline_code`, `operator_name`, `valid_from_utc`, `valid_to_utc`).
-- `dim_factor_set` (`factor_sk`, `standard_id`, `version`, `basis` [`FUEL`|`TKM`|`PKM`], `distance_band`, `gwp_basis` [`AR5_100`|`AR6_100`], `fuel_pathway` [`JET_A1_FOSSIL`|`SAF_HEFA`], `lhv_mj_per_kg`, `ttw_co2_kg_per_unit`, `ttw_ch4_kg_per_unit`, `ttw_n2o_kg_per_unit`, `wtt_co2e_kg_per_unit`, `co2_biogenic_kg_per_unit`, `rf_co2_multiplier`, `is_disaggregation_verified`, `rfi_co2_basis` [`SOURCE_EXACT`|`STOICH_3_16_REF`|`UNAVAILABLE`], `source_doc_id`, `source_row_ref`, `effective_from`, `effective_to`).
+- `airport_source` records the snapshot digest, download date if known, byte count and load time. ICAO codes retain their airport keys.
+  A leg reference freezes the dimension row. For new snapping runs, select coordinates from `airport_snapshot` by source digest and airport key.
+- `dim_factor_set` (`factor_sk`, `standard_id`, `version`, `basis` [`FUEL`|`TKM`|`PKM`], `distance_band`, `gwp_basis` [`AR5_100`|`AR6_100`], `fuel_pathway` [`JET_A1_FOSSIL`|`SAF_HEFA`], `lhv_mj_per_kg`, `ttw_co2_kg_per_unit`, `ttw_co2e_kg_per_unit`, `ttw_ch4_co2e_kg_per_unit`, `ttw_n2o_co2e_kg_per_unit`, `wtt_source_row_ref`, `ttw_ch4_kg_per_unit`, `ttw_n2o_kg_per_unit`, `wtt_co2e_kg_per_unit`, `co2_biogenic_kg_per_unit`, `rf_co2_multiplier`, `is_disaggregation_verified`, `rfi_co2_basis` [`SOURCE_EXACT`|`STOICH_3_16_REF`|`UNAVAILABLE`], `source_doc_id`, `source_row_ref`, `effective_from`, `effective_to`).
 - `dim_allocation_rule` (`alloc_rule_sk`, `rule_code` [`IATA_EQUAL_MASS`|`ICAO_PLUS_50KG_SEAT`|`FREIGHTER_100`], `pax_mass_kg`, `seat_struct_mass_kg`, `excludes_uld_tare = TRUE`).
 - Planned `dim_cabin_class_multiplier` (Economy / Premium Economy / Business / First seat-area ratios; `cabin_mix_source`).
 - Planned `dim_load_prior` (`load_prior_sk`, `region_pair`, `airframe_role`, `season`, `pax_load_factor_est`, `belly_cargo_tonnes_est`, `freighter_load_factor_est`, `iso14083_option`).
