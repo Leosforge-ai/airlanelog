@@ -36,13 +36,19 @@ CREATE TABLE IF NOT EXISTS silver_star.dim_airport (
     airport_sk BIGINT PRIMARY KEY, icao_code VARCHAR, iata_code VARCHAR, country_iso2 VARCHAR,
     is_eu_eea BOOLEAN, is_uk_domestic BOOLEAN, elev_ft DOUBLE, geom_point GEOMETRY
 );
+CREATE TABLE IF NOT EXISTS silver_star.dim_aircraft_type (
+    doc8643_typecode VARCHAR PRIMARY KEY, seat_prior INTEGER, mtow_prior_kg DOUBLE,
+    seat_source VARCHAR, mtow_source VARCHAR,
+    seat_verified BOOLEAN NOT NULL DEFAULT FALSE, mtow_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    registry_version VARCHAR NOT NULL, registry_sha256 VARCHAR NOT NULL
+);
 CREATE TABLE IF NOT EXISTS silver_star.dim_aircraft_scd2 (
     aircraft_version_sk BIGINT PRIMARY KEY, aircraft_sk BIGINT NOT NULL,
     icao24 VARCHAR, registration VARCHAR, doc8643_typecode VARCHAR, openap_typecode VARCHAR,
     openap_match_mode VARCHAR, airframe_role VARCHAR, is_p2f_conversion BOOLEAN,
     seats_installed INTEGER, mtow_kg DOUBLE, valid_from_utc TIMESTAMPTZ,
     valid_to_utc TIMESTAMPTZ, is_current BOOLEAN, classifier_rule_ver VARCHAR,
-    CHECK (aircraft_sk = -1 OR aircraft_sk > 0)
+    CHECK ((aircraft_version_sk = -1 AND aircraft_sk = -1) OR (aircraft_version_sk > 0 AND aircraft_sk > 0))
 );
 CREATE TABLE IF NOT EXISTS silver_star.dim_operator_scd2 (
     operator_sk BIGINT PRIMARY KEY, icao_airline_code VARCHAR, operator_name VARCHAR,

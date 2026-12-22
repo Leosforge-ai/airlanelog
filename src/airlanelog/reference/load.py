@@ -45,9 +45,7 @@ def load_airports(db: duckdb.DuckDBPyConnection, source: Path) -> int:
         has_spatial = True
     except duckdb.Error:
         has_spatial = False
-    point_expr = (
-        "ST_Point(longitude_deg, latitude_deg)" if has_spatial else "NULL"
-    )
+    point_expr = "ST_Point(longitude_deg, latitude_deg)" if has_spatial else "NULL"
     db.execute(
         f"""
         INSERT INTO silver_star.dim_airport
@@ -62,9 +60,7 @@ def load_airports(db: duckdb.DuckDBPyConnection, source: Path) -> int:
         [str(path)],
     )
     path.unlink(missing_ok=True)
-    return db.execute(
-        "SELECT count(*) FROM silver_star.dim_airport"
-    ).fetchone()[0]
+    return db.execute("SELECT count(*) FROM silver_star.dim_airport").fetchone()[0]
 
 
 def load_factor_set(
@@ -108,66 +104,33 @@ def load_factor_set(
     ).fetchone()[0]
 
 
-def registry_to_scd2(db: duckdb.DuckDBPyConnection, start_version_sk: int = 1) -> int:
-    """Insert type-level aircraft rows; identifiers stay NULL (no airframe data)."""
+def load_aircraft_types(db: duckdb.DuckDBPyConnection) -> int:
+    """Load type priors only. M4 owns per-aircraft versions."""
+    aircraft_mod.validate_coverage()
     entries, ref = aircraft_mod.load_registry()
-    rows = []
-    sk = start_version_sk
-    for code in sorted(entries):
-        entry = entries[code]
-        rows.append(
-            (
-                sk,
-                -1,
-                None,
-                None,
-                code,
-                code if entry.seats is not None else None,
-                "EXACT" if entry.seats is not None else "UNSUPPORTED",
-                None,
-                False,
-                entry.seats,
-                entry.mtow_kg,
-                ref["version"],
-            )
-        )
-        sk += 1
-    frame = pl.DataFrame(
-        rows,
-        schema=[
-            "aircraft_version_sk",
-            "aircraft_sk",
-            "icao24",
-            "registration",
-            "doc8643_typecode",
-            "openap_typecode",
-            "openap_match_mode",
-            "airframe_role",
-            "is_p2f_conversion",
-            "seats_installed",
-            "mtow_kg",
-            "classifier_rule_ver",
-        ],
-        orient="row",
-    )
-    path = _parquet_path(frame)
-    db.execute(
+    db.executemany(
         """
-        INSERT INTO silver_star.dim_aircraft_scd2
-            (aircraft_version_sk, aircraft_sk, icao24, registration,
-             doc8643_typecode, openap_typecode, openap_match_mode,
-             airframe_role, is_p2f_conversion, seats_installed, mtow_kg,
-             classifier_rule_ver)
-        SELECT aircraft_version_sk, aircraft_sk, icao24, registration,
-               doc8643_typecode, openap_typecode, openap_match_mode,
-               airframe_role, is_p2f_conversion, seats_installed, mtow_kg,
-               classifier_rule_ver
-        FROM read_parquet(?)
+        INSERT INTO silver_star.dim_aircraft_type
+            (doc8643_typecode, seat_prior, mtow_prior_kg, seat_source, mtow_source,
+             seat_verified, mtow_verified, registry_version, registry_sha256)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT DO NOTHING
         """,
-        [str(path)],
+        [
+            (
+                e.code,
+                e.seats,
+                e.mtow_kg,
+                e.seat_source or None,
+                e.mtow_source or None,
+                e.seat_verified,
+                e.mtow_verified,
+                ref["version"],
+                ref["sha256"],
+            )
+            for e in entries.values()
+        ],
     )
-    path.unlink(missing_ok=True)
-    return db.execute(
-        "SELECT count(*) FROM silver_star.dim_aircraft_scd2 WHERE aircraft_version_sk <> -1"
-    ).fetchone()[0]
+    return db.execute("SELECT count(*) FROM silver_star.dim_aircraft_type").fetchone()[
+        0
+    ]

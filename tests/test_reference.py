@@ -186,16 +186,18 @@ def test_registry_covers_all_types_and_flags_unverified():
 
 
 def test_registry_loads_type_level_rows_only(db):
-    count = load.registry_to_scd2(db)
-    assert count == 149
-    row = db.execute(
-        "SELECT icao24, registration FROM silver_star.dim_aircraft_scd2 "
-        "WHERE openap_typecode = 'A20N'"
-    ).fetchone()
-    assert row == (None, None)
+    for _ in range(2):
+        assert load.load_aircraft_types(db) == 97
     assert db.execute(
-        "SELECT count(*) FROM silver_star.dim_aircraft_scd2 WHERE aircraft_sk <> -1"
-    ).fetchone() == (0,)
+        "SELECT seat_prior, seat_verified, mtow_verified FROM dim_aircraft_type WHERE doc8643_typecode='A20N'"
+    ).fetchone() == (194, False, False)
+    assert db.execute(
+        "SELECT aircraft_version_sk,aircraft_sk FROM dim_aircraft_scd2"
+    ).fetchall() == [(-1, -1)]
+    with pytest.raises(duckdb.ConstraintException):
+        db.execute(
+            "INSERT INTO dim_aircraft_scd2 (aircraft_version_sk,aircraft_sk) VALUES (1,-1)"
+        )
 
 
 # --- DESNZ / DEFRA factors ------------------------------------------------
