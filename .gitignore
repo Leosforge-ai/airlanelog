@@ -1,0 +1,65 @@
+# Secrets and credentials (never commit)
+.env
+.env.*
+!.env.example
+orca.env
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.jks
+*secret*
+*secrets*
+credentials*
+.dev.vars
+.wrangler/
+.modal.toml
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.python-version.local
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Build output
+build/
+dist/
+*.whl
+
+# Node
+node_modules/
+
+# Data (local scratch, downloads, lake files, databases)
+data/
+*.duckdb
+*.duckdb.wal
+*.db
+*.sqlite
+*.sqlite3
+*.parquet
+*.tar
+*.tar.*
+*.gz
+*.zst
+*.xlsx
+*.csv
+!tests/fixtures/**/*.csv
+!tests/fixtures/**/*.gz
+!tests/fixtures/**/*.parquet
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
