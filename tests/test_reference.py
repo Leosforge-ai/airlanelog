@@ -366,3 +366,14 @@ def test_full_airports_provenance(db):
     assert db.execute(
         "SELECT sha256,downloaded_on,byte_size FROM airport_source"
     ).fetchone() == (load.OURAIRPORTS_SHA256, date(2026, 12, 22), source.stat().st_size)
+
+
+def test_stale_factor_set_cannot_silently_survive(db):
+    parsed = factors.parse(FIXTURES / "desnz_flat_excerpt.xlsx")
+    assert load.load_factor_set(db, parsed) == 3
+    assert load.load_factor_set(db, parsed) == 3
+    db.execute(
+        "UPDATE dim_factor_set SET is_disaggregation_verified=TRUE WHERE basis='TKM'"
+    )
+    with pytest.raises(ValueError, match="factor key conflict"):
+        load.load_factor_set(db, parsed)

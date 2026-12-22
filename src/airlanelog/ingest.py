@@ -120,6 +120,13 @@ def ingest(day: date, parts, root=Path("data"), tag="local"):
             existing = json.loads((target / "_manifest.json").read_text())
             if existing["release_tag"] != tag:
                 raise ValueError("day already published under another tag")
+            if existing.get(
+                "pre_bronze_filter_ver"
+            ) != traces.FILTER_VERSION or existing.get("seeds") != {
+                "types": traces.TYPE_REF,
+                "designators": traces.DESIGNATOR_REF,
+            }:
+                raise ValueError("published day uses different admission rules")
             if tag == "local" or all(isinstance(part, Path) for part in parts):
                 with DayStream(parts) as stream:
                     while stream.read(BLOCK):

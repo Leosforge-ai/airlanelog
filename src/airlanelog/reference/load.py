@@ -102,6 +102,23 @@ def load_factor_set(
     if rows:
         path = _parquet_path(pl.DataFrame([r.__dict__ for r in rows]))
         try:
+            # Never silently retain stale m3-1 freight totals or a detached WTT row.
+            conflict = db.execute(
+                """
+                SELECT count(*) FROM silver_star.dim_factor_set d
+                JOIN read_parquet(?) s USING (factor_sk)
+                WHERE d.standard_id IS DISTINCT FROM s.standard_id
+                   OR d.source_row_ref IS DISTINCT FROM s.source_row_ref
+                   OR d.ttw_co2e_kg_per_unit IS DISTINCT FROM s.ttw_co2e_kg_per_unit
+                   OR d.ttw_co2_kg_per_unit IS DISTINCT FROM s.ttw_co2_kg_per_unit
+                   OR d.wtt_co2e_kg_per_unit IS DISTINCT FROM s.wtt_co2e_kg_per_unit
+                   OR d.is_disaggregation_verified IS DISTINCT FROM s.is_disaggregation_verified
+                   OR d.rfi_co2_basis IS DISTINCT FROM s.rfi_co2_basis
+            """,
+                [str(path)],
+            ).fetchone()[0]
+            if conflict:
+                raise ValueError("factor key conflict, use a fresh reference database")
             db.execute(
                 """
                 INSERT INTO silver_star.dim_factor_set BY NAME
@@ -120,6 +137,13 @@ def load_factor_set(
 
 def load_aircraft_types(db: duckdb.DuckDBPyConnection) -> int:
     """Load type priors only. M4 owns per-aircraft versions."""
+    if (
+        db.execute(
+            "SELECT count(*) FROM silver_star.dim_aircraft_scd2 WHERE aircraft_sk=-1"
+        ).fetchone()[0]
+        != 1
+    ):
+        raise ValueError("invalid legacy sentinel rows, use a fresh reference database")
     aircraft_mod.validate_coverage()
     entries, ref = aircraft_mod.load_registry()
     db.executemany(

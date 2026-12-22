@@ -458,3 +458,12 @@ def test_business_state_and_non_airline_traces_never_pass(tmp_path):
     assert m["dropped"] == {"type": len(types), "designator": len(operators)}
     assert m["kept_aircraft"] == 0
     assert not list(root.rglob("*.parquet"))
+
+
+def test_obsolete_allowlist_day_is_not_reused(tmp_path, monkeypatch):
+    files = parts(tmp_path, pack([trace()]))
+    root = tmp_path / "out"
+    ingest(DAY, files, root)
+    monkeypatch.setattr(traces, "TYPE_REF", {"version": "replacement"})
+    with pytest.raises(ValueError, match="different admission rules"):
+        ingest(DAY, files, root)
