@@ -262,3 +262,48 @@ persists the result in `silver_star.fact_region_gate` (bound into the run digest
 primary factor is required for Gold, `operator_sk` comes from `silver_star.operator_key`,
 `dim_aircraft_type.body_class` comes from `seeds/body_class.toml`, distance-only legs have a row in
 `fact_leg_fallback_status`, and the run manifest records `glec_source_sha256` and `route_table_sha256`.
+
+
+### M7 outputs, CLI and retention
+
+**Entry point.** `airlanelog run --day D` (or `python -m airlanelog.cli run`) drives one day:
+ingest D-1, D and D+1 (streamed, never stored, idempotent per day), the day workspace
+(`work/<D>/workspace.duckdb`: reference loads, legs, route inference, fuel), emissions, all 14
+gates, and publishing. Progress is in `work/<D>/state.json`, so a crashed run resumes after its last
+finished step and a finished day does no work. A run that passed QA stops at `AWAITING_APPROVAL`.
+It publishes only when called again with `--approval-ref`, which a human supplies (H-01). A run that
+failed a blocking gate stays `QA_FAILED`, with an audit bundle and no Gold. `--restate` adds a new
+run beside a published one, with `supersedes_run_id` in its release record, and overwrites nothing.
+
+**Data directory layout** (mirrorable to R2 unchanged, each tree separate):
+
+| Path | Content | Life |
+| --- | --- | --- |
+| `bronze/dt=D/` | filtered positions and manifest | 30 days |
+| `silver/positions/flight_date=D/run-<id>-*.parquet` | cleaned positions | hard delete at 90 days |
+| `silver/aircraft/*.parquet` | `icao24` and registration to `aircraft_sk` | as long as Gold exists |
+| `runs/<run>/` | Silver leg and fuel facts, `pipeline_manifest.json` | kept |
+| `gold/<mart>/dep_date=D/run-<id>.parquet` | approved Gold, ZSTD | no fixed end |
+| `gold/_releases/dep_date=D/release-<id>.json` | append-only release record | no fixed end |
+| `static/dt=D/run-<id>/*.json` | website files, open regions only | no fixed end |
+| `audit/<run>/` | `audit_bundle.json`, `ATTRIBUTION.md`, `SHA256SUMS` | kept |
+
+The run id is in file names, never a partition key. A reader finds the current run of a day from
+the newest release record, which names its files. Existing files are verified, never replaced.
+
+**Static files.** `summary.json`, `operators.json`, `types.json` and `routes.json` (top 500 routes)
+come from the Gold views only, so only open regions appear. They stay under 5 MB a day, keep full-leg
+and observed-segment-only totals in separate fields, carry the inferred and load flags and the credit
+text of every source used, and need no per-visitor database.
+
+**Audit bundle.** Per run: code version and revision, Python, DuckDB and Polars versions, the digests
+of the adsb.lol release and manifest of every input day, airport snapshot, route table and GLEC source,
+the digest of every seed, the run manifest, all 14 gate results, the gate 2 result of every region, row
+counts, the exported files with digests, the approval, and the attribution text.
+
+**Retention.** `airlanelog purge` deletes Bronze partitions strictly older than 30 days and Silver
+position partitions strictly older than 90 days, by partition date, regardless of Gold snapshots. It is
+a dry run unless `--execute`, safe to repeat, logs to `retention_log.jsonl`, and refuses a configured
+period above 90 days (Silver) or 30 days (Bronze). It never touches `silver/aircraft` (kept while Gold
+exists, deleted by a blocklist request through its own process) or Gold. Day workspaces empty their
+positions after publishing or failing, since the Parquet partitions hold them.

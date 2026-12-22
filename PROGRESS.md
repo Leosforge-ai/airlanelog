@@ -10,8 +10,8 @@ Mark a milestone done only after its checks pass and Claude approves the final b
 | M3 Reference data loaders | Review pending | Verify source terms, versions, hashes, commercial type and designator lists, airport data and official factor references. |
 | M4 Legs and fuel | Review pending, real gate 2 blocked | Stitch across midnight without duplicates. Test airspeed, convergence, gap handling and separate taxi fuel. |
 | M5 Emissions and allocation | In progress on `m5/emissions`; moved from Codex to Claude Sonnet by the owner's decision on 2026-12-22 | Verify mass balance, isolated DESNZ comparison and fallback, and combustion-only RFI. |
-| M6 Three-day real run | Planned | Stream three consecutive days locally, verify the central departure day with both neighbours and pass blocking QA. |
-| M7 Outputs, CLI and audit bundle | Planned | Reproduce an approved run from versioned inputs, manifests, code revision and credits. Test restatement without overwrites. |
+| M6 Three-day real run | Covered by the reviewed 18 December reruns (M4, M5, M5b) and the M7 command-line run. Real publishing still stops at gate 3 (no load priors). | Stream three consecutive days locally, verify the central departure day with both neighbours and pass blocking QA. |
+| M7 Outputs, CLI and audit bundle | Review pending on `m7/outputs-cli` | Reproduce an approved run from versioned inputs, manifests, code revision and credits. Test restatement without overwrites. |
 | M8 Cloud and public site | Planned | Validate R2 access isolation, publication rights, brand availability, privacy and legal review before launch. |
 
 M1 includes the local and HTTP reader, projected decoder, provisional
@@ -265,3 +265,38 @@ regions (WARNING). Gate 3 still blocks the run (no load priors, 125,168 rows MIS
 empty and the status is `QA_FAILED`. Gates 1, 4 to 6 and 8 to 14 passed, gate 7 0.38%, gate 9 24 hours.
 With loads, Gold would hold Europe 6,379 legs and North America 7,896 legs with fuel and both
 airports (observed plus inferred), against 5,915 and 7,354 observed only.
+
+## M7 outputs, CLI, audit bundle and retention (18 December window)
+
+`airlanelog run --day D` runs a day end to end, `airlanelog purge` deletes expired partitions (see
+[ARCHITECTURE](docs/ARCHITECTURE.md#m7-outputs-cli-and-retention)). `make test` 160 passed. The real
+18 December run through the command ended `QA_FAILED` as before (gate 2 measured 9.98% over open regions,
+a warning, gate 3 blocking for lack of load priors), wrote its audit bundle with the pinned digests
+(three adsb.lol days, airports, DESNZ, VRS, GLEC PDF) and no Gold or static files. A second call did no work and
+returned the same run. The publish path (approval, Gold Parquet, static files, release record,
+restatement) is proven with synthetic fixtures only. Sources: 3 days streamed, then removed.
+
+**Storage footprint of Silver positions.** One day (partition 2026-12-18) holds 14,088,699 points in 336.3 MB
+(0.313 GiB, 23.9 bytes a point), so 90 days is 28.2 GiB. By column: longitude 27.5%, latitude 24.1%,
+timestamp 12.4%, `dt_s` 7.5%, TAS 7.4%, ground speed 7.2%, track 5.5%, barometric altitude 4.2%,
+vertical rate 3.3%. All other columns are under 0.5%, and ten are entirely empty (about 4 KB each).
+By phase: descent 34% of points, cruise 29%, climb 29%, taxi 8%. Cruise is already one point per 30 s,
+climb, descent and taxi one per 5 s, so thinning cruise reaches only 29% of the points. Default unchanged.
+
+| Option | Points | Size, 18 Dec | 90 days | Fuel per leg against full rate (matched legs, both ends within 5 min) | Legs, airports and gates |
+| --- | ---: | ---: | ---: | --- | --- |
+| Baseline (cruise 30 s) | 14.09 M | 336 MB | 28.2 GiB | none | 39,821 legs, gate 2 9.98%, gate 7 0.38% |
+| Cruise 60 s | 12.41 M (-12%) | 299 MB (-11%) | 25.1 GiB | median 0.00%, P5 -0.48%, P95 +0.31%, total -0.008%. 3.7% of legs move over 1%, 0.37% over 5% | 39,803 legs, 10 of 32,599 matched legs change airport, gate 2 9.96%, gate 7 0.39% |
+| Cruise 120 s | 11.54 M (-18%) | 280 MB (-17%) | 23.4 GiB | median -0.01%, P5 -1.09%, P95 +0.54%, total -0.04%. 7.8% over 1%, 0.72% over 5% | 39,769 legs, 55 airport changes, gate 2 9.95%, gate 7 0.39% |
+| Cruise 60 s above 10,000 ft, 5 s below | 12.66 M (-10%) | 305 MB (-9%) | 25.6 GiB | median 0.00%, P5 -0.45%, P95 +0.36%, total -0.001%. 3.8% over 1%, 0.40% over 5% | 39,807 legs, 12 airport changes, gate 2 9.96%, gate 7 0.38% |
+| Encoding only: sort by aircraft and time, latitude and longitude as integer microdegrees (0.1 m), delta encoding (Parquet V2), ZSTD level 9, all-empty columns dropped | 14.09 M | 250 MB (-26%) | 21.0 GiB | none expected (coordinates move at most 0.06 m), not rerun | none expected |
+| Encoding plus integer altitude, speeds, track and rate | 14.09 M | 219 MB (-35%) | 18.4 GiB | not measured: rounding to whole units can move TAS by 0.5 kt | not measured |
+| Cruise 60 s plus encoding only | 12.41 M | 226 MB (-33%) | 18.9 GiB | as cruise 60 s | as cruise 60 s |
+| Cruise 60 s plus integer encoding | 12.41 M | 199 MB (-41%) | 16.7 GiB | as cruise 60 s, rounding not measured | as cruise 60 s |
+
+Fuel differences are percent changes of `fuel_kg_mid` for legs matched by aircraft with departure and arrival within 5 min
+(32,599, 32,420 and 32,569 of 32,971). The 99.9th percentile of the absolute change is 13.5% (60 s) and 25.5% (120 s),
+the maximum 121%, so a few legs react strongly. Gate 7 and the open regions (EU, NA open, OC blocked) do not change.
+Sorting alone saves nothing (336.2 MB), Parquet V2 delta encoding about 2%, ZSTD level 9 another 1%, and dropping the empty
+columns 0.1%. The saving comes from storing coordinates as integers. The largest untested lever is the 5 s rate in climb and descent
+(63% of points), which the owner asked to keep. `dt_s` (7.5%) is derivable from the timestamps and could be dropped.

@@ -60,3 +60,12 @@ DESNZ passenger factors are not loaded yet.
 7. **Load priors** are still the gate 3 blocker.
 8. **Partial-track fuel**: Gold now shows `fuel_track_coverage`. Confirm that legs with an inferred or missing end belong in Gold at all (they are flagged and kept out of full-leg totals and intensities), or exclude them.
 9. **NEITHER_OBSERVED mode**: `seeds/regions.toml` has `neither_counts_toward_gate`. Set it to `false` to judge regions without legs whose airport came from route and geometry alone. The report shows both.
+
+## M7 additions
+
+1. **Approval reference**: `airlanelog run --approval-ref` publishes a run that passed QA. Decide what an approval reference must be (ticket id, signed note) and who may supply it.
+2. **Purge schedule**: the job is manual (`airlanelog purge --execute`). Decide where it runs on a schedule, and when the first execution is allowed.
+3. **Blocklist removal**: the identity-mapping deletion on request is not built. It needs its own process and an owner decision on what else it removes (derived Gold rows keep their `aircraft_sk`).
+4. **Static files**: confirm the fields in `static/dt=D/run-<id>/` may be public, in particular airline codes, route rows and the `OBSERVED_SEGMENT_ONLY` totals.
+5. **R2 layout**: confirm `gold/`, `static/` and `audit/` keys as the later mirror layout.
+6. **Storage options**: choose among the positions footprint variants in PROGRESS.md. The default is unchanged.
