@@ -13,8 +13,8 @@ import polars as pl
 
 from . import fuel, qa, traces, tracks
 from .reference import load, load_types
-from .regions import Regions
 from .reference.airlines import _seed
+from .regions import Regions
 
 
 def batch(db, frame, day, digest, tmp, pool, regions):

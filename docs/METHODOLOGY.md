@@ -16,7 +16,7 @@ Proposed methodology. All source values, versions and interpretations remain unv
      - `v_gx = gs * sin(trk)`, `v_gy = gs * cos(trk)`
      - `tas_kts = sqrt((v_gx - u_kts)^2 + (v_gy - v_kts)^2)`
   3. Raw `gs` fallback (`GS_RAW`).
-- **Midnight stitching:** Union `[D-1, D, D+1]`; split on ground/airport proximity (`< 1,000 ft` within `15 km` for `> 10 min`) or gap `> 45 min` (oceanic exception up to `240 min`); keep only legs where `dep_ts_utc` falls on day `D`.
+- **Midnight stitching:** Union `[D-1, D, D+1]`; split on ground/airport proximity (`< 1,000 ft` within `15 km` for `> 10 min`) or discontinuous flight evidence across gaps (rules below); keep only legs where `dep_ts_utc` falls on day `D`.
 
 ---
 
@@ -33,7 +33,7 @@ of Gold and audit exports. Public tracker linkage remains possible.
   - `base_mass = oew + est_payload_kg + reserve_fuel_kg` (run separately for `low` / `mid` / `high` payload priors from `dim_load_prior`).
   - Seed `mass0 = clip(base_mass + 0.25 * max(0, mtow - base_mass), oew, mtow)`.
   - Iterate up to 3 passes (`tol_kg = 25.0`): compute `ff_a`, derive leg-local exclusive prefix burn with **half-step midpoint lag**, recompute `ff_b` at `mass_mid`, integrate `trip_fuel_airborne_kg`, update `target_mass0 = base_mass + new_trip_fuel`, flag `is_payload_capped = (target_mass0 > mtow)` and `mass0_converged`.
-- **Gap handling:** Clip short gaps at `dt_s <= 120` (trapezoidal midpoint). For oceanic gaps `dt_s > 300`, insert synthetic great-circle cruise waypoints at interpolated FL/TAS with `vs = 0` and record `gap_interpolated_pct`.
+- **Gap handling:** Use integration steps of at most 120 seconds. For continuous airborne gaps `dt_s > 300`, insert synthetic great-circle cruise waypoints at interpolated FL/TAS with `vs = 0` and record `gap_interpolated_pct`.
 - **Taxi / LTO separation:** Track `taxi_lto_fuel_kg` separately from `trip_fuel_airborne_kg` (observed surface duration capped realistically or ICAO default LTO taxi times with OpenAP idle thrust).
 - **Fallbacks (when OpenAP unsupported or track missing):**
   1. Calibrated OD x typecode median surrogate cache (P10/P50/P90).
@@ -96,9 +96,26 @@ Split a sustained stop at its time midpoint. Ground evidence alone suffices.
 Otherwise require altitude below 1,000 ft above the nearest airport and a
 spherical distance at most 15 km. Use that same inclusive radius to snap
 each endpoint, breaking ties by ICAO. An unknown endpoint keeps -1.
-Aircraft or type changes end a segment. A caller may supply a Polars
-predicate marking confirmed oceanic gaps. Without evidence the ordinary
-45-minute limit applies. A single day cannot prove truncation. Mark an
+Aircraft or type changes end a segment. For gaps longer than 45 minutes,
+test flight continuity directly. Both observations must be airborne, at
+least 1,000 ft barometric altitude and outside the stop condition. Reject
+conflicting observed callsigns. A missing callsign across a UTC boundary
+is inconclusive. Use great-circle displacement divided by elapsed time.
+For the turboprops in `tracks.TURBOPROPS`, accept 100–750 km/h for up to
+8 hours. For jets, accept 150–1,150 km/h for up to 18 hours. These broad
+diagnostic limits allow long oceanic sectors and reject near-stationary
+returns. They are provisional, especially for strong winds and detours.
+Retain both sides of long gaps for this check instead of discarding the
+first new observation as a spike. No caller-supplied oceanic mask is needed.
+
+Record each separation above 300 s within a leg in `gap_durations_s`,
+`gap_count` and the `GAP_BRIDGED` flag. `max_gap_s` is the maximum sample
+interval. `split_reason` explains the start of the segment. Airport dwell
+uses barometric altitude minus field elevation without QNH correction.
+Do not extrapolate climb or descent to an airport. Endpoint inference
+and reporting scope await owner decisions. The global 15% gate stands.
+
+A single day cannot prove truncation. Mark an
 open edge when the airborne segment lacks a ground endpoint and starts or
 ends within 45 minutes of the missing partition.
 
@@ -111,8 +128,24 @@ diversion, charter or individual payload status. Review before M5 allocation.
 
 ### Fuel and allocation
 
-Use exact OpenAP types with synonyms disabled. Missing drag or kinematic
-models count as unsupported. Subdivide airborne intervals into equal steps
+Use OpenAP 2.6.2 with built-in synonyms enabled. EXACT means that
+properties, drag and kinematics each use the requested type. SYNONYM means
+at least one is substituted by OpenAP. These matches say nothing about
+the accuracy of a proxy, particularly when engine classes differ. Only
+after built-in resolution fails may a reviewed SURROGATE mapping be tried.
+Otherwise the mode is UNSUPPORTED.
+
+Measure `bad_point_pct` over resampled airborne pings before short-hole
+repair. Count a point once if altitude or TAS is nonfinite, TAS is
+nonpositive or rate is nonfinite after the missing-rate default of zero.
+The denominator includes the invalid pings. At most 5% may be repaired.
+Linearly interpolate each affected channel by time within that leg and
+hold the closest usable sample at an open edge. Never change coordinates
+or timestamps. Above 5%, use INCOMPLETE_TRACK. `gap_interpolated_pct`
+measures elapsed time covered by long bridges or touching repaired pings,
+counting each interval once.
+
+Subdivide airborne intervals into equal steps
 of at most 120 s, interpolating midpoint TAS and altitude. For gaps above
 300 s generate great-circle midpoints, assume level flight, and record
 the percentage of elapsed airborne time bridged. Coordinates are transient.

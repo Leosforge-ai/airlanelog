@@ -58,11 +58,12 @@ airframe dimension. `load_factor_set(db, factors.parse(path))` uses
 Use a fresh database for the corrected M3 references. Earlier candidate
 databases may contain invalid factor or aircraft rows.
 
-## Local legs and fuel
+## Local build for legs and fuel
 
 Install the spatial extension for the locked DuckDB version locally before
 running the tests. The builder only loads an already installed extension.
-Run this in a script under a main guard for the spawned worker. Supply
+Save the example as a Python script. Keep the `if __name__ == "__main__":`
+guard around the call to `build` so spawned workers cannot re-enter it. Supply
 three ingested days, the M3 airport CSV and a new DuckDB workspace per day.
 
 ```python
@@ -80,6 +81,18 @@ if __name__ == "__main__":
 `partial=True` selects only the central day for diagnostics. Staged Hive
 Parquet lives under `data/runs/<uuid>/`. Inspect `control.fuel_qa` even
 if the builder raises `BlockingQAError`. No M4 run publishes Gold.
+Use this query to inspect regional coverage in the same workspace.
+
+```sql
+SELECT region, legs, unknown_legs, gate2_pct, both_airports_pct
+FROM control.gate2_by_region ORDER BY region;
+```
+
+Only `GLOBAL` determines the gate. The other rows partition the same
+population, including unknown airports. No endpoint inference is applied.
+An OpenAP estimate can use an exact or built-in synonym model. Inspect
+`openap_match_mode` and the component codes in the fuel fact. The load,
+model-substitute and OD-calibration tables ship empty.
 
 ## Local QA
 
@@ -131,6 +144,7 @@ src/airlanelog/reference/     OurAirports, OpenFlights, DESNZ and GLEC loaders
 sql/04_legs.sql               Silver and fuel fact writes
 src/airlanelog/_unique.c      Duplicate-key fast path
 src/airlanelog/tracks.py      Signal cleaning, resampling, splits and snapping
+src/airlanelog/regions.py     Diagnostic continent grouping for gate 2
 src/airlanelog/legs.py        Local window and diagnostic outputs
 src/airlanelog/fuel.py        Isolated OpenAP worker and interval integration
 tests/test_legs.py            Geometry, midnight, gaps and numerical tests
