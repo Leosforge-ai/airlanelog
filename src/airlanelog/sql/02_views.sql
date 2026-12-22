@@ -2,7 +2,10 @@
 CREATE OR REPLACE VIEW silver_star.v_candidate AS
 SELECT a.*, m.leg_build_run_id, m.primary_factor_sk, m.approved_disclosure_sk,
        m.run_status, r.rule_code, l.dep_date_sk, l.dep_ts_utc, l.flight_purpose,
-       l.origin_airport_sk, l.dest_airport_sk, ac.aircraft_sk,
+       IF(l.origin_airport_sk <> -1, l.origin_airport_sk, coalesce(l.origin_airport_inferred_sk, -1)) AS origin_airport_sk,
+       IF(l.dest_airport_sk <> -1, l.dest_airport_sk, coalesce(l.dest_airport_inferred_sk, -1)) AS dest_airport_sk,
+       coalesce(l.origin_source, 'NONE') AS origin_source, coalesce(l.dest_source, 'NONE') AS dest_source,
+       ac.aircraft_sk,
        l.operator_sk, ac.doc8643_typecode, ty.body_class, f.standard_id AS factor_standard, f.version AS factor_version,
        (l.is_commercial AND NOT l.is_surface
         AND l.flight_purpose IN ('SCHEDULED_PAX_BELLY','DEDICATED_FREIGHTER','COMBI','DIVERSION'))
@@ -38,15 +41,54 @@ WITH records AS (
     UNION ALL SELECT calc_run_id,'fuel',sha256(to_json(f)) FROM silver_star.fact_leg_fuel_estimate f
     UNION ALL SELECT calc_run_id,'comparison',sha256(to_json(d)) FROM silver_star.fact_leg_emissions_defra_cmp d
     UNION ALL SELECT calc_run_id,'qa',sha256(to_json(q)) FROM silver_star.fact_pipeline_qa q
+    UNION ALL SELECT calc_run_id,'region',sha256(to_json(g)) FROM silver_star.fact_region_gate g
 )
 SELECT run_id AS calc_run_id, sha256(string_agg(kind||digest,'' ORDER BY kind,digest)) AS digest
 FROM records GROUP BY run_id;
+
+-- One row per commercial airborne leg with its region and unknown-key flags, observed and
+-- with route-table inference. Regions come from seeds/regions.toml via silver_star.dim_region.
+CREATE OR REPLACE VIEW control.leg_region AS
+SELECT r.run_id AS calc_run_id, l.leg_key,
+       CASE WHEN ro.region IS NULL OR rd.region IS NULL THEN 'UNKNOWN'
+            WHEN ro.region = rd.region THEN ro.region ELSE 'INTERREGIONAL' END AS region,
+       (a.aircraft_sk = -1 OR l.origin_airport_sk = -1 OR l.dest_airport_sk = -1) AS unknown_observed,
+       (a.aircraft_sk = -1
+        OR (l.origin_airport_sk = -1 AND l.origin_airport_inferred_sk IS NULL)
+        OR (l.dest_airport_sk = -1 AND l.dest_airport_inferred_sk IS NULL)) AS unknown_with_inferred,
+       (l.origin_airport_sk <> -1 AND l.dest_airport_sk <> -1) AS both_observed,
+       ((l.origin_airport_sk <> -1 OR l.origin_airport_inferred_sk IS NOT NULL)
+        AND (l.dest_airport_sk <> -1 OR l.dest_airport_inferred_sk IS NOT NULL)) AS both_with_inferred
+FROM silver_star.dim_run_manifest r
+JOIN silver_star.fact_flight_leg l USING (leg_build_run_id)
+LEFT JOIN silver_star.dim_aircraft_scd2 a USING (aircraft_version_sk)
+LEFT JOIN silver_stg.flight_legs_stitched s USING (leg_build_run_id, leg_key)
+LEFT JOIN silver_star.dim_region ro ON ro.continent = s.origin_region
+LEFT JOIN silver_star.dim_region rd ON rd.continent = s.dest_region
+WHERE l.is_commercial AND NOT l.is_surface;
+
+-- Gate 2 per region at the seed threshold. Both shares are reported, the seed basis judges.
+CREATE OR REPLACE VIEW control.region_gate_calc AS
+WITH policy AS (SELECT * FROM control.region_policy),
+g AS (
+    SELECT calc_run_id, region, count(*) AS legs,
+           countif(unknown_observed) AS unknown_observed,
+           countif(unknown_with_inferred) AS unknown_with_inferred,
+           countif(both_observed) AS both_observed, countif(both_with_inferred) AS both_with_inferred
+    FROM control.leg_region GROUP BY calc_run_id, region
+)
+SELECT g.*, 100.0 * unknown_observed / legs AS pct_observed,
+       100.0 * unknown_with_inferred / legs AS pct_with_inferred,
+       p.threshold_pct, p.gate_basis,
+       (CASE p.gate_basis WHEN 'OBSERVED' THEN 100.0 * unknown_observed / legs
+             ELSE 100.0 * unknown_with_inferred / legs END) <= p.threshold_pct AS passed
+FROM g CROSS JOIN policy p;
 
 CREATE OR REPLACE VIEW silver_star.v_publishable AS
 SELECT c.leg_key, c.aircraft_sk, c.calc_run_id, c.dep_ts_utc,
        c.origin_airport_sk, c.dest_airport_sk, c.wtw_no_rf_kg,
        c.disclosure_value, c.rule_code, c.is_default_rule, c.freight_tkm, c.belly_kg,
-       c.pax_kg, c.pax_km, c.operator_sk, c.doc8643_typecode, c.body_class, c.fuel_model_class,
+       c.origin_source, c.dest_source, c.pax_kg, c.pax_km, c.operator_sk, c.doc8643_typecode, c.body_class, c.fuel_model_class,
        c.load_basis, c.load_prior_ref, c.factor_standard, c.factor_version,
        c.is_disaggregation_verified, c.intensity_g_per_tkm, c.intensity_g_per_pkm
 FROM silver_star.v_candidate c
@@ -59,6 +101,9 @@ JOIN (
 ) checked USING (calc_run_id)
 WHERE c.run_status = 'APPROVED' AND c.eligible AND c.is_primary AND c.fuel_scenario = 'mid'
   AND c.is_disaggregation_verified IS TRUE
+  AND EXISTS (SELECT 1 FROM control.leg_region lr
+              JOIN silver_star.fact_region_gate g ON g.calc_run_id = lr.calc_run_id AND g.region = lr.region AND g.passed
+              WHERE lr.calc_run_id = c.calc_run_id AND lr.leg_key = c.leg_key)
   AND c.disclosure_found AND c.disclosure_sk = coalesce(c.approved_disclosure_sk, 0)
   AND (c.disclosure_sk <> 0 OR c.disclosure_value IS NULL);
 
@@ -103,7 +148,9 @@ FROM gold.mart_leg_emissions_current;
 -- OBSERVED, and stay NULL when a load is missing.
 CREATE OR REPLACE VIEW gold.mart_leg_flags_current AS
 SELECT leg_key, aircraft_sk, calc_run_id, wtw_no_rf_kg, fuel_model_class, load_basis,
-       load_prior_ref, factor_standard, factor_version,
+       load_prior_ref, factor_standard, factor_version, origin_source, dest_source,
+       IF('CALLSIGN_ROUTE_TABLE' IN (origin_source, dest_source), 'OBSERVED_SEGMENT_ONLY', 'FULL_LEG')
+           AS fuel_track_coverage,
        is_disaggregation_verified AS is_factor_verified,
        intensity_g_per_pkm AS intensity_g_per_pkm_modelled,
        intensity_g_per_tkm AS intensity_g_per_tkm_modelled
@@ -117,7 +164,8 @@ SELECT p.calc_run_id, CAST(p.dep_ts_utc AT TIME ZONE 'UTC' AS DATE) AS dep_date,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'SURROGATE') / count(*) AS pct_fuel_surrogate,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'FALLBACK') / count(*) AS pct_fuel_fallback,
        100.0 * count(*) FILTER (WHERE p.load_basis <> 'OBSERVED') / count(*) AS pct_load_assumed,
-       100.0 * count(*) FILTER (WHERE NOT p.is_disaggregation_verified) / count(*) AS pct_factor_unverified
+       100.0 * count(*) FILTER (WHERE NOT p.is_disaggregation_verified) / count(*) AS pct_factor_unverified,
+       100.0 * count(*) FILTER (WHERE 'CALLSIGN_ROUTE_TABLE' IN (p.origin_source, p.dest_source)) / count(*) AS pct_endpoint_inferred
 FROM silver_star.v_publishable p
 LEFT JOIN silver_star.dim_operator_scd2 o USING (operator_sk)
 WHERE p.is_default_rule GROUP BY ALL;
@@ -131,7 +179,8 @@ SELECT p.calc_run_id, CAST(p.dep_ts_utc AT TIME ZONE 'UTC' AS DATE) AS dep_date,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'SURROGATE') / count(*) AS pct_fuel_surrogate,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'FALLBACK') / count(*) AS pct_fuel_fallback,
        100.0 * count(*) FILTER (WHERE p.load_basis <> 'OBSERVED') / count(*) AS pct_load_assumed,
-       100.0 * count(*) FILTER (WHERE NOT p.is_disaggregation_verified) / count(*) AS pct_factor_unverified
+       100.0 * count(*) FILTER (WHERE NOT p.is_disaggregation_verified) / count(*) AS pct_factor_unverified,
+       100.0 * count(*) FILTER (WHERE 'CALLSIGN_ROUTE_TABLE' IN (p.origin_source, p.dest_source)) / count(*) AS pct_endpoint_inferred
 FROM silver_star.v_publishable p
 LEFT JOIN silver_star.dim_airport oa ON oa.airport_sk = p.origin_airport_sk
 LEFT JOIN silver_star.dim_airport da ON da.airport_sk = p.dest_airport_sk
@@ -146,6 +195,7 @@ SELECT p.calc_run_id, CAST(p.dep_ts_utc AT TIME ZONE 'UTC' AS DATE) AS dep_date,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'FALLBACK') / count(*) AS pct_fuel_fallback,
        100.0 * count(*) FILTER (WHERE p.load_basis <> 'OBSERVED') / count(*) AS pct_load_assumed,
        100.0 * count(*) FILTER (WHERE NOT p.is_disaggregation_verified) / count(*) AS pct_factor_unverified,
+       100.0 * count(*) FILTER (WHERE 'CALLSIGN_ROUTE_TABLE' IN (p.origin_source, p.dest_source)) / count(*) AS pct_endpoint_inferred,
        sum(p.belly_kg) * 1000 / nullif(sum(p.freight_tkm), 0) AS intensity_g_per_tkm_modelled,
        sum(p.pax_kg) * 1000 / nullif(sum(p.pax_km), 0) AS intensity_g_per_pkm_modelled
 FROM silver_star.v_publishable p
@@ -170,23 +220,16 @@ WHERE database_name=current_database() AND schema_name='gold' AND view_name IN
  'mart_leg_flags_current','mart_emissions_by_operator_day','mart_emissions_by_route_day',
  'mart_emissions_by_type_day','mart_run_coverage');
 
--- Disjoint regional diagnostics, plus a global total. No regional gate overrides.
+-- Diagnostic report, regions plus a global total. gate2_pct and both_airports_pct stay
+-- observed-only, the *_with_inferred columns add the route-table result.
 CREATE OR REPLACE VIEW control.gate2_by_region AS
-WITH scope AS (
-    SELECT r.run_id AS calc_run_id,
-           CASE WHEN s.origin_region IS NULL OR s.dest_region IS NULL
-                  OR 'UNKNOWN' IN (s.origin_region,s.dest_region) THEN 'UNKNOWN'
-                WHEN s.origin_region = s.dest_region THEN s.origin_region
-                ELSE 'INTERREGIONAL' END AS region,
-           (a.aircraft_sk=-1 OR l.origin_airport_sk=-1 OR l.dest_airport_sk=-1) AS unknown_key,
-           (l.origin_airport_sk<>-1 AND l.dest_airport_sk<>-1) AS both_known
-    FROM silver_star.dim_run_manifest r
-    JOIN silver_star.fact_flight_leg l USING(leg_build_run_id)
-    LEFT JOIN silver_star.dim_aircraft_scd2 a USING(aircraft_version_sk)
-    LEFT JOIN silver_stg.flight_legs_stitched s USING(leg_build_run_id,leg_key)
-    WHERE l.is_commercial AND NOT l.is_surface
-)
-SELECT calc_run_id,coalesce(region,'GLOBAL') AS region,count(*) AS legs,
-       countif(unknown_key) AS unknown_legs,100.0*countif(unknown_key)/count(*) AS gate2_pct,
-       100.0*countif(both_known)/count(*) AS both_airports_pct
-FROM scope GROUP BY GROUPING SETS ((calc_run_id,region),(calc_run_id));
+SELECT calc_run_id, region, legs, unknown_observed AS unknown_legs, pct_observed AS gate2_pct,
+       100.0 * both_observed / legs AS both_airports_pct,
+       unknown_with_inferred AS unknown_legs_with_inferred, pct_with_inferred AS gate2_pct_with_inferred,
+       100.0 * both_with_inferred / legs AS both_airports_with_inferred_pct, passed AS region_open
+FROM control.region_gate_calc
+UNION ALL
+SELECT calc_run_id, 'GLOBAL', sum(legs), sum(unknown_observed), 100.0 * sum(unknown_observed) / sum(legs),
+       100.0 * sum(both_observed) / sum(legs), sum(unknown_with_inferred),
+       100.0 * sum(unknown_with_inferred) / sum(legs), 100.0 * sum(both_with_inferred) / sum(legs), NULL
+FROM control.region_gate_calc GROUP BY calc_run_id;

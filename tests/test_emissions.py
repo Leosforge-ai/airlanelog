@@ -365,3 +365,56 @@ def test_operator_key_is_a_stable_function_of_the_designator(db):
         assert db.execute("SELECT silver_star.operator_key(?)", [prefix]).fetchone() == (expected,)
     keys = {db.execute("SELECT silver_star.operator_key(?)", [p]).fetchone()[0] for p in ("KLM", "DLH", "UAL")}
     assert len(keys) == 3 and min(keys) > 0
+
+
+def stitch(db, build, key, o_region, d_region):
+    db.execute(
+        """INSERT INTO silver_stg.flight_legs_stitched
+           (leg_key, leg_build_run_id, aircraft_sk, dep_date_utc, dep_ts_utc, flight_purpose,
+            origin_region, dest_region)
+           VALUES (?,?,11,'2000-01-01','2000-01-01 01:00:00+00','SCHEDULED_PAX_BELLY',?,?)""",
+        [key, build, o_region, d_region],
+    )
+
+
+def test_regions_are_judged_separately_and_inference_is_flagged(db, world):
+    run, build = world
+    eu = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)  # fully observed
+    na = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, origin=2, dest=-1)
+    asia = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, origin=-1, dest=-1)
+    for key, region in ((eu, "EU"), (na, "NA"), (asia, "AS")):
+        stitch(db, build, key, region, region)
+    # The table inferred the missing North American destination, nothing for Asia.
+    db.execute(
+        "UPDATE silver_star.fact_flight_leg SET dest_airport_inferred_sk=1, dest_source='CALLSIGN_ROUTE_TABLE',"
+        " origin_source='OBSERVED_SNAP' WHERE leg_key=?",
+        [na],
+    )
+    db.execute("UPDATE silver_star.fact_flight_leg SET origin_source='OBSERVED_SNAP', dest_source='OBSERVED_SNAP' WHERE leg_key=?", [eu])
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    run_qa(db, run)
+    got = {
+        r[0]: r[1:]
+        for r in db.execute(
+            "SELECT region, legs, pct_observed, pct_with_inferred, passed FROM silver_star.fact_region_gate"
+        ).fetchall()
+    }
+    assert got == {"EU": (1, 0.0, 0.0, True), "NA": (1, 100.0, 0.0, True), "AS": (1, 100.0, 100.0, False)}
+    assert db.execute(
+        "SELECT measured_value, passed FROM silver_star.fact_pipeline_qa WHERE gate_id=2"
+    ).fetchone() == (0.0, True)
+    db.execute("UPDATE silver_star.dim_run_manifest SET run_status='APPROVED'")
+    db.execute("INSERT INTO silver_star.current_release VALUES (20000101, ?)", [run])
+    published = {
+        k: (o, d, cov)
+        for k, o, d, cov in db.execute(
+            "SELECT leg_key, origin_source, dest_source, fuel_track_coverage FROM gold.mart_leg_flags_current"
+        ).fetchall()
+    }
+    assert set(published) == {eu, na}  # the closed Asian region is not published
+    assert published[eu] == ("OBSERVED_SNAP", "OBSERVED_SNAP", "FULL_LEG")
+    assert published[na] == ("OBSERVED_SNAP", "CALLSIGN_ROUTE_TABLE", "OBSERVED_SEGMENT_ONLY")
+    (agg,) = db.execute("SELECT legs, pct_endpoint_inferred FROM gold.mart_emissions_by_operator_day").fetchall()
+    assert agg == (2, 50.0)
+    # Observed columns were never overwritten by the inference.
+    assert db.execute("SELECT dest_airport_sk FROM silver_star.fact_flight_leg WHERE leg_key=?", [na]).fetchone() == (-1,)

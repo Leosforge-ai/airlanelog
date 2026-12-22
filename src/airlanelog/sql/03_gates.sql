@@ -21,9 +21,13 @@ WITH run AS (
       ON d.leg_key = c.leg_key AND d.calc_run_id = c.calc_run_id AND d.basis = 'FUEL' AND d.factor_sk IS NOT NULL AND d.fuel_model_code=c.fuel_model_code AND d.fuel_scenario=c.fuel_scenario
     WHERE c.is_primary AND c.is_default_rule AND c.basis = 'FUEL'
 ), unknowns AS (
-    SELECT coalesce(100.0 * count(*) FILTER (
-        WHERE aircraft_sk = -1 OR origin_airport_sk = -1 OR dest_airport_sk = -1
-    ) / nullif(count(*), 0), 0) AS pct FROM legs
+    -- Gate 2 per region: judge the legs of open regions, or all legs when none is open.
+    SELECT coalesce(CASE WHEN bool_or(passed) THEN
+        100.0 * sum(IF(passed, IF(gate_basis = 'OBSERVED', unknown_observed, unknown_with_inferred), 0))
+              / nullif(sum(IF(passed, legs, 0)), 0)
+        ELSE 100.0 * sum(IF(gate_basis = 'OBSERVED', unknown_observed, unknown_with_inferred))
+              / nullif(sum(legs), 0) END, 0) AS pct
+    FROM control.region_gate_calc WHERE calc_run_id = $run_id
 ), unexpected_gold AS (
     SELECT * FROM control.gold_contract g FULL JOIN
       (SELECT view_name,sql FROM duckdb_views() WHERE database_name=current_database() AND schema_name='gold')

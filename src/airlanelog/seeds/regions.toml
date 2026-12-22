@@ -1,0 +1,30 @@
+# Gate 2 regions. The label of each leg end is the continent of the nearest
+# medium or large OurAirports facility with an ICAO code. A leg whose two ends
+# share a region belongs to it, any other leg is INTERREGIONAL, a leg with an
+# unlabelled end is UNKNOWN. These are geographic groups, not EU membership.
+version = "m5b-1"
+threshold_pct = 15.0
+# Which share the 15% threshold judges: OBSERVED or OBSERVED_PLUS_INFERRED.
+gate_basis = "OBSERVED_PLUS_INFERRED"
+
+[[regions]]
+continent = "EU"
+region = "EU"
+[[regions]]
+continent = "NA"
+region = "NA"
+[[regions]]
+continent = "AS"
+region = "AS"
+[[regions]]
+continent = "SA"
+region = "SA"
+[[regions]]
+continent = "AF"
+region = "AF"
+[[regions]]
+continent = "OC"
+region = "OC"
+[[regions]]
+continent = "AN"
+region = "AN"
