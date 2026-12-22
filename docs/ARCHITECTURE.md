@@ -26,7 +26,7 @@ the designators against OpenFlights.
 3. Apply the commercial allowlist before any write. Require all trace checks below, reject missing or ambiguous evidence and count each rejection once. Exclude private, GA, military, state and police traffic. Never consult an aircraft registry.
    - Valid ICAO hex without a leading `~`.
    - `(dbFlags & 15) == 0`.
-   - Category outside `A1`, `A6`, `A7`, `B*` and `C*`.
+   - At least one category in the header or a snapshot. All observed categories must be `A2`, `A3`, `A4` or `A5`.
    - ICAO type on a curated commercial type list.
    - Callsign prefixed by a verified OpenFlights airline designator.
 4. Write filtered Bronze points and aggregate counters. Keep `icao24` and registration only in Silver for accepted aircraft. Assign a random positive `aircraft_sk` independent of identifiers in the Silver aircraft dimension. Check uniqueness and persist the mapping. Link filtered points by this surrogate and reuse it across runs and SCD2 versions.
