@@ -1,56 +1,39 @@
 """Field projection and whole-trace admission. Nothing here performs I/O."""
 
+import hashlib
+import re
+import tomllib
 from functools import reduce
+from importlib.resources import files
 from operator import or_
 from typing import Annotated
 
 import msgspec
 import polars as pl
 
-# Conservative subsets of spike/one-day-sizing 9814452, spike/ingest.py.
-# See docs/DATA_SOURCES.md for selection and outstanding M3 verification.
-FILTER_VERSION = "seed-1"
-TYPES = [
-    "A319",
-    "A320",
-    "A321",
-    "A20N",
-    "A21N",
-    "A332",
-    "A333",
-    "A359",
-    "A388",
-    "B737",
-    "B738",
-    "B739",
-    "B38M",
-    "B744",
-    "B748",
-    "B752",
-    "B763",
-    "B772",
-    "B77W",
-    "B788",
-    "B789",
-    "B78X",
-    "MD11",
-]
-# American, Air France, British Airways, Delta, Lufthansa, FedEx, KLM,
-# Ryanair, Southwest, Emirates, United and UPS.
-DESIGNATORS = [
-    "AAL",
-    "AFR",
-    "BAW",
-    "DAL",
-    "DLH",
-    "FDX",
-    "KLM",
-    "RYR",
-    "SWA",
-    "UAE",
-    "UAL",
-    "UPS",
-]
+
+def _seed(name, pattern):
+    raw = files("airlanelog").joinpath("seeds", name + ".toml").read_bytes()
+    seed = tomllib.loads(raw.decode())
+    codes = seed["codes"]
+    if not (
+        seed["source"]
+        and seed["version"]
+        and isinstance(codes, list)
+        and codes
+        and len(set(codes)) == len(codes)
+        and all(re.fullmatch(pattern, code) for code in codes)
+    ):
+        raise ValueError(f"invalid {name} seed")
+    return tuple(codes), {
+        "version": seed["version"],
+        "sha256": hashlib.sha256(raw).hexdigest(),
+    }
+
+
+FILTER_VERSION = "2"
+TYPES, TYPE_REF = _seed("types", r"[A-Z0-9]{2,4}")
+DESIGNATORS, DESIGNATOR_REF = _seed("designators", r"[A-Z]{3}")
 
 
 # Bound numeric fields before batching so one malformed record cannot
@@ -92,7 +75,28 @@ class Trace(msgspec.Struct):
 
 
 # Decode directly to typed fields. Unknown keys are skipped even inside points.
-decode = msgspec.json.Decoder(Trace).decode
+_decode = msgspec.json.Decoder(Trace).decode
+# Walk object boundaries and entire quoted tokens in already validated JSON.
+# Only key names are decoded. Escaped equivalents count as the same key.
+_TOKEN = re.compile(rb'[{}]|("[^"\\]*+(?:\\.[^"\\]*+)*+")([ \t\r\n]*:)?')
+
+
+def decode(payload: bytes | str) -> Trace:
+    if isinstance(payload, str):
+        payload = payload.encode()
+    result = _decode(payload)
+    objects: list[set[str]] = []
+    for token in _TOKEN.finditer(payload):
+        if token[2] is not None:
+            key = msgspec.json.decode(token[1], type=str)
+            if key in objects[-1]:
+                raise msgspec.DecodeError("duplicate JSON key")
+            objects[-1].add(key)
+        elif payload[token.start()] == ord("{"):
+            objects.append(set())
+        elif payload[token.start()] == ord("}"):
+            objects.pop()
+    return result
 
 
 def evidence(a: Trace):

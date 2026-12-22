@@ -23,7 +23,7 @@ Read this file in full before editing code, running queries, or reviewing branch
 
 ## 3. Technical Coding Standards
 
-- **DuckDB vs. Polars split:** Use **Polars** (`LazyFrame` + streaming) for nested `readsb` JSON/gzip parsing, `"ground"` casting, pre-Bronze filtering, dedup, resampling, and wind interpolation. Use **DuckDB `>=2.0.1,<2.1`** for local Hive-partitioned ZSTD Parquet I/O, geospatial snapping (`geometry_always_xy = true`), SCD2 `as-of dep_ts_utc` joins, emissions SQL, and QA gates. Use Parquet handoffs without PyArrow—never Pandas `.df()` object conversions or CSV staging.
+- **DuckDB vs. Polars split:** Use stdlib gzip and typed msgspec projection for nested `readsb` JSON. Use **Polars** (`LazyFrame` + streaming) for Bronze Parquet writes, `"ground"` casting, pre-Bronze filtering, dedup, resampling, and wind interpolation. Use **DuckDB `>=2.0.1,<2.1`** for local Hive-partitioned ZSTD Parquet I/O, geospatial snapping (`geometry_always_xy = true`), SCD2 `as-of dep_ts_utc` joins, emissions SQL, and QA gates. Use Parquet handoffs without PyArrow—never Pandas `.df()` object conversions or CSV staging.
 - **No raw credential interpolation in logged SQL:** Keep secrets out of logged statements; never print tokens, API keys, or customer fields to `stdout`/`stderr`.
 - **Least-privilege credentials:** Local work needs no cloud credentials. For future R2 use, restrict workers to staging writes, publication to a single writer and reporting to approved read-only views.
 - **If Modal is adopted:** Pin `eu-west`, use synchronous calls only and pass URIs + `run_id` strictly below 2 MiB.

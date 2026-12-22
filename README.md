@@ -3,8 +3,9 @@
 AirLaneLog aims to estimate fuel and emissions for commercial aviation from
 ADS-B tracks, with separate passenger, belly freight and freighter outputs.
 M1 ingests one day of commercial tracks with provisional seed lists.
-Leg reconstruction, fuel and emissions models, the full QA suite and
-publication are planned.
+M2 adds DuckDB schema contracts, Gold views and 14 SQL checks. Reference
+loaders, leg reconstruction, fuel and emissions models, and publication
+remain planned. The complete QA suite currently runs on synthetic data.
 
 ## Local checks
 
@@ -31,7 +32,10 @@ change the default `data/` root. Each successful day produces
 information, trace counts, point count and first-match drop counters.
 Days without accepted points have only a manifest. The CLI prints the manifest.
 
-A repeated day and tag returns the first manifest without reading the source.
+A repeated day and tag reuses the first manifest. Local parts are streamed
+again to compare the combined SHA-256 and changed inputs fail. Remote
+release tags are treated as immutable. Duplicate JSON keys in any object,
+including escaped equivalents, reject the member as `corrupt_json`.
 A different tag for a published day fails. To compare changed inputs, use a
 separate root. Keep the restricted `silver/aircraft/` mapping with its root
 to preserve aircraft keys. Keys are independent between roots.
@@ -41,6 +45,31 @@ The filter requires a valid header, category evidence and at least one airline
 callsign. It rejects a whole trace on any disallowed snapshot. Corrupt trace
 members count as drops. Transport failures and truncated archives abort the
 run. The CLI does not download raw files to disk.
+
+## Local QA
+
+Run from the checkout with `uv run --locked python`. The QA module reads
+the repository's `sql/` files. For an empty local database use the following
+setup. Substitute a published day when importing a manifest.
+
+```python
+from pathlib import Path
+import duckdb
+from airlanelog.qa import apply_schema, load_manifest, run_qa
+
+db = duckdb.connect()
+apply_schema(db)
+load_manifest(db, Path("data/bronze/dt=2026-12-18/_manifest.json"))
+```
+
+The manifest supplies gates 9 and 14. A full run also requires the Silver
+build and calculation facts. See [the synthetic fixture](tests/test_qa.py)
+for a working example, or run `uv run --locked pytest tests/test_qa.py`.
+Call `run_qa(db, run_id)` once per staged calculation, outside another
+transaction. It commits 14 rows to `silver_star.fact_pipeline_qa` and sets
+`QA_PASSED` or `QA_FAILED`. Blocking failures then raise `BlockingQAError`.
+Approval and selection for Gold are separate steps. See
+[the gate definitions](docs/ARCHITECTURE.md#4-qa-gates).
 
 ## Repository layout
 
@@ -56,12 +85,18 @@ NOTICE                        Separate ODbL-1.0 data notice
 pyproject.toml                Package and development dependencies
 uv.lock                       Resolved Python dependencies
 Makefile                      Local checks
+sql/01_schema.sql             DuckDB tables, sentinels and retention settings
+sql/02_views.sql              Silver candidates and approved Gold projections
+sql/03_gates.sql              Parameterized run checks
 src/airlanelog/__init__.py    Package version
 src/airlanelog/archive.py     Split tar streaming and integrity checks
-src/airlanelog/traces.py      Projected decoder, seed lists and Polars filter
+src/airlanelog/traces.py      Projected decoder, seed loading and Polars filter
 src/airlanelog/ingest.py      One-day CLI, Silver mapping and Bronze writer
+src/airlanelog/seeds/         Versioned types.toml and designators.toml
+src/airlanelog/qa.py          Schema, manifest import and transactional QA
 tests/test_import.py          Import isolation test
 tests/test_ingest.py          Synthetic archives and ingest checks
+tests/test_qa.py              Gate mutations, run isolation and Gold checks
 docs/
   ARCHITECTURE.md             Storage, trace screening, schema and QA design
   DATA_SOURCES.md             Attribution and verification register
