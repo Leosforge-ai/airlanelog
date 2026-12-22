@@ -3,9 +3,11 @@
 AirLaneLog aims to estimate fuel and emissions for commercial aviation from
 ADS-B tracks, with separate passenger, belly freight and freighter outputs.
 M1 ingests one day of commercial tracks with provisional seed lists.
-M2 adds DuckDB schema contracts, Gold views and 14 SQL checks. Reference
-loaders, leg reconstruction, fuel and emissions models, and publication
-remain planned. The complete QA suite currently runs on synthetic data.
+M2 adds DuckDB schema contracts, Gold views and 14 SQL checks. M3 adds the
+reference loaders (OurAirports, OpenFlights designators, DESNZ factors,
+curated type list and a type-level registry). Leg reconstruction, fuel and
+emissions models, and publication remain planned. The complete QA suite
+currently runs on synthetic data.
 
 ## Local checks
 
@@ -92,11 +94,17 @@ src/airlanelog/__init__.py    Package version
 src/airlanelog/archive.py     Split tar streaming and integrity checks
 src/airlanelog/traces.py      Projected decoder, seed loading and Polars filter
 src/airlanelog/ingest.py      One-day CLI, Silver mapping and Bronze writer
-src/airlanelog/seeds/         Versioned types.toml and designators.toml
+src/airlanelog/seeds/         Versioned types, designators, cargo and registry TOML
+src/airlanelog/reference/     OurAirports, OpenFlights, DESNZ and GLEC loaders
+sql/01_schema.sql             DuckDB tables, sentinels and retention settings
+sql/02_views.sql              Silver candidates and approved Gold projections
+sql/03_gates.sql              Parameterized run checks
 src/airlanelog/qa.py          Schema, manifest import and transactional QA
 tests/test_import.py          Import isolation test
 tests/test_ingest.py          Synthetic archives and ingest checks
 tests/test_qa.py              Gate mutations, run isolation and Gold checks
+tests/test_reference.py       Reference loaders on committed excerpts
+tests/fixtures/               Small public-domain/synthetic test excerpts
 docs/
   ARCHITECTURE.md             Storage, trace screening, schema and QA design
   DATA_SOURCES.md             Attribution and verification register

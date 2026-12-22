@@ -7,7 +7,7 @@ Mark a milestone done only after its checks pass and Claude approves the final b
 | M0 Foundation | Done | Locked uv package, licence and source register, import isolation test and Ruff pass. |
 | M1 Pre-Bronze filter and ingest | Done | Stream synthetic split archives without raw storage. Test every exclusion, missing fields, corrupt records, mixed ground altitude and reconciled drop counts. |
 | M2 Schema and 14 QA gates | Review pending | Exercise all [14 gates](docs/ARCHITECTURE.md) on valid and corrupted fixtures. Verify sentinels, blank disclosure and Gold identity boundaries. |
-| M3 Reference data loaders | Planned | Verify source terms, versions, hashes, commercial type and designator lists, airport data and official factor references. |
+| M3 Reference data loaders | Review pending | Verify source terms, versions, hashes, commercial type and designator lists, airport data and official factor references. |
 | M4 Legs and fuel | Planned | Stitch across midnight without duplicates. Test airspeed, convergence, gap handling and separate taxi fuel. |
 | M5 Emissions and allocation | Planned | Verify mass balance, isolated DESNZ comparison and fallback, and combustion-only RFI. |
 | M6 Three-day real run | Planned | Stream three consecutive days locally, verify the central departure day with both neighbours and pass blocking QA. |
@@ -24,6 +24,32 @@ and transactional QA. Each gate has an isolated failure fixture. M3–M5
 still need to supply real reference, trajectory, fuel and allocation inputs.
 The M1 follow-ups move both lists into versioned files, record digests,
 reject duplicate keys and recheck local bytes on rerun.
+
+## M3 reference data
+
+M3 replaces the provisional seeds and adds the reference loaders. Retrieved
+2026-12-22; hashes in [the source register](docs/DATA_SOURCES.md#m3-reference-sources-retrieved-2026-12-22).
+
+- OurAirports `airports.csv` (public domain) loads into
+  `silver_star.dim_airport` with the `-1` sentinel. `is_eu_eea` and
+  `is_uk_domestic` stay NULL pending the owner's membership lists.
+- The curated type list grows from 23 to 149 designators and covers every
+  OpenAP 2.6.2 model. ICAO Doc 8643 was not consulted.
+- The callsign allowlist grows from 12 to 1,049 ICAO designators filtered
+  from OpenFlights (ODbL) plus 33 reviewed cargo operators.
+- The DESNZ/DEFRA 2026 flat XLSX is parsed verbatim with a
+  `source_row_ref` per factor; Scope-1 turbine fuel is normalised to a
+  per-kg FUEL basis. Per-litre and per-kWh rows are present but not loaded.
+- GLEC rows load only from an owner-reviewed list and are always flagged
+  `is_disaggregation_verified = FALSE`.
+
+**Unverified / open.** The DESNZ factor set contains no WTT combustion
+split and no RF multiplier (the SQL gate still expects a verified basis
+where a factor carries one). GLEC has no verified rows yet, so gate 15's
+parity evidence is still synthetic in tests. The licence wording for each
+source is recorded but has not been checked against the official terms by
+H-02. The EEA/UK airport flags and the OpenFlights passenger/cargo split
+need owner decisions.
 
 ## Retention follow-up for M7 and M8
 
