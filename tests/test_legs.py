@@ -461,3 +461,26 @@ def test_stale_callsign_and_implausible_chain(tmp_path):
             "CHAIN_DURATION",
             None,
         ]
+
+
+def test_long_haul_fixed_point_converges():
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    seconds = np.full(360, 120.0)
+    points = np.stack(
+        (
+            np.zeros(360),
+            seconds,
+            np.full(360, 470.0),
+            np.full(360, 35000.0),
+            np.zeros(360),
+        )
+    )
+    with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as pool:
+        for code in ("B77W", "A359", "B789"):
+            _, mid, _, _, converged, capped = pool.submit(
+                fuel.solve, code, points, np.zeros(1)
+            ).result()
+            assert np.isfinite(mid[0]) and mid[0] > 0
+            assert converged[0] and not capped[0]
