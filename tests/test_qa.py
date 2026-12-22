@@ -212,3 +212,74 @@ def test_gold_contract(db, staged):
         SELECT leg_key,aircraft_sk,NULL FROM fact_flight_leg JOIN dim_aircraft_scd2 USING (aircraft_version_sk)
     """).fetchall()
     )
+
+
+def test_boundary_severity_and_run_isolation(db, staged):
+    db.execute("""
+        INSERT INTO fact_flight_leg
+        SELECT l.* REPLACE (uuid() AS leg_key, IF(i<=3,-1,1) AS aircraft_version_sk)
+        FROM fact_flight_leg l CROSS JOIN range(1,20) t(i);
+        INSERT INTO fact_leg_fuel_estimate
+        SELECT f.* REPLACE (uuid() AS leg_key, i<>1 AS mass0_converged)
+        FROM fact_leg_fuel_estimate f CROSS JOIN range(1,20) t(i);
+        INSERT INTO fact_leg_fuel_estimate
+        SELECT * REPLACE ('ALTERNATE' AS fuel_model_code) FROM fact_leg_fuel_estimate;
+        INSERT INTO fact_leg_fuel_estimate
+        SELECT * REPLACE (uuid() AS calc_run_id, FALSE AS mass0_converged) FROM fact_leg_fuel_estimate;
+        UPDATE fact_leg_emissions_allocation SET belly_kg=25.01, ttw_with_rf_kg=87.01,
+            intensity_g_per_tkm=250;
+        UPDATE fact_leg_emissions_defra_cmp SET wtw_no_rf_kg=101;
+        INSERT INTO fact_leg_emissions_defra_cmp
+        SELECT * REPLACE ('TKM' AS basis, 500 AS wtw_no_rf_kg) FROM fact_leg_emissions_defra_cmp;
+    """)
+    run_qa(db, staged)
+    rows = results(db, staged)
+    assert [r[0] for r in rows if not r[-1]] == [2, 7]
+    assert rows[1][2:] == ("WARNING", 15.0, "<=", 0, False)
+    assert rows[6][2:] == ("WARNING", 5.0, "<", 5, False)
+    assert rows[5][3] == 1.0
+
+
+@pytest.mark.parametrize(
+    ("statement", "gate"),
+    [
+        ("UPDATE dim_factor_set SET rfi_co2_basis='UNAVAILABLE'", 5),
+        ("UPDATE fact_leg_emissions_allocation SET ttw_with_rf_kg=NULL", 4),
+        ("UPDATE fact_leg_emissions_allocation SET ttw_with_rf_kg=88", 4),
+        ("UPDATE fact_leg_emissions_allocation SET total_kg=NULL", 3),
+        ("UPDATE fact_flight_leg SET is_commercial=FALSE", 10),
+        ("CREATE VIEW gold.invalid AS SELECT icao24 FROM dim_aircraft_scd2", 10),
+        ("UPDATE bronze.ingestion_manifest SET dropped=MAP {'type':NULL}", 14),
+        ("UPDATE fact_leg_emissions_defra_cmp SET basis='TKM'", 6),
+    ],
+)
+def test_fail_closed(db, staged, statement, gate):
+    db.execute(statement)
+    with pytest.raises(BlockingQAError):
+        run_qa(db, staged)
+    assert [r[0] for r in results(db, staged) if not r[-1]] == [gate]
+
+
+def test_distinct_approval_factor_method_and_run(db, staged):
+    db.execute("""
+        UPDATE fact_leg_emissions_allocation SET ttw_no_rf_kg=90, ttw_with_rf_kg=97 WHERE alloc_rule_sk=2;
+        INSERT INTO dim_factor_set SELECT * REPLACE (2 AS factor_sk) FROM dim_factor_set;
+        INSERT INTO fact_leg_emissions_allocation
+        SELECT * REPLACE (2 AS factor_sk, 120 AS ttw_no_rf_kg, 127 AS ttw_with_rf_kg)
+        FROM fact_leg_emissions_allocation;
+        INSERT INTO fact_leg_emissions_allocation
+        SELECT * REPLACE (uuid() AS calc_run_id, NULL AS disclosure_sk)
+        FROM fact_leg_emissions_allocation;
+    """)
+    run_qa(db, staged)
+    db.execute("UPDATE dim_run_manifest SET run_status='APPROVED'")
+    assert db.execute("SELECT * FROM gold.mart_leg_emissions_current").fetchall() == []
+    db.execute("INSERT INTO current_release VALUES (20000101,?)", [staged])
+    assert db.execute(
+        "SELECT wtw_no_rf_kg FROM gold.v_agent_iata_current"
+    ).fetchall() == [(100,)]
+    assert db.execute("SELECT wtw_no_rf_kg FROM gold.v_agent_icao_cmp").fetchall() == [
+        (110,)
+    ]
+    with pytest.raises(ValueError, match="staged"):
+        run_qa(db, staged)
