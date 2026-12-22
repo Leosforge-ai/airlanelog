@@ -7,8 +7,8 @@ import json
 import duckdb
 import pytest
 
-from airlanelog import emissions, routeinfer
-from airlanelog.qa import apply_schema, run_qa
+from airlanelog import routeinfer
+from airlanelog.qa import apply_schema
 from airlanelog.reference import routes as routes_mod
 from airlanelog.routeinfer import Result, infer_leg
 

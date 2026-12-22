@@ -1,6 +1,6 @@
 # Acceptance rules for callsign-route inference. Chosen from the hold-out
 # measurement in docs/METHODOLOGY.md ("Route inference"), never by hand.
-version = "m5b-0"
+version = "m5b-1"
 
 [table]
 file = "routes.csv.gz"
@@ -10,21 +10,27 @@ upstream = "https://github.com/vradarserver/standing-data"
 licence = "CC0-1.0"
 retrieved = "2026-12-22"
 
+# Hold-out measurement on the 2026-12-18 window (21,890 legs with both airports observed,
+# 20,541 of them with a table route, 16,432 exact pair matches = 80.0%): hide one or both
+# observed ends, infer them, compare. Precision at the chosen settings: ORIGIN_OBSERVED 98.4%,
+# DEST_OBSERVED 98.8%, NEITHER_OBSERVED 97.9%. Each setting is the tightest grid point that
+# keeps coverage within about one point of the loosest one. The sample is biased towards
+# complete tracks, so real precision on legs with missing airports is not known.
 # One block per evidence mode. A mode with enabled = false infers nothing.
 [modes.ORIGIN_OBSERVED]
-enabled = false
-max_cross_track_km = 0.0
-max_bearing_diff_deg = 0.0
+enabled = true
+max_cross_track_km = 50.0
+max_bearing_diff_deg = 30.0
 
 [modes.DEST_OBSERVED]
-enabled = false
-max_cross_track_km = 0.0
-max_bearing_diff_deg = 0.0
+enabled = true
+max_cross_track_km = 50.0
+max_bearing_diff_deg = 30.0
 
 [modes.NEITHER_OBSERVED]
-enabled = false
-max_cross_track_km = 0.0
-max_bearing_diff_deg = 0.0
+enabled = true
+max_cross_track_km = 25.0
+max_bearing_diff_deg = 30.0
 
 [geometry]
 # Slack past either airport, and the smallest displacement that gives a usable heading.

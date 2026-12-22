@@ -247,3 +247,18 @@ holds reviewed priors. Gold gains `mart_leg_flags_current`, three daily
 aggregates by operator, route and type, and `mart_run_coverage`. Each
 carries the shares of fuel classes, assumed loads and unverified factors,
 and none carries an aircraft key beyond the existing leg views.
+
+
+### M5b route inference and regional gate 2
+
+`routeinfer.apply` fills the inference columns of the build workspace before the Silver
+writes, using the pinned table from `data/reference/vrs/`. `fact_flight_leg` carries the
+observed keys, the inferred keys, both sources and the table digest. `v_candidate` exposes the
+effective airport (observed, else inferred) together with its source, so route marts group by
+the best known airport and show the inferred share. `control.leg_region`, `control.region_gate_calc`
+and `control.gate2_by_region` evaluate gate 2 per region from `seeds/regions.toml`, `run_qa`
+persists the result in `silver_star.fact_region_gate` (bound into the run digest), and
+`v_publishable` keeps only legs whose region passed. M5 follow-ups also live here: a verified
+primary factor is required for Gold, `operator_sk` comes from `silver_star.operator_key`,
+`dim_aircraft_type.body_class` comes from `seeds/body_class.toml`, distance-only legs have a row in
+`fact_leg_fallback_status`, and the run manifest records `glec_source_sha256` and `route_table_sha256`.

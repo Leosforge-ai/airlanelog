@@ -48,3 +48,13 @@ DESNZ passenger factors are not loaded yet.
 1. Load priors for passengers and cargo (see the source options in the M5 report). Without them every allocation row is `MISSING`, gate 3 blocks and Gold stays empty.
 2. Gate 2 (45.02% unknown on the 18 December window) still blocks globally. Europe 16.75% and North America 16.05% would also block at 15%. The callsign route table decision is pending.
 3. Owner review of body class assignment used in diagnostics (widebody types listed in the run script, not in the repository).
+
+## M5b additions
+
+1. **Route table**: confirm CC0 and attribution wording for the VRS standing data (repository LICENSE, mirror at vrs-standing-data.adsb.lol), and that using the adsb.lol mirror file is acceptable. The mirror was not diffed against the upstream commit.
+2. **Inference thresholds**: review `seeds/route_inference.toml` (cross-track 50 km and 25 km, bearing 30 degrees) and the hold-out precision (97.9 to 98.8%). Decide if the neither-end mode should stay on, since its precision rests on geometry alone and the sample favours complete tracks.
+3. **Gate 2 basis**: `seeds/regions.toml` judges `OBSERVED_PLUS_INFERRED`. Switch to `OBSERVED` to ignore inference.
+4. **Regions**: confirm the continent-based regions and the INTERREGIONAL and UNKNOWN buckets.
+5. **Body class**: review `seeds/body_class.toml` (widebody, narrowbody, regional per type).
+6. **DESNZ passenger factors** (average passenger, Without RF, per passenger.km): compare `source_row_ref` of the four PKM rows `21_316_3161_11_1`, `21_316_3163_11_1`, `21_316_3169_11_1`, `21_316_3179_11_1` and their WTT rows `22_912_3161_11_1`, `22_912_3163_11_1`, `22_912_3169_11_1`, `22_912_3179_11_1` with the workbook.
+7. **Load priors** are still the gate 3 blocker.

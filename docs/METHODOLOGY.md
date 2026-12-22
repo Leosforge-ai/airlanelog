@@ -221,3 +221,57 @@ emissions row and are counted as missing in `gold.mart_run_coverage`.
 
 **Fuel class.** `EXACT`, `SYNONYM` and `SURROGATE` describe the OpenAP
 match. Calibrated medians and distance rows are `FALLBACK`.
+
+
+## Route inference (M5b)
+
+The owner decided to use the CC0 VRS callsign route table for missing airports. It
+is a hash-pinned offline reference ([source register](DATA_SOURCES.md#vrs-standing-data-callsign-routes))
+and it only ever produces **inferred** endpoints.
+
+**Columns.** `origin_icao` and `origin_airport_sk` always mean the observed snap and are
+never overwritten. An inferred airport is stored in `origin_icao_inferred` and
+`origin_airport_inferred_sk` (and the same for the destination). `origin_source` and
+`dest_source` say `OBSERVED_SNAP` or `CALLSIGN_ROUTE_TABLE`. Silver keeps the match
+evidence as JSON (route, segment, rule, cross-track distances, bearing difference, along-track
+positions). The table digest is on every inferred leg and in the run manifest
+(`route_table_sha256`). Callsigns are not stored.
+
+**Acceptance.** A route must be the only sequence for its callsign (callsigns with two
+different sequences are dropped). The mode follows what is observed:
+
+- `ORIGIN_OBSERVED` or `DEST_OBSERVED`: the observed airport must appear in the route and
+  pins the segment. An airport that occurs twice in a sequence is rejected as ambiguous.
+- `NEITHER_OBSERVED`: every segment of a multi-stop sequence is tested and the leg is
+  accepted only if exactly one segment fits (`MULTI_STOP_AMBIGUOUS` otherwise).
+- In every mode the first and last airborne positions must lie within a cross-track
+  distance of the segment's great circle, inside the segment (50 km margin), and the
+  displacement bearing must match the route bearing. Legs with under 100 km displacement
+  have no usable heading and are rejected.
+
+**Measured precision.** Hold out the airports of legs where both ends are observed, infer
+them and compare, on the 2026-12-18 window (21,890 such legs, 20,541 with a table route).
+Callsign alone gives the exact observed pair on 16,432 (80.0%, against 48% on the earlier
+sample, which had many fragmented legs). With the geometry checks, over a grid of
+cross-track 25 to 500 km and bearing 10 to 60 degrees, precision stayed between 95% and 99%
+while coverage rose from 78% to 84%. The chosen settings are in `seeds/route_inference.toml`:
+cross-track 50 km and 30 degrees for one observed end (precision 98.4% origin, 98.8%
+destination), 25 km and 30 degrees for neither end (97.9%). The sample favours complete
+tracks. Legs whose airport is missing start or end mid-flight, so the precision there may be
+lower and is unmeasured. The measurement is rerun and stored in
+`control.route_inference_eval` on every build.
+
+**Fuel.** An inferred endpoint creates no fuel. The estimate covers the observed airborne
+track only, and the unseen climb or descent **stays missing**, with no extrapolation and no
+flagged fallback number. Gold carries `fuel_track_coverage = OBSERVED_SEGMENT_ONLY` and
+`pct_endpoint_inferred`, so a total that includes such legs is known to understate.
+DESNZ distance fallbacks use observed endpoints only.
+
+**Gate 2 per region.** Regions are defined in `seeds/regions.toml` (continent of the nearest
+medium or large OurAirports facility, with INTERREGIONAL and UNKNOWN). The 15% threshold is
+unchanged and judged per region. Both shares are reported in `control.gate2_by_region`:
+observed only, and observed plus inferred. The seed names the judged share
+(`OBSERVED_PLUS_INFERRED`). The run-level gate 2 measures the legs of open regions, or all
+legs if none is open, so it blocks only when no region passes. Results are stored per run in
+`silver_star.fact_region_gate`, and Gold publishes only legs of regions that passed. Inferred
+endpoints are flagged through every mart.

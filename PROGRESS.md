@@ -214,3 +214,40 @@ emissions (no passenger distance factors, no load priors). The 32,971
 legs with fuel total 1,331.5 kt WTW no-RF on 347.1 kt of fuel. Per-passenger-km and per-tonne-km
 intensities stay NULL until load priors exist. A GLEC-style WTW on the same fuel
 differs by 0.1%. See [the owner checklist](docs/OWNER_CHECKLIST_M5.md).
+
+## M5b follow-ups, route inference and regional gate 2 (18 December window)
+
+Reviewer follow-ups done: a verified primary factor is required in `v_publishable`,
+GLEC rows carry `ttw_co2e` and a factor without both CO2e parts now fails closed, the
+GLEC digest is in the run manifest, body class is the tracked seed `body_class.toml`,
+`operator_sk` is a function of the designator, DESNZ average-passenger factors load as PKM
+and feed a passenger distance fallback, and every distance-only leg has a recorded
+reason in `fact_leg_fallback_status`. `make test` 132 passed.
+
+Route inference (owner decision, CC0 VRS table, digest `8d1d7db4...`). Hold-out on 21,890
+legs with both airports observed (20,541 with a route; the callsign alone gives the exact
+pair on 80.0%): precision 98.4% (origin observed), 98.8% (destination observed), 97.9%
+(neither observed) at the chosen settings, coverage about 78 to 81% of tested legs. The sample
+favours complete tracks, so precision on legs with missing airports is not measured.
+The run inferred an airport on 9,388 legs (4,504 origins, 5,470 destinations, 586 legs with
+both), all flagged, none overwriting an observed airport and none with new fuel. 7,275 of them
+have a fuel number that covers the observed segment only.
+
+Gate 2 per region, 15% threshold, judged on observed plus inferred. Unknown share by region, observed only and observed plus inferred:
+
+| Region | Legs | Observed | + inferred | Result |
+| --- | ---: | ---: | ---: | --- |
+| Europe | 8,183 | 16.75% | 8.63% | open |
+| North America | 10,034 | 16.05% | 8.37% | open |
+| Oceania | 498 | 33.13% | 12.65% | open |
+| Interregional | 5,153 | 41.94% | 21.44% | blocked |
+| Asia | 14,194 | 79.10% | 54.12% | blocked |
+| South America | 1,495 | 77.99% | 38.73% | blocked |
+| Africa | 264 | 85.98% | 57.20% | blocked |
+| Global | 39,821 | 45.02% | 27.94% | not used |
+
+Run-level gate 2 measured 8.60% over the open regions (WARNING). Gate 3 still blocks the
+run (no load priors, 125,168 rows MISSING), so Gold is empty and the status is `QA_FAILED`.
+Gates 1, 4 to 6 and 8 to 14 passed, gate 7 0.38%, gate 9 24 hours. With loads, Gold would hold
+the open regions: Europe 6,454 legs and North America 8,045 legs with fuel and both airports
+(observed plus inferred), against 5,915 and 7,354 observed only.
