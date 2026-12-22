@@ -245,3 +245,23 @@ CREATE TABLE IF NOT EXISTS silver_star.dim_fuel_model (
     UNIQUE (doc8643_typecode,fuel_model_code)
 );
 ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS model_sk BIGINT;
+
+-- M5 allocation lineage. Loads are never observed in this project yet, so every
+-- passenger and cargo mass comes from a reviewed prior with a source, or is MISSING.
+-- A MISSING load leaves pax_kg and belly_kg NULL, which gate 3 blocks.
+CREATE TABLE IF NOT EXISTS silver_star.dim_allocation_load_prior (
+    doc8643_typecode VARCHAR PRIMARY KEY REFERENCES silver_star.dim_aircraft_type,
+    pax_load_factor DOUBLE NOT NULL CHECK (pax_load_factor BETWEEN 0 AND 1),
+    belly_cargo_kg DOUBLE NOT NULL CHECK (belly_cargo_kg >= 0 AND isfinite(belly_cargo_kg)),
+    freighter_cargo_kg DOUBLE CHECK (freighter_cargo_kg IS NULL OR freighter_cargo_kg > 0),
+    source_ref VARCHAR NOT NULL CHECK (length(trim(source_ref)) > 0),
+    is_observed BOOLEAN NOT NULL DEFAULT FALSE
+);
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS fuel_model_class VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS load_basis VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS load_prior_ref VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS cargo_kg DOUBLE;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS distance_km DOUBLE;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS pax_km DOUBLE;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS intensity_g_per_pkm DOUBLE;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS is_fallback_distance BOOLEAN DEFAULT FALSE;
