@@ -58,7 +58,11 @@ Every leg is flagged with its **ISO 14083 Clause 7.2 option** (`A` primary carri
 - `M_total = (N_pax * 100) + M_cargo+mail`
 - `s_belly = M_cargo+mail / M_total`, `s_pax = 1 - s_belly`
 
-### Option B — Furnishings Correction (`ICAO ICEC v13.1` formula)
+### Option B — Furnishings correction
+
+Cite only the published ICAO ICEC methodology (candidate version 13.1,
+pending verification). Never call the ICEC API or use its outputs.
+
 - `M_total = (N_pax * 100) + (N_seats_installed * 50) + M_cargo+mail`
 - `s_belly = M_cargo+mail / M_total`
 - Store `seats_installed` separately from `pax_carried`. Distribute `s_pax` across cabins via `dim_cabin_class_multiplier`.

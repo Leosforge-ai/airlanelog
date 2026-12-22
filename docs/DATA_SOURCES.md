@@ -20,7 +20,23 @@ releases to H-01 for share-alike review.
 | ICAO CORSIA | Fuel constants | ICAO publication terms pending | ICAO, CORSIA, document title and edition. | Consult ICAO baseline fuel lifecycle documents and verify units. | Reference, unverified |
 | [OurAirports](https://ourairports.com/data/) | Airport coordinates and codes | Public domain | No mandatory credit expected. Credit OurAirports. | Download airports.csv. | Planned, unverified |
 | [OpenFlights](https://openflights.org/data.php) | Airline designators for callsign allowlist | ODbL-1.0 | Airline designators from OpenFlights, licensed under ODbL-1.0. | Download airlines.dat and validate ICAO designators before use. | Planned, unverified |
-| [ERA5](https://cds.climate.copernicus.eu/) | Optional wind correction | Copernicus licence | Copernicus Climate Change Service, ERA5. Confirm year and disclaimer. | Read terms before requesting hourly wind fields from the Climate Data Store. | Optional, unverified |
+| [ERA5](https://cds.climate.copernicus.eu/) | Optional wind correction | CC BY 4.0 expected for current CDS releases, pending dataset-specific verification | Copernicus Climate Change Service, ERA5. Confirm year and disclaimer. | At M3 check the exact Copernicus Climate Data Store release, licence and attribution before requesting hourly winds. | Optional, unverified |
+
+## Classification and allocation references
+
+These are candidates. At M3 document each selected edition, rights and
+field provenance. Leave unsupported values unknown and block calculations
+that require missing inputs.
+
+| Source | Used for | Licence | Required credit (provisional) | Retrieval | Status |
+| --- | --- | --- | --- | --- | --- |
+| ICAO Doc 8643, Aircraft Type Designators | Validate `doc8643_typecode` | ICAO terms pending | ICAO, Doc 8643, edition. | Consult official type designator directory. | Unverified |
+| Project commercial type list | Pre-Bronze type allowlist | Project rules, upstream rights pending | AirLaneLog, list version and supporting sources. | Manually review Doc 8643 types against manufacturer aircraft specifications and documented airline fleet use. Record evidence per inclusion. | Planned, unverified |
+| Manufacturer aircraft specifications | Check commercial type and `mtow_kg` by variant | Manufacturer terms pending | Manufacturer, model, document revision and page. | Consult official planning manuals and compare with OpenAP aircraft parameters in the fuel module. | Unverified |
+| Airline fleet publications and seat maps | Validate commercial use, `seats_installed` and cabin mix | Airline terms pending | Airline, aircraft configuration, publication date. | Consult operator fleet pages and configuration charts. Require a verified configuration match for installed seats. | Unverified |
+| Airline traffic reports and official aviation statistics | Passenger and cargo priors in `dim_load_prior` | Report-specific terms pending | Publisher, report, period and table. | Review aggregate traffic and capacity releases for matching routes, seasons and aircraft roles. | Selection pending, unverified |
+| IATA RP 1726 and RP 1678 | Passenger and freight allocation references | IATA copyright, access terms pending | IATA, recommended practice number and edition. | Consult authorised editions and check applicable sections. | Unverified |
+| ICAO ICEC published methodology | Furnishings correction reference only | ICAO publication terms pending | ICAO Carbon Emissions Calculator Methodology, verified edition and section. | Consult official method document, candidate version 13.1. Exclude API and outputs. | Unverified |
 
 ## Validation benchmarks
 
