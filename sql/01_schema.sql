@@ -1,0 +1,134 @@
+-- Local contracts. M1 Parquet remains immutable. Load candidate facts before QA.
+CREATE SCHEMA IF NOT EXISTS bronze;
+CREATE SCHEMA IF NOT EXISTS silver_stg;
+CREATE SCHEMA IF NOT EXISTS silver_star;
+CREATE SCHEMA IF NOT EXISTS gold;
+
+CREATE TABLE IF NOT EXISTS bronze.ingestion_manifest (
+    run_id UUID PRIMARY KEY, day DATE NOT NULL, release_tag VARCHAR,
+    file_sha256 VARCHAR, byte_size UBIGINT, pre_bronze_filter_ver VARCHAR,
+    seeds JSON, coverage_hours_present UTINYINT NOT NULL CHECK (coverage_hours_present <= 24),
+    raw_stream_records_total UBIGINT NOT NULL, bronze_written_records UBIGINT NOT NULL,
+    dropped MAP(VARCHAR, UBIGINT) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS silver_stg.track_points_clean (
+    ingestion_id UUID NOT NULL, flight_date DATE NOT NULL, aircraft_sk BIGINT NOT NULL,
+    ts_epoch_ms BIGINT NOT NULL, lat DOUBLE, lon DOUBLE, is_on_ground BOOLEAN,
+    alt_baro_ft DOUBLE, alt_geom_ft DOUBLE, gs_kts DOUBLE, track_deg DOUBLE,
+    vert_rate_fpm DOUBLE, tas_est_kts DOUBLE, tas_source VARCHAR,
+    wind_u_mps DOUBLE, wind_v_mps DOUBLE, flight_phase VARCHAR, dt_s DOUBLE,
+    src_type VARCHAR, nic INTEGER, nac_p INTEGER, sil INTEGER, rc DOUBLE, rssi DOUBLE
+);
+
+CREATE TABLE IF NOT EXISTS silver_stg.flight_legs_stitched (
+    leg_key UUID DEFAULT uuid(), leg_build_run_id UUID NOT NULL, aircraft_sk BIGINT NOT NULL,
+    dep_date_utc DATE NOT NULL, dep_ts_utc TIMESTAMPTZ NOT NULL, arr_ts_utc TIMESTAMPTZ,
+    origin_icao VARCHAR, dest_icao VARCHAR, origin_snap_dist_km DOUBLE, dest_snap_dist_km DOUBLE,
+    track_dist_km DOUBLE, gcd_km DOUBLE, gap_count INTEGER, max_gap_s DOUBLE,
+    completeness_score DOUBLE, quality_flags VARCHAR[], flight_purpose VARCHAR NOT NULL,
+    PRIMARY KEY (leg_key, leg_build_run_id)
+);
+
+CREATE TABLE IF NOT EXISTS silver_star.dim_airport (
+    airport_sk BIGINT PRIMARY KEY, icao_code VARCHAR, iata_code VARCHAR, country_iso2 VARCHAR,
+    is_eu_eea BOOLEAN, is_uk_domestic BOOLEAN, elev_ft DOUBLE, geom_point GEOMETRY
+);
+CREATE TABLE IF NOT EXISTS silver_star.dim_aircraft_scd2 (
+    aircraft_version_sk BIGINT PRIMARY KEY, aircraft_sk BIGINT NOT NULL,
+    icao24 VARCHAR, registration VARCHAR, doc8643_typecode VARCHAR, openap_typecode VARCHAR,
+    openap_match_mode VARCHAR, airframe_role VARCHAR, is_p2f_conversion BOOLEAN,
+    seats_installed INTEGER, mtow_kg DOUBLE, valid_from_utc TIMESTAMPTZ,
+    valid_to_utc TIMESTAMPTZ, is_current BOOLEAN, classifier_rule_ver VARCHAR,
+    CHECK (aircraft_sk = -1 OR aircraft_sk > 0)
+);
+CREATE TABLE IF NOT EXISTS silver_star.dim_operator_scd2 (
+    operator_sk BIGINT PRIMARY KEY, icao_airline_code VARCHAR, operator_name VARCHAR,
+    valid_from_utc TIMESTAMPTZ, valid_to_utc TIMESTAMPTZ
+);
+INSERT INTO silver_star.dim_airport (airport_sk) VALUES (-1) ON CONFLICT DO NOTHING;
+INSERT INTO silver_star.dim_aircraft_scd2 (aircraft_version_sk, aircraft_sk)
+VALUES (-1, -1) ON CONFLICT DO NOTHING;
+INSERT INTO silver_star.dim_operator_scd2 (operator_sk) VALUES (-1) ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS silver_star.dim_factor_set (
+    factor_sk BIGINT PRIMARY KEY, standard_id VARCHAR NOT NULL, version VARCHAR NOT NULL,
+    basis VARCHAR NOT NULL CHECK (basis IN ('FUEL','TKM','PKM')),
+    distance_band VARCHAR, gwp_basis VARCHAR, fuel_pathway VARCHAR, lhv_mj_per_kg DOUBLE,
+    ttw_co2_kg_per_unit DOUBLE, ttw_ch4_kg_per_unit DOUBLE, ttw_n2o_kg_per_unit DOUBLE,
+    wtt_co2e_kg_per_unit DOUBLE, co2_biogenic_kg_per_unit DOUBLE,
+    rf_co2_multiplier DECIMAL(8,4) DEFAULT 1.7,
+    is_disaggregation_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    rfi_co2_basis VARCHAR NOT NULL DEFAULT 'UNAVAILABLE',
+    source_doc_id VARCHAR, source_row_ref VARCHAR, effective_from DATE, effective_to DATE
+);
+CREATE TABLE IF NOT EXISTS silver_star.dim_disclosure (
+    disclosure_sk BIGINT PRIMARY KEY, disclosure_code VARCHAR NOT NULL,
+    disclosure_value VARCHAR, locale VARCHAR, legal_basis VARCHAR, is_normative_scope BOOLEAN,
+    effective_from_utc TIMESTAMPTZ, approved_by VARCHAR, approval_ref VARCHAR,
+    CHECK (disclosure_sk = 0 OR (disclosure_sk > 0 AND length(trim(approval_ref)) > 0 AND approval_ref IS NOT NULL))
+);
+INSERT INTO silver_star.dim_disclosure (disclosure_sk, disclosure_code, disclosure_value)
+VALUES (0, 'INTENTIONALLY_BLANK', NULL) ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS silver_star.dim_allocation_rule (
+    alloc_rule_sk BIGINT PRIMARY KEY, rule_code VARCHAR NOT NULL UNIQUE,
+    pax_mass_kg DOUBLE, seat_struct_mass_kg DOUBLE, excludes_uld_tare BOOLEAN DEFAULT TRUE
+);
+CREATE TABLE IF NOT EXISTS silver_star.dim_run_manifest (
+    run_id UUID PRIMARY KEY DEFAULT uuid(), ingestion_id UUID NOT NULL,
+    leg_build_run_id UUID NOT NULL, primary_factor_sk BIGINT NOT NULL,
+    approved_disclosure_sk BIGINT DEFAULT 0, manifest_sha256 VARCHAR,
+    git_commit_sha VARCHAR, openap_ver VARCHAR, supersedes_run_id UUID,
+    run_status VARCHAR NOT NULL DEFAULT 'STAGED'
+        CHECK (run_status IN ('STAGED','QA_PASSED','QA_FAILED','APPROVED'))
+);
+-- Publication is a separate step. A date points at at most one approved run.
+CREATE TABLE IF NOT EXISTS silver_star.current_release (
+    dep_date_sk INTEGER PRIMARY KEY, calc_run_id UUID NOT NULL
+);
+CREATE TABLE IF NOT EXISTS silver_star.fact_flight_leg (
+    leg_key UUID NOT NULL, leg_build_run_id UUID NOT NULL, dep_date_sk INTEGER NOT NULL,
+    dep_ts_utc TIMESTAMPTZ NOT NULL, arr_ts_utc TIMESTAMPTZ,
+    aircraft_version_sk BIGINT NOT NULL DEFAULT -1 REFERENCES silver_star.dim_aircraft_scd2,
+    origin_airport_sk BIGINT NOT NULL DEFAULT -1 REFERENCES silver_star.dim_airport,
+    dest_airport_sk BIGINT NOT NULL DEFAULT -1 REFERENCES silver_star.dim_airport,
+    operator_sk BIGINT NOT NULL DEFAULT -1 REFERENCES silver_star.dim_operator_scd2,
+    flight_purpose VARCHAR NOT NULL, is_commercial BOOLEAN NOT NULL,
+    is_surface BOOLEAN NOT NULL, track_dist_km DOUBLE, gcd_km DOUBLE,
+    PRIMARY KEY (leg_key, leg_build_run_id)
+);
+
+-- Gate 1 detects duplicate candidates before publication.
+CREATE TABLE IF NOT EXISTS silver_star.fact_leg_fuel_estimate (
+    leg_key UUID NOT NULL, calc_run_id UUID NOT NULL, fuel_model_code VARCHAR NOT NULL,
+    dep_date_sk INTEGER NOT NULL, trip_fuel_airborne_kg DOUBLE, taxi_lto_fuel_kg DOUBLE,
+    fuel_kg_low DOUBLE, fuel_kg_mid DOUBLE, fuel_kg_high DOUBLE,
+    mass0_converged BOOLEAN, is_payload_capped BOOLEAN, gap_interpolated_pct DOUBLE,
+    tas_source VARCHAR, fallback_reason VARCHAR, input_payload_hash VARCHAR
+);
+CREATE TABLE IF NOT EXISTS silver_star.fact_leg_emissions_allocation (
+    leg_key UUID NOT NULL, calc_run_id UUID NOT NULL, factor_sk BIGINT NOT NULL,
+    alloc_rule_sk BIGINT NOT NULL REFERENCES silver_star.dim_allocation_rule,
+    dep_month_sk INTEGER NOT NULL, seats_installed INTEGER, pax_carried INTEGER,
+    disclosure_sk BIGINT DEFAULT 0, contains_odbl_derived BOOLEAN DEFAULT TRUE,
+    iso14083_option VARCHAR, is_normative BOOLEAN NOT NULL DEFAULT TRUE,
+    pax_kg DECIMAL(24,8), belly_kg DECIMAL(24,8), total_kg DECIMAL(24,8),
+    ttw_co2_kg DECIMAL(24,8), ttw_no_rf_kg DECIMAL(24,8) NOT NULL,
+    wtt_no_rf_kg DECIMAL(24,8) NOT NULL, ttw_with_rf_kg DECIMAL(24,8),
+    wtt_with_rf_kg DECIMAL(24,8), intensity_g_per_tkm DOUBLE, freight_tkm DOUBLE,
+    PRIMARY KEY (leg_key, calc_run_id, factor_sk, alloc_rule_sk)
+);
+CREATE TABLE IF NOT EXISTS silver_star.fact_leg_emissions_defra_cmp (
+    leg_key UUID NOT NULL, calc_run_id UUID NOT NULL,
+    basis VARCHAR NOT NULL CHECK (basis IN ('FUEL','TKM','PKM')),
+    wtw_no_rf_kg DECIMAL(24,8) NOT NULL,
+    PRIMARY KEY (leg_key, calc_run_id, basis)
+);
+CREATE TABLE IF NOT EXISTS silver_star.fact_pipeline_qa (
+    calc_run_id UUID NOT NULL, gate_id UTINYINT NOT NULL, check_name VARCHAR NOT NULL,
+    severity VARCHAR NOT NULL CHECK (severity IN ('BLOCKING','WARNING')),
+    measured_value DOUBLE, comparison VARCHAR NOT NULL, threshold DOUBLE NOT NULL,
+    passed BOOLEAN NOT NULL, PRIMARY KEY (calc_run_id, gate_id),
+    UNIQUE (calc_run_id, check_name)
+);

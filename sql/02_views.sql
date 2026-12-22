@@ -1,0 +1,74 @@
+-- Left joins preserve incomplete candidates for QA. No natural aircraft identifiers.
+CREATE OR REPLACE VIEW silver_star.v_candidate AS
+SELECT a.*, m.leg_build_run_id, m.primary_factor_sk, m.approved_disclosure_sk,
+       m.run_status, r.rule_code, l.dep_date_sk, l.dep_ts_utc, l.flight_purpose,
+       l.origin_airport_sk, l.dest_airport_sk, ac.aircraft_sk,
+       (l.is_commercial AND NOT l.is_surface
+        AND l.flight_purpose IN ('SCHEDULED_PAX_BELLY','DEDICATED_FREIGHTER','COMBI','DIVERSION'))
+          AS eligible,
+       (a.factor_sk = m.primary_factor_sk AND a.is_normative) AS is_primary,
+       (r.rule_code = CASE WHEN l.flight_purpose = 'DEDICATED_FREIGHTER'
+                           THEN 'FREIGHTER_100' ELSE 'IATA_EQUAL_MASS' END) AS is_default_rule,
+       a.ttw_no_rf_kg + a.wtt_no_rf_kg AS wtw_no_rf_kg,
+       f.basis, f.rf_co2_multiplier, f.is_disaggregation_verified, f.rfi_co2_basis,
+       d.disclosure_sk IS NOT NULL AS disclosure_found, d.disclosure_value
+FROM silver_star.fact_leg_emissions_allocation a
+LEFT JOIN silver_star.dim_run_manifest m ON m.run_id = a.calc_run_id
+LEFT JOIN silver_star.fact_flight_leg l
+  ON l.leg_key = a.leg_key AND l.leg_build_run_id = m.leg_build_run_id
+LEFT JOIN silver_star.dim_aircraft_scd2 ac ON ac.aircraft_version_sk = l.aircraft_version_sk
+LEFT JOIN silver_star.dim_allocation_rule r USING (alloc_rule_sk)
+LEFT JOIN silver_star.dim_factor_set f USING (factor_sk)
+LEFT JOIN silver_star.dim_disclosure d USING (disclosure_sk);
+
+CREATE OR REPLACE VIEW silver_star.v_publishable AS
+SELECT c.leg_key, c.aircraft_sk, c.calc_run_id, c.dep_ts_utc,
+       c.origin_airport_sk, c.dest_airport_sk, c.wtw_no_rf_kg,
+       c.disclosure_value, c.rule_code, c.is_default_rule, c.freight_tkm, c.belly_kg
+FROM silver_star.v_candidate c
+JOIN silver_star.current_release USING (dep_date_sk, calc_run_id)
+JOIN (
+    SELECT calc_run_id FROM silver_star.fact_pipeline_qa
+    GROUP BY calc_run_id
+    HAVING count(*) = 14 AND bool_and(passed OR severity = 'WARNING')
+) checked USING (calc_run_id)
+WHERE c.run_status = 'APPROVED' AND c.eligible AND c.is_primary
+  AND c.disclosure_found AND c.disclosure_sk = coalesce(c.approved_disclosure_sk, 0)
+  AND (c.disclosure_sk <> 0 OR c.disclosure_value IS NULL);
+
+CREATE OR REPLACE VIEW gold.v_agent_iata_current AS
+SELECT leg_key, aircraft_sk, calc_run_id, dep_ts_utc, origin_airport_sk,
+       dest_airport_sk, wtw_no_rf_kg, disclosure_value
+FROM silver_star.v_publishable WHERE rule_code = 'IATA_EQUAL_MASS';
+
+CREATE OR REPLACE VIEW gold.v_agent_icao_cmp AS
+SELECT leg_key, aircraft_sk, calc_run_id, dep_ts_utc, origin_airport_sk,
+       dest_airport_sk, wtw_no_rf_kg, disclosure_value
+FROM silver_star.v_publishable WHERE rule_code = 'ICAO_PLUS_50KG_SEAT';
+
+CREATE OR REPLACE VIEW gold.mart_leg_emissions_current AS
+SELECT leg_key, aircraft_sk, calc_run_id, dep_ts_utc, origin_airport_sk,
+       dest_airport_sk, wtw_no_rf_kg, disclosure_value
+FROM silver_star.v_publishable WHERE is_default_rule;
+
+CREATE OR REPLACE VIEW gold.mart_route_intensity_monthly AS
+SELECT calc_run_id, date_trunc('month', dep_ts_utc AT TIME ZONE 'UTC') AS dep_month,
+       origin_airport_sk, dest_airport_sk, rule_code,
+       sum(belly_kg) * 1000 / sum(freight_tkm) AS intensity_g_per_tkm
+FROM silver_star.v_publishable
+WHERE is_default_rule AND freight_tkm > 0 AND belly_kg IS NOT NULL
+GROUP BY ALL;
+
+CREATE OR REPLACE VIEW gold.mart_iso14083_disclosure AS
+SELECT leg_key, calc_run_id, disclosure_value
+FROM gold.mart_leg_emissions_current;
+
+CREATE OR REPLACE VIEW gold.mart_defra_reconciliation AS
+SELECT g.leg_key, g.calc_run_id, g.wtw_no_rf_kg, d.wtw_no_rf_kg AS defra_wtw_no_rf_kg
+FROM gold.mart_leg_emissions_current g
+JOIN silver_star.fact_leg_emissions_defra_cmp d USING (leg_key, calc_run_id)
+WHERE d.basis = 'FUEL';
+
+CREATE OR REPLACE VIEW gold.mart_audit_lineage_export AS
+SELECT leg_key, aircraft_sk, calc_run_id
+FROM gold.mart_leg_emissions_current;
