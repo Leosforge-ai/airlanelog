@@ -58,3 +58,5 @@ DESNZ passenger factors are not loaded yet.
 5. **Body class**: review `seeds/body_class.toml` (widebody, narrowbody, regional per type).
 6. **DESNZ passenger factors** (average passenger, Without RF, per passenger.km): compare `source_row_ref` of the four PKM rows `21_316_3161_11_1`, `21_316_3163_11_1`, `21_316_3169_11_1`, `21_316_3179_11_1` and their WTT rows `22_912_3161_11_1`, `22_912_3163_11_1`, `22_912_3169_11_1`, `22_912_3179_11_1` with the workbook.
 7. **Load priors** are still the gate 3 blocker.
+8. **Partial-track fuel**: Gold now shows `fuel_track_coverage`. Confirm that legs with an inferred or missing end belong in Gold at all (they are flagged and kept out of full-leg totals and intensities), or exclude them.
+9. **NEITHER_OBSERVED mode**: `seeds/regions.toml` has `neither_counts_toward_gate`. Set it to `false` to judge regions without legs whose airport came from route and geometry alone. The report shows both.

@@ -154,7 +154,7 @@ file. Cite page numbers instead.
 - Retrieved 2026-12-22, 4,578,766 bytes, SHA-256
   `8d1d7db40bc76a4e0a23da0adaf0945949ba108f53acd6f0c2b12b92d9b3c577`, 632,087 rows
   (callsign, airline code, flight number, ICAO airport sequence). Upstream HEAD at
-  retrieval was commit `59d77b2f62b65ff9a1fd4698d57d05900569e49`. The mirror was
+  retrieval was commit `e59d77b2f62b65ff9a1fd4698d57d05900569e49`. The mirror was
   not diffed against that commit, so the file hash is the only pin.
 - Stored only in `data/reference/vrs/` (gitignored). `airlanelog.reference.routes`
   refuses any file with another hash, and drops callsigns that carry two different

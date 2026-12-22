@@ -58,7 +58,8 @@ SELECT r.run_id AS calc_run_id, l.leg_key,
         OR (l.dest_airport_sk = -1 AND l.dest_airport_inferred_sk IS NULL)) AS unknown_with_inferred,
        (l.origin_airport_sk <> -1 AND l.dest_airport_sk <> -1) AS both_observed,
        ((l.origin_airport_sk <> -1 OR l.origin_airport_inferred_sk IS NOT NULL)
-        AND (l.dest_airport_sk <> -1 OR l.dest_airport_inferred_sk IS NOT NULL)) AS both_with_inferred
+        AND (l.dest_airport_sk <> -1 OR l.dest_airport_inferred_sk IS NOT NULL)) AS both_with_inferred,
+       coalesce(l.inference_mode = 'NEITHER_OBSERVED', FALSE) AS inferred_by_neither
 FROM silver_star.dim_run_manifest r
 JOIN silver_star.fact_flight_leg l USING (leg_build_run_id)
 LEFT JOIN silver_star.dim_aircraft_scd2 a USING (aircraft_version_sk)
@@ -67,21 +68,29 @@ LEFT JOIN silver_star.dim_region ro ON ro.continent = s.origin_region
 LEFT JOIN silver_star.dim_region rd ON rd.continent = s.dest_region
 WHERE l.is_commercial AND NOT l.is_surface;
 
--- Gate 2 per region at the seed threshold. Both shares are reported, the seed basis judges.
+-- Gate 2 per region at the seed threshold. Observed, observed plus inferred, and observed plus
+-- inferred without the NEITHER_OBSERVED mode are all reported. The seed names the judged basis and
+-- whether the NEITHER_OBSERVED mode counts toward it.
 CREATE OR REPLACE VIEW control.region_gate_calc AS
 WITH policy AS (SELECT * FROM control.region_policy),
 g AS (
     SELECT calc_run_id, region, count(*) AS legs,
            countif(unknown_observed) AS unknown_observed,
            countif(unknown_with_inferred) AS unknown_with_inferred,
+           countif(IF(inferred_by_neither, unknown_observed, unknown_with_inferred)) AS unknown_without_neither,
+           countif(inferred_by_neither AND unknown_observed AND NOT unknown_with_inferred) AS neither_inferred_legs,
            countif(both_observed) AS both_observed, countif(both_with_inferred) AS both_with_inferred
     FROM control.leg_region GROUP BY calc_run_id, region
 )
 SELECT g.*, 100.0 * unknown_observed / legs AS pct_observed,
        100.0 * unknown_with_inferred / legs AS pct_with_inferred,
-       p.threshold_pct, p.gate_basis,
-       (CASE p.gate_basis WHEN 'OBSERVED' THEN 100.0 * unknown_observed / legs
-             ELSE 100.0 * unknown_with_inferred / legs END) <= p.threshold_pct AS passed
+       100.0 * unknown_without_neither / legs AS pct_without_neither,
+       p.include_neither, p.threshold_pct, p.gate_basis,
+       CASE WHEN p.gate_basis = 'OBSERVED' THEN unknown_observed
+            WHEN p.include_neither THEN unknown_with_inferred ELSE unknown_without_neither END AS unknown_judged,
+       100.0 * (CASE WHEN p.gate_basis = 'OBSERVED' THEN unknown_observed
+                     WHEN p.include_neither THEN unknown_with_inferred ELSE unknown_without_neither END)
+             / legs <= p.threshold_pct AS passed
 FROM g CROSS JOIN policy p;
 
 CREATE OR REPLACE VIEW silver_star.v_publishable AS
@@ -90,7 +99,9 @@ SELECT c.leg_key, c.aircraft_sk, c.calc_run_id, c.dep_ts_utc,
        c.disclosure_value, c.rule_code, c.is_default_rule, c.freight_tkm, c.belly_kg,
        c.origin_source, c.dest_source, c.pax_kg, c.pax_km, c.operator_sk, c.doc8643_typecode, c.body_class, c.fuel_model_class,
        c.load_basis, c.load_prior_ref, c.factor_standard, c.factor_version,
-       c.is_disaggregation_verified, c.intensity_g_per_tkm, c.intensity_g_per_pkm
+       c.is_disaggregation_verified, c.intensity_g_per_tkm, c.intensity_g_per_pkm,
+       IF(c.origin_source = 'OBSERVED_SNAP' AND c.dest_source = 'OBSERVED_SNAP', 'FULL_LEG', 'OBSERVED_SEGMENT_ONLY')
+           AS fuel_track_coverage
 FROM silver_star.v_candidate c
 JOIN (SELECT calc_run_id FROM control.qa_binding JOIN control.run_digest USING(calc_run_id,digest)) bound USING(calc_run_id)
 JOIN silver_star.current_release USING (dep_date_sk, calc_run_id)
@@ -109,39 +120,41 @@ WHERE c.run_status = 'APPROVED' AND c.eligible AND c.is_primary AND c.fuel_scena
 
 CREATE OR REPLACE VIEW gold.v_agent_iata_current AS
 SELECT leg_key, aircraft_sk, calc_run_id, dep_ts_utc, origin_airport_sk,
-       dest_airport_sk, wtw_no_rf_kg, disclosure_value
+       dest_airport_sk, origin_source, dest_source, fuel_track_coverage, wtw_no_rf_kg, disclosure_value
 FROM silver_star.v_publishable WHERE rule_code = 'IATA_EQUAL_MASS';
 
 CREATE OR REPLACE VIEW gold.v_agent_icao_cmp AS
 SELECT leg_key, aircraft_sk, calc_run_id, dep_ts_utc, origin_airport_sk,
-       dest_airport_sk, wtw_no_rf_kg, disclosure_value
+       dest_airport_sk, origin_source, dest_source, fuel_track_coverage, wtw_no_rf_kg, disclosure_value
 FROM silver_star.v_publishable WHERE rule_code = 'ICAO_PLUS_50KG_SEAT';
 
 CREATE OR REPLACE VIEW gold.mart_leg_emissions_current AS
 SELECT leg_key, aircraft_sk, calc_run_id, dep_ts_utc, origin_airport_sk,
-       dest_airport_sk, wtw_no_rf_kg, disclosure_value
+       dest_airport_sk, origin_source, dest_source, fuel_track_coverage, wtw_no_rf_kg, disclosure_value
 FROM silver_star.v_publishable WHERE is_default_rule;
 
 CREATE OR REPLACE VIEW gold.mart_route_intensity_monthly AS
+-- Full-leg observations only: a leg with an inferred or missing end never enters an intensity.
 SELECT calc_run_id, date_trunc('month', dep_ts_utc AT TIME ZONE 'UTC') AS dep_month,
        origin_airport_sk, dest_airport_sk, rule_code,
        sum(belly_kg) * 1000 / sum(freight_tkm) AS intensity_g_per_tkm
 FROM silver_star.v_publishable
-WHERE is_default_rule AND freight_tkm > 0 AND belly_kg IS NOT NULL
+WHERE is_default_rule AND freight_tkm > 0 AND belly_kg IS NOT NULL AND fuel_track_coverage = 'FULL_LEG'
 GROUP BY ALL;
 
 CREATE OR REPLACE VIEW gold.mart_iso14083_disclosure AS
-SELECT leg_key, calc_run_id, disclosure_value
+SELECT leg_key, calc_run_id, origin_source, dest_source, fuel_track_coverage, disclosure_value
 FROM gold.mart_leg_emissions_current;
 
 CREATE OR REPLACE VIEW gold.mart_defra_reconciliation AS
-SELECT g.leg_key, g.calc_run_id, g.wtw_no_rf_kg, d.wtw_no_rf_kg AS defra_wtw_no_rf_kg
+SELECT g.leg_key, g.calc_run_id, g.origin_source, g.dest_source, g.fuel_track_coverage,
+       g.wtw_no_rf_kg, d.wtw_no_rf_kg AS defra_wtw_no_rf_kg
 FROM gold.mart_leg_emissions_current g
 JOIN silver_star.fact_leg_emissions_defra_cmp d USING (leg_key, calc_run_id)
 WHERE d.basis = 'FUEL';
 
 CREATE OR REPLACE VIEW gold.mart_audit_lineage_export AS
-SELECT leg_key, aircraft_sk, calc_run_id
+SELECT leg_key, aircraft_sk, calc_run_id, origin_source, dest_source, fuel_track_coverage
 FROM gold.mart_leg_emissions_current;
 
 -- Estimate flags per leg. Intensities are modelled from priors unless load_basis says
@@ -149,8 +162,7 @@ FROM gold.mart_leg_emissions_current;
 CREATE OR REPLACE VIEW gold.mart_leg_flags_current AS
 SELECT leg_key, aircraft_sk, calc_run_id, wtw_no_rf_kg, fuel_model_class, load_basis,
        load_prior_ref, factor_standard, factor_version, origin_source, dest_source,
-       IF('CALLSIGN_ROUTE_TABLE' IN (origin_source, dest_source), 'OBSERVED_SEGMENT_ONLY', 'FULL_LEG')
-           AS fuel_track_coverage,
+       fuel_track_coverage,
        is_disaggregation_verified AS is_factor_verified,
        intensity_g_per_pkm AS intensity_g_per_pkm_modelled,
        intensity_g_per_tkm AS intensity_g_per_tkm_modelled
@@ -158,7 +170,10 @@ FROM silver_star.v_publishable WHERE is_default_rule;
 
 CREATE OR REPLACE VIEW gold.mart_emissions_by_operator_day AS
 SELECT p.calc_run_id, CAST(p.dep_ts_utc AT TIME ZONE 'UTC' AS DATE) AS dep_date,
-       p.operator_sk, o.icao_airline_code, count(*) AS legs, sum(p.wtw_no_rf_kg) AS wtw_no_rf_kg,
+       p.operator_sk, o.icao_airline_code, count(*) AS legs,
+       count(*) FILTER (WHERE p.fuel_track_coverage <> 'FULL_LEG') AS legs_observed_segment_only,
+       sum(p.wtw_no_rf_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') AS wtw_full_leg_kg,
+       sum(p.wtw_no_rf_kg) FILTER (WHERE p.fuel_track_coverage <> 'FULL_LEG') AS wtw_observed_segment_only_kg,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'EXACT') / count(*) AS pct_fuel_exact,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'SYNONYM') / count(*) AS pct_fuel_synonym,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'SURROGATE') / count(*) AS pct_fuel_surrogate,
@@ -173,7 +188,10 @@ WHERE p.is_default_rule GROUP BY ALL;
 CREATE OR REPLACE VIEW gold.mart_emissions_by_route_day AS
 SELECT p.calc_run_id, CAST(p.dep_ts_utc AT TIME ZONE 'UTC' AS DATE) AS dep_date,
        p.origin_airport_sk, p.dest_airport_sk, oa.icao_code AS origin_icao, da.icao_code AS dest_icao,
-       count(*) AS legs, sum(p.wtw_no_rf_kg) AS wtw_no_rf_kg,
+       count(*) AS legs,
+       count(*) FILTER (WHERE p.fuel_track_coverage <> 'FULL_LEG') AS legs_observed_segment_only,
+       sum(p.wtw_no_rf_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') AS wtw_full_leg_kg,
+       sum(p.wtw_no_rf_kg) FILTER (WHERE p.fuel_track_coverage <> 'FULL_LEG') AS wtw_observed_segment_only_kg,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'EXACT') / count(*) AS pct_fuel_exact,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'SYNONYM') / count(*) AS pct_fuel_synonym,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'SURROGATE') / count(*) AS pct_fuel_surrogate,
@@ -188,7 +206,10 @@ WHERE p.is_default_rule GROUP BY ALL;
 
 CREATE OR REPLACE VIEW gold.mart_emissions_by_type_day AS
 SELECT p.calc_run_id, CAST(p.dep_ts_utc AT TIME ZONE 'UTC' AS DATE) AS dep_date,
-       p.doc8643_typecode, p.body_class, count(*) AS legs, sum(p.wtw_no_rf_kg) AS wtw_no_rf_kg,
+       p.doc8643_typecode, p.body_class, count(*) AS legs,
+       count(*) FILTER (WHERE p.fuel_track_coverage <> 'FULL_LEG') AS legs_observed_segment_only,
+       sum(p.wtw_no_rf_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') AS wtw_full_leg_kg,
+       sum(p.wtw_no_rf_kg) FILTER (WHERE p.fuel_track_coverage <> 'FULL_LEG') AS wtw_observed_segment_only_kg,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'EXACT') / count(*) AS pct_fuel_exact,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'SYNONYM') / count(*) AS pct_fuel_synonym,
        100.0 * count(*) FILTER (WHERE p.fuel_model_class = 'SURROGATE') / count(*) AS pct_fuel_surrogate,
@@ -196,8 +217,10 @@ SELECT p.calc_run_id, CAST(p.dep_ts_utc AT TIME ZONE 'UTC' AS DATE) AS dep_date,
        100.0 * count(*) FILTER (WHERE p.load_basis <> 'OBSERVED') / count(*) AS pct_load_assumed,
        100.0 * count(*) FILTER (WHERE NOT p.is_disaggregation_verified) / count(*) AS pct_factor_unverified,
        100.0 * count(*) FILTER (WHERE 'CALLSIGN_ROUTE_TABLE' IN (p.origin_source, p.dest_source)) / count(*) AS pct_endpoint_inferred,
-       sum(p.belly_kg) * 1000 / nullif(sum(p.freight_tkm), 0) AS intensity_g_per_tkm_modelled,
-       sum(p.pax_kg) * 1000 / nullif(sum(p.pax_km), 0) AS intensity_g_per_pkm_modelled
+       sum(p.belly_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') * 1000
+           / nullif(sum(p.freight_tkm) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG'), 0) AS intensity_g_per_tkm_modelled,
+       sum(p.pax_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') * 1000
+           / nullif(sum(p.pax_km) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG'), 0) AS intensity_g_per_pkm_modelled
 FROM silver_star.v_publishable p
 WHERE p.is_default_rule GROUP BY ALL;
 
@@ -226,10 +249,12 @@ CREATE OR REPLACE VIEW control.gate2_by_region AS
 SELECT calc_run_id, region, legs, unknown_observed AS unknown_legs, pct_observed AS gate2_pct,
        100.0 * both_observed / legs AS both_airports_pct,
        unknown_with_inferred AS unknown_legs_with_inferred, pct_with_inferred AS gate2_pct_with_inferred,
-       100.0 * both_with_inferred / legs AS both_airports_with_inferred_pct, passed AS region_open
+       100.0 * both_with_inferred / legs AS both_airports_with_inferred_pct, passed AS region_open,
+       neither_inferred_legs, pct_without_neither AS gate2_pct_with_inferred_without_neither
 FROM control.region_gate_calc
 UNION ALL
 SELECT calc_run_id, 'GLOBAL', sum(legs), sum(unknown_observed), 100.0 * sum(unknown_observed) / sum(legs),
        100.0 * sum(both_observed) / sum(legs), sum(unknown_with_inferred),
-       100.0 * sum(unknown_with_inferred) / sum(legs), 100.0 * sum(both_with_inferred) / sum(legs), NULL
+       100.0 * sum(unknown_with_inferred) / sum(legs), 100.0 * sum(both_with_inferred) / sum(legs), NULL,
+       sum(neither_inferred_legs), 100.0 * sum(unknown_without_neither) / sum(legs)
 FROM control.region_gate_calc GROUP BY calc_run_id;

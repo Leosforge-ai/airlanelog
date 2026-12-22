@@ -2,10 +2,13 @@
 # medium or large OurAirports facility with an ICAO code. A leg whose two ends
 # share a region belongs to it, any other leg is INTERREGIONAL, a leg with an
 # unlabelled end is UNKNOWN. These are geographic groups, not EU membership.
-version = "m5b-1"
+version = "m5b-2"
 threshold_pct = 15.0
 # Which share the 15% threshold judges: OBSERVED or OBSERVED_PLUS_INFERRED.
 gate_basis = "OBSERVED_PLUS_INFERRED"
+# false: a leg whose airport came from the NEITHER_OBSERVED mode (route and geometry only,
+# no observed end) still counts as unknown in the judged share. Both shares are always reported.
+neither_counts_toward_gate = true
 
 [[regions]]
 continent = "EU"

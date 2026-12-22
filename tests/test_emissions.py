@@ -29,9 +29,11 @@ def leg(db, run, build, version, purpose, *, fuel, model="OPENAP", mode="EXACT",
     db.execute(
         """INSERT INTO silver_star.fact_flight_leg
            (leg_key, leg_build_run_id, dep_date_sk, dep_ts_utc, aircraft_version_sk, origin_airport_sk,
-            dest_airport_sk, operator_sk, flight_purpose, is_commercial, is_surface, gcd_km)
-           VALUES (?,?,20000101,'2000-01-01 01:00:00+00',?,?,?,1,?,TRUE,FALSE,?)""",
-        [key, build, version, origin, dest, purpose, gcd],
+            dest_airport_sk, origin_source, dest_source, operator_sk, flight_purpose, is_commercial,
+            is_surface, gcd_km)
+           VALUES (?,?,20000101,'2000-01-01 01:00:00+00',?,?,?,?,?,1,?,TRUE,FALSE,?)""",
+        [key, build, version, origin, dest, "OBSERVED_SNAP" if origin != -1 else None,
+         "OBSERVED_SNAP" if dest != -1 else None, purpose, gcd],
     )
     db.execute(
         """INSERT INTO silver_star.fact_leg_fuel_estimate
@@ -221,7 +223,7 @@ def test_flags_reach_gold_and_gates_pass(db, world):
     )
     assert flags == {"EXACT": "PRIOR", "SYNONYM": "PRIOR"}
     (agg,) = db.execute(
-        "SELECT legs, wtw_no_rf_kg, pct_fuel_exact, pct_fuel_synonym, pct_load_assumed FROM gold.mart_emissions_by_operator_day"
+        "SELECT legs, wtw_full_leg_kg + coalesce(wtw_observed_segment_only_kg, 0), pct_fuel_exact, pct_fuel_synonym, pct_load_assumed FROM gold.mart_emissions_by_operator_day"
     ).fetchall()
     assert agg[0] == 2 and agg[1] == pytest.approx(2 * 17500) and agg[2:] == (50.0, 50.0, 100.0)
     assert db.execute("SELECT eligible_legs, legs_with_emissions FROM gold.mart_run_coverage").fetchone() == (2, 2)
@@ -416,5 +418,61 @@ def test_regions_are_judged_separately_and_inference_is_flagged(db, world):
     assert published[na] == ("OBSERVED_SNAP", "CALLSIGN_ROUTE_TABLE", "OBSERVED_SEGMENT_ONLY")
     (agg,) = db.execute("SELECT legs, pct_endpoint_inferred FROM gold.mart_emissions_by_operator_day").fetchall()
     assert agg == (2, 50.0)
+    # Every leg-level Gold view carries the source flags, and partial fuel stays out of full totals.
+    flags = {
+        "v_agent_iata_current": "leg_key",
+        "v_agent_icao_cmp": "leg_key",
+        "mart_leg_emissions_current": "leg_key",
+        "mart_iso14083_disclosure": "leg_key",
+        "mart_defra_reconciliation": "leg_key",
+        "mart_audit_lineage_export": "leg_key",
+        "mart_leg_flags_current": "leg_key",
+    }
+    for view in flags:
+        got = {
+            k: (o, d, c)
+            for k, o, d, c in db.execute(
+                f"SELECT leg_key, origin_source, dest_source, fuel_track_coverage FROM gold.{view}"
+            ).fetchall()
+        }
+        assert got == {
+            eu: ("OBSERVED_SNAP", "OBSERVED_SNAP", "FULL_LEG"),
+            na: ("OBSERVED_SNAP", "CALLSIGN_ROUTE_TABLE", "OBSERVED_SEGMENT_ONLY"),
+        }, view
+    for table in ("operator", "route", "type"):
+        row = db.execute(
+            "SELECT sum(legs), sum(legs_observed_segment_only), sum(wtw_full_leg_kg),"
+            f" sum(wtw_observed_segment_only_kg) FROM gold.mart_emissions_by_{table}_day"
+        ).fetchone()
+        assert row == (2, 1, pytest.approx(17500), pytest.approx(17500)), table
+    # Intensities use full legs only, so the partial leg's route never appears.
+    assert db.execute(
+        "SELECT origin_airport_sk, dest_airport_sk FROM gold.mart_route_intensity_monthly"
+    ).fetchall() == [(1, 2)]
     # Observed columns were never overwritten by the inference.
     assert db.execute("SELECT dest_airport_sk FROM silver_star.fact_flight_leg WHERE leg_key=?", [na]).fetchone() == (-1,)
+
+
+def test_neither_mode_can_be_excluded_from_the_gate_basis(db, world):
+    for include, expected in ((True, True), (False, False)):
+        db.execute("DELETE FROM silver_star.fact_region_gate")
+        run, build = uuid4(), uuid4()
+        db.execute(
+            "INSERT INTO silver_star.dim_run_manifest (run_id, ingestion_id, leg_build_run_id, primary_factor_sk)"
+            " SELECT ?, ingestion_id, ?, -1 FROM silver_star.dim_run_manifest LIMIT 1",
+            [run, build],
+        )
+        key = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, origin=2, dest=-1)
+        stitch(db, build, key, "NA", "NA")
+        db.execute(
+            "UPDATE silver_star.fact_flight_leg SET dest_airport_inferred_sk=1, dest_source='CALLSIGN_ROUTE_TABLE',"
+            " inference_mode='NEITHER_OBSERVED' WHERE leg_key=?",
+            [key],
+        )
+        db.execute("UPDATE control.region_policy SET include_neither=?", [include])
+        row = db.execute(
+            "SELECT pct_with_inferred, pct_without_neither, neither_inferred_legs, passed"
+            " FROM control.region_gate_calc WHERE calc_run_id=? AND region='NA'",
+            [run],
+        ).fetchone()
+        assert row == (0.0, 100.0, 1, expected)

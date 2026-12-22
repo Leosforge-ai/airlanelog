@@ -292,6 +292,7 @@ ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS dest_airport_in
 ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS origin_source VARCHAR;
 ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS dest_source VARCHAR;
 ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS route_table_sha256 VARCHAR;
+ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS inference_mode VARCHAR;
 ALTER TABLE silver_star.dim_run_manifest ADD COLUMN IF NOT EXISTS route_table_sha256 VARCHAR;
 
 -- Gate 2 regions from a tracked seed (seeds/regions.toml), loaded by reference.load.
@@ -300,11 +301,14 @@ CREATE TABLE IF NOT EXISTS control.region_policy (
     threshold_pct DOUBLE NOT NULL, gate_basis VARCHAR NOT NULL
         CHECK (gate_basis IN ('OBSERVED','OBSERVED_PLUS_INFERRED')), version VARCHAR NOT NULL
 );
+ALTER TABLE control.region_policy ADD COLUMN IF NOT EXISTS include_neither BOOLEAN DEFAULT TRUE;
 -- Persisted per-region gate 2 results. Publication reads these, never a recomputation.
 CREATE TABLE IF NOT EXISTS silver_star.fact_region_gate (
     calc_run_id UUID NOT NULL, region VARCHAR NOT NULL, legs BIGINT NOT NULL,
     unknown_observed BIGINT NOT NULL, unknown_with_inferred BIGINT NOT NULL,
     pct_observed DOUBLE NOT NULL, pct_with_inferred DOUBLE NOT NULL,
+    unknown_without_neither BIGINT NOT NULL, pct_without_neither DOUBLE NOT NULL,
+    neither_inferred_legs BIGINT NOT NULL, include_neither BOOLEAN NOT NULL,
     threshold_pct DOUBLE NOT NULL, gate_basis VARCHAR NOT NULL, passed BOOLEAN NOT NULL,
     PRIMARY KEY (calc_run_id, region)
 );

@@ -23,10 +23,8 @@ WITH run AS (
 ), unknowns AS (
     -- Gate 2 per region: judge the legs of open regions, or all legs when none is open.
     SELECT coalesce(CASE WHEN bool_or(passed) THEN
-        100.0 * sum(IF(passed, IF(gate_basis = 'OBSERVED', unknown_observed, unknown_with_inferred), 0))
-              / nullif(sum(IF(passed, legs, 0)), 0)
-        ELSE 100.0 * sum(IF(gate_basis = 'OBSERVED', unknown_observed, unknown_with_inferred))
-              / nullif(sum(legs), 0) END, 0) AS pct
+        100.0 * sum(IF(passed, unknown_judged, 0)) / nullif(sum(IF(passed, legs, 0)), 0)
+        ELSE 100.0 * sum(unknown_judged) / nullif(sum(legs), 0) END, 0) AS pct
     FROM control.region_gate_calc WHERE calc_run_id = $run_id
 ), unexpected_gold AS (
     SELECT * FROM control.gold_contract g FULL JOIN

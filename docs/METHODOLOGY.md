@@ -261,17 +261,30 @@ tracks. Legs whose airport is missing start or end mid-flight, so the precision 
 lower and is unmeasured. The measurement is rerun and stored in
 `control.route_inference_eval` on every build.
 
-**Fuel.** An inferred endpoint creates no fuel. The estimate covers the observed airborne
-track only, and the unseen climb or descent **stays missing**, with no extrapolation and no
-flagged fallback number. Gold carries `fuel_track_coverage = OBSERVED_SEGMENT_ONLY` and
-`pct_endpoint_inferred`, so a total that includes such legs is known to understate.
-DESNZ distance fallbacks use observed endpoints only.
+**Fuel and Gold flags.** An inferred endpoint creates no fuel. The estimate covers the observed
+airborne track only, and the unseen climb or descent **stays missing**, with no extrapolation and no
+flagged fallback number. Every leg-level Gold view (`v_agent_iata_current`, `v_agent_icao_cmp`,
+`mart_leg_emissions_current`, `mart_iso14083_disclosure`, `mart_defra_reconciliation`,
+`mart_audit_lineage_export` and `mart_leg_flags_current`) carries `origin_source`, `dest_source`
+(`OBSERVED_SNAP`, `CALLSIGN_ROUTE_TABLE` or `NONE`) and `fuel_track_coverage`. `FULL_LEG` means both
+ends are observed snaps. Anything else, inferred or missing, is `OBSERVED_SEGMENT_ONLY`, and its
+total understates the leg. The airport keys in these views are the effective airport (observed,
+else inferred); the source columns say which. The daily operator, route and type aggregates never
+add the two kinds together: `wtw_full_leg_kg` sums full legs, `wtw_observed_segment_only_kg` sums the
+rest, and `legs_observed_segment_only` counts them. Intensities (`mart_route_intensity_monthly` and the
+type mart) use full legs only. DESNZ distance fallbacks use observed endpoints only.
 
-**Gate 2 per region.** Regions are defined in `seeds/regions.toml` (continent of the nearest
-medium or large OurAirports facility, with INTERREGIONAL and UNKNOWN). The 15% threshold is
-unchanged and judged per region. Both shares are reported in `control.gate2_by_region`:
-observed only, and observed plus inferred. The seed names the judged share
-(`OBSERVED_PLUS_INFERRED`). The run-level gate 2 measures the legs of open regions, or all
-legs if none is open, so it blocks only when no region passes. Results are stored per run in
-`silver_star.fact_region_gate`, and Gold publishes only legs of regions that passed. Inferred
-endpoints are flagged through every mart.
+**Region assignment.** The region of a leg is not taken from its airports. Each end is labelled by
+the continent of the nearest medium or large OurAirports facility to the first or last observed
+position (`regions.classify`), then mapped through `seeds/regions.toml`. A leg truncated by the edge of
+coverage is therefore labelled by where coverage stopped, so a long-haul leg that is only seen inside
+Europe counts as a European leg. This cannot open a region by itself, because such a leg still counts as
+unknown unless an airport is observed or inferred, but it does count in the denominator.
+
+**Gate 2 per region.** The 15% threshold is unchanged and judged per region. `control.gate2_by_region`
+reports three shares: observed only, observed plus inferred, and observed plus inferred without the
+`NEITHER_OBSERVED` mode (airport from route and geometry alone, with no observed end), plus the number
+of legs that rest on that mode. The seed names the judged basis (`gate_basis`) and whether the neither
+mode counts toward it (`neither_counts_toward_gate`). The run-level gate 2 measures the legs of open
+regions, or all legs if none is open, so it blocks only when no region passes. Results are stored per
+run in `silver_star.fact_region_gate` and Gold publishes only legs of regions that passed.

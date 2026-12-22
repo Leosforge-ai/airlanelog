@@ -32,8 +32,9 @@ def load_regions(db: duckdb.DuckDBPyConnection) -> dict:
     )
     db.execute("DELETE FROM control.region_policy")
     db.execute(
-        "INSERT INTO control.region_policy VALUES (?, ?, ?)",
-        [data["threshold_pct"], data["gate_basis"], data["version"]],
+        "INSERT INTO control.region_policy (threshold_pct, gate_basis, version, include_neither)"
+        " VALUES (?, ?, ?, ?)",
+        [data["threshold_pct"], data["gate_basis"], data["version"], data["neither_counts_toward_gate"]],
     )
     return {"version": data["version"], "sha256": hashlib.sha256(raw).hexdigest()}
 
@@ -74,7 +75,8 @@ def run_qa(db: duckdb.DuckDBPyConnection, run_id: UUID | str) -> None:
         db.execute(
             """INSERT INTO silver_star.fact_region_gate
                SELECT calc_run_id, region, legs, unknown_observed, unknown_with_inferred,
-                      pct_observed, pct_with_inferred, threshold_pct, gate_basis, passed
+                      pct_observed, pct_with_inferred, unknown_without_neither, pct_without_neither,
+                      neither_inferred_legs, include_neither, threshold_pct, gate_basis, passed
                FROM control.region_gate_calc WHERE calc_run_id = $run_id""",
             params,
         )
