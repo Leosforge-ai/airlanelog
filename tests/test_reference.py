@@ -273,7 +273,7 @@ def test_official_layout_no_rf_only(db):
     )
     parsed = factors.parse(source)
     assert len(parsed) == 7035
-    assert load.load_factor_set(db, parsed) == 5
+    assert load.load_factor_set(db, parsed) == 9
     cells = {f.source_row_ref: f for f in parsed}
     pairs = db.execute(
         "SELECT source_row_ref, wtt_source_row_ref, ttw_co2e_kg_per_unit, wtt_co2e_kg_per_unit FROM dim_factor_set WHERE basis='TKM'"
@@ -284,9 +284,36 @@ def test_official_layout_no_rf_only(db):
         assert cells[direct].ghg_unit == cells[upstream].ghg_unit == "kg CO2e"
         assert cells[direct].level3 == cells[upstream].level3
         assert (total, wtt) == (cells[direct].factor_2026, cells[upstream].factor_2026)
+    ppairs = db.execute(
+        "SELECT source_row_ref, wtt_source_row_ref, ttw_co2e_kg_per_unit, wtt_co2e_kg_per_unit FROM dim_factor_set WHERE basis='PKM'"
+    ).fetchall()
+    assert len(ppairs) == 4
+    for direct, upstream, total, wtt in ppairs:
+        for ref in (direct, upstream):
+            c = cells[ref]
+            assert (c.column_text, c.uom, c.ghg_unit, c.level4) == (
+                "Without RF",
+                "passenger.km",
+                "kg CO2e",
+                "Average passenger",
+            )
+        assert cells[direct].level3 == cells[upstream].level3
+        assert (total, wtt) == (cells[direct].factor_2026, cells[upstream].factor_2026)
     assert db.execute(
         "SELECT count(*) FROM dim_factor_set WHERE is_disaggregation_verified AND rfi_co2_basis='SOURCE_EXACT' AND basis='FUEL'"
     ).fetchone() == (1,)
+
+
+def test_passenger_rows_reject_ambiguous_band():
+    def cell(ref, level1, level2, value):
+        return factors.Factor(ref, 1, "Scope 3", level1, level2, "Domestic, to/from UK",
+                              "Average passenger", "Without RF", "passenger.km", "kg CO2e", value)
+
+    a = cell("a", "Business travel- air", "Flights", 1.0)
+    rows = factor_set.defra_passenger_rows([a, cell("b", "WTT- business travel- air", "WTT- flights", 0.5)])
+    assert [(r.basis, r.source_row_ref, r.wtt_co2e_kg_per_unit) for r in rows] == [("PKM", "a", 0.5)]
+    with pytest.raises(ValueError, match="ambiguous"):
+        factor_set.defra_passenger_rows([a, a])
 
 
 # --- GLEC isolation -------------------------------------------------------

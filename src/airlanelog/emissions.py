@@ -6,6 +6,7 @@ import duckdb
 
 from .qa import SQL
 from .reference.factor_set import STANDARD_ID_DESNZ
+from .reference.glec import GLEC_STANDARD_ID
 
 
 def calculate(
@@ -49,6 +50,27 @@ def calculate(
     ):
         raise ValueError("allocation rules are not loaded")
     factors = sorted({primary_factor_sk, desnz_factor_sk, *comparator_sks})
+    # Fail closed: a factor without both CO2e parts would silently produce no rows.
+    incomplete = db.execute(
+        """SELECT factor_sk FROM silver_star.dim_factor_set
+           WHERE list_contains(?, factor_sk) AND basis = 'FUEL'
+             AND (ttw_co2e_kg_per_unit IS NULL OR wtt_co2e_kg_per_unit IS NULL)""",
+        [factors],
+    ).fetchall()
+    if incomplete:
+        raise ValueError(
+            f"factor rows {[k for (k,) in incomplete]} lack ttw_co2e or wtt_co2e, "
+            "so they cannot produce emissions; add the reviewed CO2e values first"
+        )
+    # Record the GLEC source digest of any GLEC row used (the PDF hash in source_doc_id).
+    glec = db.execute(
+        """SELECT DISTINCT regexp_extract(source_doc_id, '@sha256:([0-9a-f]{64})', 1)
+           FROM silver_star.dim_factor_set
+           WHERE list_contains(?, factor_sk) AND standard_id = ?""",
+        [factors, GLEC_STANDARD_ID],
+    ).fetchall()
+    if len(glec) > 1:
+        raise ValueError("factors cite more than one GLEC source digest")
     params = {
         "run": run,
         "primary": primary_factor_sk,
@@ -59,12 +81,13 @@ def calculate(
     db.begin()
     try:
         db.execute(
-            "UPDATE silver_star.dim_run_manifest SET primary_factor_sk=? WHERE run_id=?",
-            [primary_factor_sk, run],
+            "UPDATE silver_star.dim_run_manifest SET primary_factor_sk=?, glec_source_sha256=?"
+            " WHERE run_id=?",
+            [primary_factor_sk, glec[0][0] if glec else None, run],
         )
         for statement in db.extract_statements((SQL / "05_emissions.sql").read_text()):
             db.execute(statement, {k: params[k] for k in statement.named_parameters})
-        db.execute("DROP TABLE IF EXISTS em_base; DROP TABLE IF EXISTS em_fallback")
+        db.execute("DROP TABLE IF EXISTS em_base; DROP TABLE IF EXISTS em_dist; DROP TABLE IF EXISTS em_fallback")
         db.commit()
     except Exception:
         db.rollback()

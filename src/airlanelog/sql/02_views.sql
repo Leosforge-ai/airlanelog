@@ -57,6 +57,7 @@ JOIN (
     HAVING count(*) = 14 AND bool_and(passed OR severity = 'WARNING')
 ) checked USING (calc_run_id)
 WHERE c.run_status = 'APPROVED' AND c.eligible AND c.is_primary AND c.fuel_scenario = 'mid'
+  AND c.is_disaggregation_verified IS TRUE
   AND c.disclosure_found AND c.disclosure_sk = coalesce(c.approved_disclosure_sk, 0)
   AND (c.disclosure_sk <> 0 OR c.disclosure_value IS NULL);
 

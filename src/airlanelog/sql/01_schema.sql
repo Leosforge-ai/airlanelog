@@ -265,3 +265,12 @@ ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS d
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS pax_km DOUBLE;
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS intensity_g_per_pkm DOUBLE;
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS is_fallback_distance BOOLEAN DEFAULT FALSE;
+
+-- Why a distance-only leg has no emissions row. EMITTED legs have a reason of NULL.
+CREATE TABLE IF NOT EXISTS silver_star.fact_leg_fallback_status (
+    leg_key UUID NOT NULL, calc_run_id UUID NOT NULL,
+    status VARCHAR NOT NULL CHECK (status IN ('EMITTED','NOT_QUANTIFIED')),
+    reason VARCHAR, PRIMARY KEY (leg_key, calc_run_id),
+    CHECK ((status = 'EMITTED') = (reason IS NULL))
+);
+ALTER TABLE silver_star.dim_run_manifest ADD COLUMN IF NOT EXISTS glec_source_sha256 VARCHAR;

@@ -116,11 +116,14 @@ def load_factor_set(
     factors: list[Factor],
     *,
     include_freight: bool = True,
+    include_passenger: bool = True,
 ) -> int:
-    """Load DESNZ fuel, WTT and freight rows into ``dim_factor_set``."""
+    """Load DESNZ fuel, WTT, freight and passenger rows into ``dim_factor_set``."""
     rows = factor_set_mod.desnz_rows(factors)
     if include_freight:
         rows.extend(factor_set_mod.defra_freight_rows(factors))
+    if include_passenger:
+        rows.extend(factor_set_mod.defra_passenger_rows(factors))
     if rows:
         path = _parquet_path(pl.DataFrame([r.__dict__ for r in rows]))
         try:
@@ -234,10 +237,10 @@ def load_glec_factors(
             """
             INSERT INTO silver_star.dim_factor_set
                 (factor_sk, standard_id, version, basis, distance_band, gwp_basis, fuel_pathway,
-                 ttw_co2_kg_per_unit, ttw_ch4_kg_per_unit, ttw_n2o_kg_per_unit,
-                 wtt_co2e_kg_per_unit, rf_co2_multiplier, is_disaggregation_verified,
-                 rfi_co2_basis, source_doc_id, source_row_ref)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING
+                 ttw_co2_kg_per_unit, ttw_co2e_kg_per_unit, ttw_ch4_kg_per_unit,
+                 ttw_n2o_kg_per_unit, wtt_co2e_kg_per_unit, rf_co2_multiplier,
+                 is_disaggregation_verified, rfi_co2_basis, source_doc_id, source_row_ref)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING
             """,
             list(r.__dict__.values()),
         )
