@@ -208,17 +208,20 @@ def evaluate(rows, routes, coords, params):
 
 
 def apply(db, path, *, params=None, record=True):
-    """Fill the inference columns of the temp table ``work`` and record the measurement."""
+    """Fill the inference columns of the temp table ``work`` and record the measurement.
+
+    Rows are keyed by ``leg_key``: ``leg`` restarts in every shard and is not unique.
+    """
     from .reference.routes import load_params, load_routes
 
     params = params or load_params()
     routes, digest = load_routes(path, params["table"]["sha256"])
     coords, sks = _airports(db)
     rows = db.execute(
-        "SELECT leg, flight, x, y, u, v, origin_icao, dest_icao FROM work"
+        "SELECT leg_key, flight, x, y, u, v, origin_icao, dest_icao FROM work"
     ).fetchall()
     updates, ev_rows = [], []
-    for leg, flight, x, y, u, v, o, d in rows:
+    for leg_key, flight, x, y, u, v, o, d in rows:
         call = (flight or "").strip().upper()
         ev_rows.append((call, o, d, (x, y), (u, v)))
         if not call or (o and d):
@@ -227,7 +230,7 @@ def apply(db, path, *, params=None, record=True):
         if isinstance(res, Result):
             updates.append(
                 (
-                    leg,
+                    leg_key,
                     res.inferred_origin,
                     sks.get(res.inferred_origin),
                     res.inferred_dest,
@@ -236,7 +239,7 @@ def apply(db, path, *, params=None, record=True):
                 )
             )
     db.execute(
-        "CREATE OR REPLACE TEMP TABLE route_updates(leg BIGINT, o_icao VARCHAR, o_sk BIGINT,"
+        "CREATE OR REPLACE TEMP TABLE route_updates(leg_key UUID, o_icao VARCHAR, o_sk BIGINT,"
         " d_icao VARCHAR, d_sk BIGINT, evidence VARCHAR)"
     )
     db.executemany("INSERT INTO route_updates VALUES (?,?,?,?,?,?)", updates)
@@ -244,7 +247,7 @@ def apply(db, path, *, params=None, record=True):
         """UPDATE work SET origin_icao_inferred = u.o_icao, origin_airport_inferred_sk = u.o_sk,
                   dest_icao_inferred = u.d_icao, dest_airport_inferred_sk = u.d_sk,
                   inference_evidence = u.evidence, route_table_sha256 = ?
-           FROM route_updates u WHERE work.leg = u.leg""",
+           FROM route_updates u WHERE work.leg_key = u.leg_key""",
         [digest],
     )
     if record:

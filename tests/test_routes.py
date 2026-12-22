@@ -124,25 +124,28 @@ def test_apply_fills_inferred_columns_beside_observed_ones(tmp_path):
             " VALUES (1,'AAAA',0,0),(2,'BBBB',0,10)"
         )
         db.execute(
-            """CREATE TEMP TABLE work(leg BIGINT, flight VARCHAR, x DOUBLE, y DOUBLE, u DOUBLE, v DOUBLE,
-               origin_icao VARCHAR, dest_icao VARCHAR, origin_icao_inferred VARCHAR,
+            """CREATE TEMP TABLE work(leg BIGINT, leg_key UUID, flight VARCHAR, x DOUBLE, y DOUBLE, u DOUBLE,
+               v DOUBLE, origin_icao VARCHAR, dest_icao VARCHAR, origin_icao_inferred VARCHAR,
                origin_airport_inferred_sk BIGINT, dest_icao_inferred VARCHAR,
                dest_airport_inferred_sk BIGINT, inference_evidence VARCHAR, route_table_sha256 VARCHAR)"""
         )
+        # `leg` restarts in every shard, so all three rows share it. leg_key is the unique key.
         db.execute(
-            "INSERT INTO work(leg, flight, x, y, u, v, origin_icao, dest_icao) VALUES"
-            " (1,'T1',0,0.5,0,7,'AAAA',NULL), (2,'T1',0,0.5,0,9.5,'AAAA','BBBB'), (3,'T1',5,0.5,5,7,'AAAA',NULL)"
+            "INSERT INTO work(leg, leg_key, flight, x, y, u, v, origin_icao, dest_icao) VALUES"
+            " (0,'00000000-0000-0000-0000-000000000001','T1',0,0.5,0,7,'AAAA',NULL),"
+            " (0,'00000000-0000-0000-0000-000000000002','T1',0,0.5,0,9.5,'AAAA','BBBB'),"
+            " (0,'00000000-0000-0000-0000-000000000003','T1',5,0.5,5,7,'AAAA',NULL)"
         )
         count, got = routeinfer.apply(db, path, params=p)
         assert (count, got) == (1, digest)
         rows = db.execute(
-            "SELECT leg, origin_icao, dest_icao, dest_icao_inferred, dest_airport_inferred_sk,"
-            " origin_icao_inferred, route_table_sha256 FROM work ORDER BY leg"
+            "SELECT leg_key::VARCHAR, origin_icao, dest_icao, dest_icao_inferred, dest_airport_inferred_sk,"
+            " origin_icao_inferred, route_table_sha256 FROM work ORDER BY leg_key"
         ).fetchall()
-        assert rows[0] == (1, "AAAA", None, "BBBB", 2, None, digest)
+        assert rows[0] == ("00000000-0000-0000-0000-000000000001", "AAAA", None, "BBBB", 2, None, digest)
         assert rows[1][2] == "BBBB" and rows[1][3] is None  # observed end untouched
         assert rows[2][3] is None  # off the route, nothing inferred
-        evidence = json.loads(db.execute("SELECT inference_evidence FROM work WHERE leg=1").fetchone()[0])
+        evidence = json.loads(db.execute("SELECT inference_evidence FROM work WHERE dest_icao_inferred IS NOT NULL").fetchone()[0])
         assert evidence["route"] == "AAAA-BBBB" and evidence["rule"] == "ORIGIN_OBSERVED"
         ev = db.execute("SELECT mode, tested, accepted, correct FROM control.route_inference_eval").fetchall()
         assert ("DEST_OBSERVED", 1, 1, 1) in ev
