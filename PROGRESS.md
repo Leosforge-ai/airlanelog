@@ -5,8 +5,8 @@ Mark a milestone done only after its checks pass and Claude approves the final b
 | Milestone | Status | Exit criteria |
 | --- | --- | --- |
 | M0 Foundation | Done | Locked uv package, licence and source register, import isolation test and Ruff pass. |
-| M1 Pre-Bronze filter and ingest | Review pending | Stream synthetic split archives without raw storage. Test every exclusion, missing fields, corrupt records, mixed ground altitude and reconciled drop counts. |
-| M2 Schema and 14 QA gates | Planned | Exercise all [14 gates](docs/ARCHITECTURE.md) on valid and corrupted fixtures. Verify sentinels, blank disclosure and Gold identity boundaries. |
+| M1 Pre-Bronze filter and ingest | Done | Stream synthetic split archives without raw storage. Test every exclusion, missing fields, corrupt records, mixed ground altitude and reconciled drop counts. |
+| M2 Schema and 14 QA gates | Review pending | Exercise all [14 gates](docs/ARCHITECTURE.md) on valid and corrupted fixtures. Verify sentinels, blank disclosure and Gold identity boundaries. |
 | M3 Reference data loaders | Planned | Verify source terms, versions, hashes, commercial type and designator lists, airport data and official factor references. |
 | M4 Legs and fuel | Planned | Stitch across midnight without duplicates. Test airspeed, convergence, gap handling and separate taxi fuel. |
 | M5 Emissions and allocation | Planned | Verify mass balance, isolated DESNZ comparison and fallback, and combustion-only RFI. |
@@ -19,6 +19,12 @@ allowlists, immutable Bronze partitions, Silver identity map and CLI.
 Official list verification remains in M3. The single-day check does not
 replace M6.
 
+M2 adds the DuckDB DDL, approved Gold projections, M1 manifest import
+and transactional QA. Each gate has an isolated failure fixture. M3–M5
+still need to supply real reference, trajectory, fuel and allocation inputs.
+The M1 follow-ups move both lists into versioned files, record digests,
+reject duplicate keys and recheck local bytes on rerun.
+
 ## M1 stream check
 
 The CLI implementation at `bf69605` streamed the adsb.lol release
@@ -27,7 +33,9 @@ matched the sizing spike SHA-256
 `a1785d5f5a7ff052b160f47aa75ffb064d349ac0a0fd440b9530096fd81e5c7e`.
 Aggregate Parquet counts matched the manifest before the output was removed.
 This check predates the final tar end-marker and numeric range guards,
-Silver staging change and package version bump.
+Silver staging change and package version bump. The M1 reviewer confirmed
+the same hash and counters at `a4cd5c8`. The M2 changes have only been
+tested on synthetic inputs.
 
 | First matching rule or result | Spike | M1 seed-1 |
 | --- | ---: | ---: |

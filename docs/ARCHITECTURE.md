@@ -1,7 +1,11 @@
 # AirLaneLog — Technical architecture
 
 M1 implements one-day ingestion and the initial Silver identity map.
-The schema, downstream stages and full QA suite below are design targets.
+M2 implements [the local schema](../sql/01_schema.sql),
+[views](../sql/02_views.sql) and [14 gates](../sql/03_gates.sql).
+M3–M5 will populate the Silver contracts. Partition keys below describe
+future Hive Parquet output. M2 stores candidate rows in ordinary DuckDB
+tables and leaves M1 partitions unchanged.
 
 M1 uses a POSIX writer lock, a projected msgspec decoder for gzip-compressed
 readsb JSON, and bounded Polars batches for admission and point conversion.
@@ -9,8 +13,10 @@ The initial aircraft identity is the accepted ICAO address and registration
 pair. Changes to either produce a new key pending later identity reconciliation.
 The JSON manifest counts one raw record per trace member, including corrupt
 members, and one written record per accepted trace. The separate `kept_points`
-count is the Parquet row count. The planned SQL manifest will map the
-`dropped` counters into columns.
+count is the Parquet row count. The SQL manifest preserves the variable
+`dropped` counters as a map. Duplicate JSON keys at any depth count as
+corrupt JSON, including equivalent names written with escapes. Local
+retries hash the entire concatenated stream before reusing a published day.
 
 Current admission accepts categories A2 through A5, requires header flags
 and registration, and checks every observed nonblank callsign against the
@@ -21,14 +27,14 @@ the designators against OpenFlights.
 
 ## 1. Local execution
 
-1. Lock the target dates and record the run ID, code revision and preferred releases.
+1. Lock the data root and record the run ID, package version, release tag and seed digests. The caller currently selects the release.
 2. Stream adsb.lol split archives in memory. Never store raw days, including temporary files, logs or dead letters. Skip heatmaps. Project only needed fields and never read or store `ownOp` or `desc`.
 3. Apply the commercial allowlist before any write. Require all trace checks below, reject missing or ambiguous evidence and count each rejection once. Exclude private, GA, military, state and police traffic. Never consult an aircraft registry.
    - Valid ICAO hex without a leading `~`.
    - `(dbFlags & 15) == 0`.
    - At least one category in the header or a snapshot. All observed categories must be `A2`, `A3`, `A4` or `A5`.
    - ICAO type on a curated commercial type list.
-   - Callsign prefixed by a verified OpenFlights airline designator.
+   - Callsign prefixed by a listed airline designator. M1 uses the provisional subset until M3 verification.
 4. Write filtered Bronze points and aggregate counters. Keep `icao24` and registration only in Silver for accepted aircraft. Assign a random positive `aircraft_sk` independent of identifiers in the Silver aircraft dimension. Check uniqueness and persist the mapping. Link filtered points by this surrogate and reuse it across runs and SCD2 versions.
 5. Clean and resample with streaming Polars. Wait for D−1, D and D+1 partitions before DuckDB stitching. Keep departures on D, then estimate fuel with NumPy and OpenAP. Restatements can reuse approved fuel when only factors change.
 6. A single writer refreshes dimensions, computes allocations and runs the 14 checks. Publish only approved runs through DuckDB views over immutable files. Record checksums and paths in a run manifest. Keep failed runs isolated.
@@ -51,7 +57,7 @@ space for staging, spill, reference data and retained run versions.
 ## 3. Medallion + Star Schema Data Model
 
 ### Layer A — `bronze` (Immutable)
-- **`bronze.ingestion_manifest`**: `ingestion_id`, `run_id`, `source_name`, `source_uri`, `release_tag` (e.g., `v2026.12.12-planes-readsb-prod-0`), `file_sha256`, `byte_size`, `coverage_hours_present`, `license_id`, `pre_bronze_filter_ver`, `raw_stream_records_total`, `bronze_written_records`, `dropped_non_icao_count`, `dropped_mil_state_count`, `dropped_pia_ladd_count`, `dropped_surface_ga_count`, `dropped_unmatched_allowlist_count`, `dropped_corrupt_json_count`, `fetched_at_utc`.
+- `bronze.ingestion_manifest` imports the M1 JSON fields by name, including the ingestion `run_id`, day, source and release, stream digest and size, filter and seed provenance, hours and counters. Local paths are excluded.
 - Count corrupt records without retaining their payloads.
 
 ### Layer B — `silver_stg` (Physics-Ready, Zero Carbon Math)
@@ -65,26 +71,36 @@ space for staging, spill, reference data and retained run versions.
 ### Layer C — `silver_star` (Conformed Star Schema Before Gold)
 
 **Dimensions:**
-- `dim_date` (`date_sk` INT `YYYYMMDD`, `season_iata`, `is_reporting_period_closed`).
+- Planned `dim_date` (`date_sk` INT `YYYYMMDD`, `season_iata`, `is_reporting_period_closed`).
 - `dim_airport` (`airport_sk`, `-1` unknown sentinel, `icao_code`, `iata_code`, `country_iso2`, `is_eu_eea`, `is_uk_domestic`, `elev_ft`, `geom_point`).
 - `dim_aircraft_scd2` (`aircraft_version_sk` (unique per version), `aircraft_sk` (stable per aircraft), `-1` unknown sentinel, `icao24`, `registration`, `doc8643_typecode`, `openap_typecode`, `openap_match_mode` [`EXACT`|`SURROGATE`|`UNSUPPORTED`], `airframe_role`, `is_p2f_conversion`, `seats_installed`, `mtow_kg`, `valid_from_utc`, `valid_to_utc`, `is_current`, `classifier_rule_ver`). Joined `as-of dep_ts_utc`.
-- `dim_operator_scd2` (`operator_sk`, `-1` unknown sentinel, `icao_airline_code`, `operator_name`, `callsign_prefixes`, `is_cargo_only_carrier`, `valid_from_utc`, `valid_to_utc`).
+- `dim_operator_scd2` (`operator_sk`, `-1` unknown sentinel, `icao_airline_code`, `operator_name`, `valid_from_utc`, `valid_to_utc`).
 - `dim_factor_set` (`factor_sk`, `standard_id`, `version`, `basis` [`FUEL`|`TKM`|`PKM`], `distance_band`, `gwp_basis` [`AR5_100`|`AR6_100`], `fuel_pathway` [`JET_A1_FOSSIL`|`SAF_HEFA`], `lhv_mj_per_kg`, `ttw_co2_kg_per_unit`, `ttw_ch4_kg_per_unit`, `ttw_n2o_kg_per_unit`, `wtt_co2e_kg_per_unit`, `co2_biogenic_kg_per_unit`, `rf_co2_multiplier`, `is_disaggregation_verified`, `rfi_co2_basis` [`SOURCE_EXACT`|`STOICH_3_16_REF`|`UNAVAILABLE`], `source_doc_id`, `source_row_ref`, `effective_from`, `effective_to`).
 - `dim_allocation_rule` (`alloc_rule_sk`, `rule_code` [`IATA_EQUAL_MASS`|`ICAO_PLUS_50KG_SEAT`|`FREIGHTER_100`], `pax_mass_kg`, `seat_struct_mass_kg`, `excludes_uld_tare = TRUE`).
-- `dim_cabin_class_multiplier` (Economy / Premium Economy / Business / First seat-area ratios; `cabin_mix_source`).
-- `dim_load_prior` (`load_prior_sk`, `region_pair`, `airframe_role`, `season`, `pax_load_factor_est`, `belly_cargo_tonnes_est`, `freighter_load_factor_est`, `iso14083_option`).
-- `dim_source_license` (`license_sk`, `license_id`, `share_alike_required`, `attribution_text`).
-- `dim_run_manifest` (`run_id`, `supersedes_run_id`, `git_commit_sha`, `openap_ver`, `factor_set_primary`, `approved_disclosure_sk DEFAULT 0`, `manifest_sha256`, `run_status`, `is_current_release`, `assumptions_json`).
+- Planned `dim_cabin_class_multiplier` (Economy / Premium Economy / Business / First seat-area ratios; `cabin_mix_source`).
+- Planned `dim_load_prior` (`load_prior_sk`, `region_pair`, `airframe_role`, `season`, `pax_load_factor_est`, `belly_cargo_tonnes_est`, `freighter_load_factor_est`, `iso14083_option`).
+- Planned `dim_source_license` (`license_sk`, `license_id`, `share_alike_required`, `attribution_text`).
+- `dim_run_manifest` (`run_id`, `supersedes_run_id`, `git_commit_sha`, `openap_ver`, `ingestion_id`, `leg_build_run_id`, `primary_factor_sk`, `approved_disclosure_sk DEFAULT 0`, `manifest_sha256`, `run_status`).
 - **`dim_disclosure`** (append-only; **`disclosure_sk = 0 -> disclosure_value = NULL`**, `disclosure_code = 'INTENTIONALLY_BLANK'`; future legal updates append `1, 2, 3...` with `locale`, `legal_basis`, `is_normative_scope`, `effective_from_utc`, `approved_by`, `approval_ref`).
 
-**Atomic Facts:**
+**Atomic facts and intended export partitions**
 - `fact_flight_leg` (grain: `(leg_key, leg_build_run_id)`, partitioned by `dep_date_sk`).
 - `fact_leg_fuel_estimate` (grain: `(leg_key, calc_run_id, fuel_model_code)`, partitioned by **`dep_date_sk`** — NOT `run_id`!; separates `trip_fuel_airborne_kg`, `taxi_lto_fuel_kg`, `fuel_kg_low/mid/high`, `mass0_converged`, `is_payload_capped`, `gap_interpolated_pct`, `tas_source`, `fallback_reason`, `input_payload_hash`).
-- `fact_leg_emissions_allocation` (grain: `(leg_key, calc_run_id, factor_sk, alloc_rule_sk)`, partitioned by **`dep_month_sk`**; stores `seats_installed` distinct from `pax_carried`, `disclosure_sk DEFAULT 0`, `saf_cert_id`, `contains_odbl_derived`, `iso14083_option`, `is_normative`, plus TTW/WTT/WTW no-RF and separate with-RF columns).
-- `fact_leg_emissions_defra_cmp` (strictly isolated DESNZ 2026 v1.2 fuel parity check + distance fallback + `delta_wtw_no_rf_pct_vs_glec`).
+- `fact_leg_emissions_allocation` (grain: `(leg_key, calc_run_id, factor_sk, alloc_rule_sk)`, partitioned by **`dep_month_sk`**; stores `seats_installed` distinct from `pax_carried`, `disclosure_sk DEFAULT 0`, `contains_odbl_derived`, `iso14083_option`, `is_normative`, plus TTW and WTT columns with and without RF. The candidate view derives no-RF WTW).
+- `fact_leg_emissions_defra_cmp` (strictly isolated DESNZ 2026 v1.2 fuel parity check + distance fallback with one row per leg, calculation and basis).
 - `fact_pipeline_qa` (grain: `(calc_run_id, check_name)`).
 
 ### Layer D — `gold` (Approved Single-Grain Views & Marts)
+
+Only approved runs with 14 completed checks, no blocking failure and a
+matching `current_release` pointer for the departure date can enter Gold.
+The primary factor and normative rows are selected before projection.
+Agent views pin one allocation rule each. The default marts use
+`FREIGHTER_100` for dedicated freighters and `IATA_EQUAL_MASS` otherwise.
+The monthly view separates runs and rules and divides allocated freight
+emissions by freight activity. The audit view currently carries only leg,
+aircraft and calculation surrogates. Publication tools and restatement
+exports are planned for M7.
 
 Use `aircraft_sk` for per-aircraft grouping. Treat `-1` as unknown, never as
 one aircraft. Use `leg_key` for lineage and for restatement diffs by run,
@@ -103,28 +119,37 @@ airline aircraft.
 
 ---
 
-## 4. 14 planned QA gates
+## 4. QA gates
+
+The runner evaluates one staged calculation against its own source manifest
+and leg build. It persists each gate's measurement, comparison, threshold,
+severity and result before raising on a blocking failure. Warnings leave
+the run eligible for separate approval. Use a new run for corrections.
+Missing required measurements fail their gate. Tests supply synthetic
+values for inputs awaiting M3–M5. No factor row in the tests is a source
+for production calculations.
 
 | # | Check Name | Severity | Rule / Threshold |
 |---|---|---|---|
 | 1 | `PK_UNIQUENESS` | `[BLOCKING]` | `0` duplicate `(leg_key, calc_run_id, fuel_model_code)` rows in `fact_leg_fuel_estimate` |
-| 2 | `UNKNOWN_SENTINEL_SHARE` | `[WARN >15% BLOCK]` | Share of commercial legs hitting `aircraft_sk = -1` or `airport_sk = -1` |
-| 3 | `MASS_BALANCE_ALLOC` | `[BLOCKING]` | `ABS((pax + belly) - total) <= 0.01 kg` on `SCHEDULED_PAX_BELLY` legs |
-| 4 | `RFI_ISOLATION` | `[BLOCKING]` | `wtt_with_rf == wtt_no_rf` and TTW delta matches `(rf_mult - 1) * ttw_co2_kg` within `0.01` |
-| 5 | `FACTOR_DISAGG_VERIFIED` | `[BLOCKING]` | `0` approved RF rows where `is_disaggregation_verified = FALSE` and `rfi_co2_basis = 'UNAVAILABLE'` |
-| 6 | `GLEC_VS_DESNZ_PARITY` | `[BLOCKING]` | Median fuel-based no-RF WTW delta within `+/- 1.0%` |
-| 7 | `OPENAP_CONVERGENCE` | `[WARN]` | Share with `mass0_converged = FALSE` or `is_payload_capped = TRUE` (target `< 5%`) |
-| 8 | `INTENSITY_BAND` | `[WARN]` | Flag legs outside `250–2,500 g CO2e/tkm` for review queue |
+| 2 | `UNKNOWN_SENTINEL_SHARE` | `[WARN >15% BLOCK]` | Percentage of commercial airborne legs with unknown aircraft or either airport. Warn above zero through 15% inclusive, block above 15%. An empty denominator records zero. |
+| 3 | `MASS_BALANCE_ALLOC` | `[BLOCKING]` | `ABS((pax + belly) - total) <= 0.01 kg` of allocated emissions on each `SCHEDULED_PAX_BELLY` row, including comparison rules |
+| 4 | `RFI_ISOLATION` | `[BLOCKING]` | `wtt_with_rf == wtt_no_rf` and TTW delta matches `(rf_mult - 1) * ttw_co2_kg` within `0.01` kg. Either with-RF field triggers both checks at 1.7. |
+| 5 | `FACTOR_DISAGG_VERIFIED` | `[BLOCKING]` | Every proposed RF row needs verified disaggregation and a recognised combustion basis. Either missing condition blocks before approval. |
+| 6 | `GLEC_VS_DESNZ_PARITY` | `[BLOCKING]` | Absolute median of signed fuel-only no-RF WTW differences in percent of the primary value, at most 1%. Use the default rule only. Missing pairs, zero denominator or no evidence block. |
+| 7 | `OPENAP_CONVERGENCE` | `[WARN]` | Percentage of OPENAP rows unconverged, capped or missing flags must be below 5%. No OPENAP rows warns. |
+| 8 | `INTENSITY_BAND` | `[WARN]` | Count distinct primary default-rule legs with positive freight activity and missing intensity or intensity outside inclusive `250–2,500 g CO2e/tkm` |
 | 9 | `DAY_COVERAGE_HOURS` | `[WARN]` | `coverage_hours_present < 24` in `bronze.ingestion_manifest` |
-| 10 | `NON_AVIATION_EXCLUDE` | `[BLOCKING]` | `0` non-commercial or surface rows in any Gold leg output. Check Gold and audit projections against the identity rules above. |
-| 11 | `DISCLOSURE_ID0_MUST_BE_NULL` | `[BLOCKING]` | Exactly `1` row in `dim_disclosure` with `disclosure_sk = 0` AND `disclosure_value IS NULL` |
+| 10 | `NON_AVIATION_EXCLUDE` | `[BLOCKING]` | `0` non-commercial or surface rows in any Gold leg output. Check candidates before publication and reject unexpected Gold column names. Tests verify exact view projections and synthetic values. |
+| 11 | `DISCLOSURE_ID0_MUST_BE_NULL` | `[BLOCKING]` | Exactly `1` row in `dim_disclosure` with `disclosure_sk = 0` AND `disclosure_value IS NULL` and code `INTENTIONALLY_BLANK` |
 | 12 | `DISCLOSURE_FK_INTEGRITY` | `[BLOCKING]` | `0` null or orphan `disclosure_sk` values in `fact_leg_emissions_allocation` |
 | 13 | `DISCLOSURE_DEFAULT_ZERO_GUARD` | `[BLOCKING]` | All rows use `disclosure_sk = COALESCE(dim_run_manifest.approved_disclosure_sk, 0)` |
-| 14 | `PRE_BRONZE_DROP_RECONCILE` | `[BLOCKING]` | `raw_stream_records_total == bronze_written_records + SUM(dropped_*_count)` |
+| 14 | `PRE_BRONZE_DROP_RECONCILE` | `[BLOCKING]` | Absolute residual between raw traces and written traces plus all map counts must equal zero. Empty maps contribute zero. |
 
 ---
 
 ## 5. DuckDB connections
 
-Cap memory and threads, configure a local spill directory and set
-`geometry_always_xy = true`. Never log SQL containing credentials.
+Callers configure memory, threads and local spill on their connection.
+M2 needs no spatial extension. When M4 loads it for airport snapping,
+set `geometry_always_xy = true`. Never log SQL containing credentials.

@@ -6,7 +6,7 @@
 
 ## 1. GDPR & German BDSG (Pre-Bronze Zero-PII Architecture)
 
-### Planned pre-Bronze controls
+### Pre-Bronze controls
 
 Follow the [trace filter and identity rules](ARCHITECTURE.md#1-local-execution).
 Reject uncertain records in memory. Retain only aggregate drop counts for
