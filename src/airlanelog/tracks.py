@@ -131,7 +131,7 @@ TURBOPROPS = (
 )
 
 
-def continuous_airborne(df):
+def continuity_issue(df):
     """Test adjacent observations. No assumptions about the geography of a gap."""
     lat, lon = [df[name].to_numpy() for name in ("lat", "lon")]
     km = pl.Series("km_between", distance(lat, lon, np.roll(lat, 1), np.roll(lon, 1)))
@@ -146,7 +146,15 @@ def continuous_airborne(df):
     flight = c("flight").str.strip_chars()
     same = (flight == flight.shift()).fill_null(True)
     airborne = ~c("stop") & (c("alt_baro_ft") >= 1000)
-    return (same & airborne & airborne.shift() & feasible).fill_null(False)
+    return (
+        pl.when(~(airborne & airborne.shift()).fill_null(False))
+        .then(pl.lit("GROUND_OR_LOW"))
+        .when(~same)
+        .then(pl.lit("CALLSIGN_CHANGE"))
+        .when(~feasible.fill_null(False))
+        .then(pl.lit("IMPLAUSIBLE_TRANSIT"))
+        .otherwise(None)
+    )
 
 
 def split(df, db, digest, path):
@@ -160,9 +168,17 @@ def split(df, db, digest, path):
     ).fill_null(False)
     df = df.with_columns(stop.alias("stop"))
     long_gap = c("dt_s") > 2700
-    boundary = c("dt_s").is_null() | (c("type") != c("type").shift())
-    df = df.with_columns(
-        (boundary | (long_gap & ~continuous_airborne(df))).alias("gap")
+    reason = (
+        pl.when(c("dt_s").is_null())
+        .then(pl.lit("WINDOW_START"))
+        .when(c("type") != c("type").shift())
+        .then(pl.lit("TYPE_CHANGE"))
+        .when(long_gap)
+        .then(continuity_issue(df))
+        .otherwise(None)
+    )
+    df = df.with_columns(reason.alias("boundary")).with_columns(
+        c("boundary").is_not_null().alias("gap")
     )
     df = df.with_columns(
         (c("gap") | (c("stop") != c("stop").shift())).cum_sum().alias("block")
@@ -176,7 +192,13 @@ def split(df, db, digest, path):
         )
     )
     cut = c("gap") | (c("later") & ~c("later").shift(fill_value=False))
-    return df.with_columns(cut.cum_sum().alias("leg"))
+    return df.with_columns(
+        cut.cum_sum().alias("leg"),
+        pl.when(cut)
+        .then(c("boundary").fill_null("AIRPORT_DWELL"))
+        .otherwise(None)
+        .alias("split_reason"),
+    )
 
 
 def fill_short_holes(df):
@@ -219,6 +241,10 @@ def summarize(df, day):
             c("km_step").slice(1).sum().alias("track_dist_km"),
             c("dt_s").slice(1).max().alias("max_gap_s"),
             (c("dt_s").slice(1) > 300).sum().alias("gap_count"),
+            c("dt_s")
+            .slice(1)
+            .filter(c("dt_s").slice(1) > 300)
+            .alias("gap_durations_s"),
             c("lat").first().alias("x"),
             c("lon").first().alias("y"),
             c("lat").last().alias("u"),
@@ -246,6 +272,7 @@ def summarize(df, day):
             ]
             for expr in [getattr(c(field), method)().alias(side + "_" + name)]
         ],
+        c("split_reason").first(),
         t.first().alias("first_ping"),
         t.last().alias("last_ping"),
         c("is_on_ground").first().alias("ground_start"),

@@ -230,3 +230,5 @@ ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS bad_poin
 
 ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS origin_region VARCHAR;
 ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS dest_region VARCHAR;
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS gap_durations_s DOUBLE[];
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS split_reason VARCHAR;

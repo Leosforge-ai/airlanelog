@@ -265,9 +265,9 @@ def test_cruise_gap_retains_both_airports_and_duration(tmp_path):
     with duckdb.connect() as db:
         legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
         assert (
-            db.execute("""SELECT origin_icao,dest_icao,gap_count,max_gap_s,
+            db.execute("""SELECT origin_icao,dest_icao,gap_count,max_gap_s,gap_durations_s,
          list_contains(quality_flags,'GAP_BRIDGED') FROM silver_stg.flight_legs_stitched""").fetchall()
-            == [("EDDF", "EGLL", 3, 7200, True)]
+            == [("EDDF", "EGLL", 3, 7200, [600, 7200, 600], True)]
         )
 
 
@@ -295,7 +295,7 @@ def test_airborne_continuity(typ, flight, alt, hours, degrees, expected):
             "dt_s": [None, hours * 3600],
         }
     )
-    assert frame.select(tracks.continuous_airborne(frame)).item(1, 0) == expected
+    assert frame.select(tracks.continuity_issue(frame).is_null()).item(1, 0) == expected
 
 
 def test_component_lineage_and_reviewed_substitute(tmp_path):
