@@ -1,40 +1,163 @@
 # Data sources and attribution
 
-M1 streams adsb.lol tracks. The reference loaders are still planned. All licence
-summaries, retrieval details and proposed credits below are **unverified**
-against official documents, including the exclusion reasons. Before use,
-check the exact release and terms, record the version, retrieval date and
-checksum, and replace provisional credits with the required wording. Keep
-credits visible with exports and published data. Refer public ODbL database
-releases to H-01 for share-alike review.
+M1 streams adsb.lol tracks. M3 loads the reference data below. Licence
+summaries, retrieval details and credits are recorded per source. Before
+use, re-check the exact release and terms, record the version, retrieval
+date and checksum, and keep credits visible with exports and published
+data. Refer public ODbL database releases to H-01 for share-alike review.
 
-## M1 seed lists
+## M3 reference sources (retrieved 2026-12-22)
 
-[Packaged TOML files](../src/airlanelog/seeds/) contain the versioned `seed-1`
-lists. Both are manually selected subsets of the local sizing spike
-(`9814452`, `spike/ingest.py`, `TYPES_TEXT` and `OPS_TEXT`). The 23 types
-cover selected Airbus and Boeing airliners and freighter variants plus
-MD11. The 12 airline prefixes cover selected passenger and cargo operators
-including cargo operators FedEx and UPS. A type alone cannot establish commercial use.
+Downloads live under `data/reference/` (gitignored). Only small excerpts
+are committed, under `tests/fixtures/`.
 
-These seeds were reviewed against the spike code only. No OpenFlights
-extract or official ICAO directory was imported or verified. The original
-upstream provenance of the spike lists remains unverified. Missing entries
-produce deliberate false negatives. M3 must verify the types, operators,
-licensing and attribution before expanding coverage. Update the source, codes and version in each changed TOML file and restart the process. Each new manifest records both versions and SHA-256 digests of the exact file bytes. The filter version tracks code changes separately.
+### OurAirports
+
+- URL: <https://davidmegginson.github.io/ourairports-data/airports.csv>
+  (redirect of <https://ourairports.com/data/>).
+- Licence: public domain. No mandatory credit; we credit OurAirports.
+- SHA-256: `8de02b2b84e2188775173fc6b12e6efcc0a9f0266101df4171c5a2078d452f96`.
+- Size: 12,791,881 bytes, 86,593 lines.
+- Loaded: 10,793 airports with a valid four-character ICAO code, projected
+  to `silver_star.dim_airport` (icao, iata, country, elevation, point) plus
+  the `-1` sentinel. Existing codes keep their keys across refreshes.
+  `silver_star.airport_source` records SHA-256, bytes, acquisition date
+  and load time. The recorded snapshot has a known date. Supply
+  `downloaded_on` for another file or its acquisition date remains NULL.
+  A leg reference freezes the corresponding dimension row. Each download
+  keeps its own coordinates in `silver_star.airport_snapshot`, keyed by
+  source digest and airport key. Use that snapshot for new snapping runs.
+  Coordinates are retained even without the optional spatial extension.
+  `is_eu_eea` and `is_uk_domestic` stay NULL until the
+  owner supplies the membership lists.
+
+### OpenFlights airlines.dat
+
+- URL: <https://raw.githubusercontent.com/jpatokal/openflights/master/data/airlines.dat>.
+- Licence: ODbL-1.0. Credit: "Airline designators from OpenFlights,
+  licensed under ODbL-1.0." Kept in [NOTICE](../NOTICE).
+- SHA-256: `39be1a432e8b04ebc12860c29281c974a9cb52169c82b2456a835d66ab1548a1`.
+- Size: 396,896 bytes, 6,162 lines.
+- An active flag and a three-letter ICAO code are only the first screen.
+  Require an exact code and operator name from the selected 135 passenger
+  airlines in [passenger_operators.toml](../src/airlanelog/seeds/passenger_operators.toml).
+  New or reassigned names fail closed. These are candidate scheduled or
+  charter airlines, pending owner review. An FAA assignment cannot establish
+  ongoing service or the purpose of an individual flight.
+- [cargo_operators.toml](../src/airlanelog/seeds/cargo_operators.toml) adds
+  nine freighter operators independently of unreliable OpenFlights flags.
+  Each entry links both the [FAA three-letter identifier directory](https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html)
+  and a carrier or airport source for cargo service, checked 2026-12-22.
+  This includes [Cargolux Italia](https://www.cargolux-italia.com/) (ICV),
+  [ASL Airlines Belgium](https://aslaviationholdings.com/companies/asl-airlines-belgium/) (TAY)
+  and [DHL Air UK](https://www.dhl.com/content/dam/dhl/local/gb/core/documents/pdf/gb-dhl-express-gb-gender-pay-gap-report-2023.pdf#page=4) (DHK).
+  A cargo operator may also fly passenger charters. Do not assign a leg
+  purpose solely from this list.
+- Apply [56 explicit exclusions](../src/airlanelog/seeds/designator_exclusions.toml)
+  last, including to manual additions. Each has a reason and source.
+  Military, state, VIP, business, fractional, ambulance, helicopter, air taxi,
+  training, virtual and defunct or ambiguous operators are out of scope.
+  Any other operator lacking positive selection is excluded too.
+- To reproduce [designators.toml](../src/airlanelog/seeds/designators.toml),
+  run this check in the repository after obtaining the recorded download.
+
+```python
+from pathlib import Path
+from airlanelog.reference.airlines import build_openflights_list
+
+snapshot = Path("data/reference/airlines.dat")
+built = build_openflights_list(snapshot)
+assert built["blob"] == Path("src/airlanelog/seeds/designators.toml").read_bytes()
+```
+
+### DESNZ / DEFRA 2026 conversion factors
+
+- URL: <https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2026>,
+  flat-format file
+  `ghg-conversion-factors-2026-flat-format-revised.xlsx`
+  (`https://assets.publishing.service.gov.uk/media/6a6c9748862aaf18d9c62ac9/ghg-conversion-factors-2026-flat-format-revised.xlsx`).
+- Licence: OGL-UK-3.0. Credit: "Contains public sector information licensed
+  under the Open Government Licence v3.0."
+- SHA-256: `a9a455ab396dae226d510c7be6233748416d490c41a5d20f3dc7a0c45feecd5e`.
+- Size: 515,426 bytes.
+- Parser: verbatim, keeping the source `ID` cell as `source_row_ref`; tested
+  against the hand-made excerpt [tests/fixtures/desnz_flat_excerpt.xlsx](../tests/fixtures/desnz_flat_excerpt.xlsx).
+- Units: the file publishes each factor with a `UOM` (tonnes, litres, kWh)
+  and a `GHG/Unit` gas split. The loader normalises the Scope-1 aviation
+  turbine fuel per-`tonnes` cells to a **per-kg FUEL** basis (value / 1000).
+  Per-litre and per-kWh cells are excluded. The mapper checks the
+  workbook IDs and values for total, CO2, CH4, N2O and WTT before emitting
+  a single FUEL row. Its CO2-only combustion value is the sole RF basis.
+  The analytical multiplier comes from project methodology. The Scope 3
+  WTT cell has its own source reference on that row.
+- The total and CH4/N2O contributions are **CO2 equivalents**. Preserve them
+  in `ttw_co2e_kg_per_unit`, `ttw_ch4_co2e_kg_per_unit` and
+  `ttw_n2o_co2e_kg_per_unit`. Raw CH4/N2O mass and unverified GWP basis
+  remain NULL. The total already includes those contributions.
+- The parser retains both freight variants. The dimension loads only
+  `Without RF` totals by tonne.km band, including matching WTT when present.
+  All four official TKM rows have no combustion split, verification or RF
+  multiplier. The fixture lacks freight WTT and leaves it NULL.
+  Use these rows only as distance fallbacks. Gate 6 compares fuel only.
+- Tests use the excerpt and optionally all 7,035 parsed rows from the
+  official workbook in `data/reference/desnz-2026-flat.xlsx`.
+
+### GLEC Framework v3.3
+
+- Publisher copyright, cite only. No table is copied into the repository.
+- `airlanelog.reference.glec` accepts only a reviewer-supplied list and
+  forces `is_disaggregation_verified = FALSE`. With no reviewed rows it
+  returns nothing. Gate 5 rejects unverified RF candidates and gate 6 blocks missing parity evidence. Visual PDF verification
+  by the owner is still outstanding.
+
+## Commercial admission lists
+
+The [m3-2 seeds](../src/airlanelog/seeds/) cover 97 aircraft types and
+144 airline prefixes. These are deliberately conservative and pending
+owner review. Every observed callsign must qualify. Neither a type nor
+a prefix alone proves commercial operation. Restart after versioned changes.
+The manifest records both exact digests. A day admitted by different
+rules cannot be reused.
+
+Aircraft codes were checked against the fixed-wing entries in
+[FAA JO 7360.1K](https://www.faa.gov/documentLibrary/media/Order/FAA_Order_JO_7360.1K_Aircraft_Type_Designators.pdf)
+on 2026-12-22. Roles are provisional. The list includes MD82, MD83, MD88,
+B732 and B462. It excludes business jets regardless of fuel-model support,
+the destroyed A225, ambiguous military transports and uncertain variants.
+Small-aircraft exclusions are conservative screening decisions.
+
+| Code | Reason to exclude |
+| --- | --- |
+| C208 | Mixed private and utility use, even though some carry freight. |
+| DHC6 | Mixed bush, utility and non-airline charter operations. |
+| B190 | Corporate, private and commuter use overlap. |
+| SW4 | Mixed executive and feeder operations. |
+| E110 | Civil commuter and military or utility variants overlap. |
+
+`dim_aircraft_type` holds one prior per type. The sole unknown aircraft
+row remains in `dim_aircraft_scd2`. OpenAP matching belongs to M4 after
+admission. ICAO Doc 8643 and configuration-specific seat counts remain
+unverified.
+
+**H-02 review before distribution.** The registry contains 33 pairs of
+numeric seat and MTOW priors transcribed from OpenAP 2.6.2 model files in
+the GPL-3.0 data folder. Both flags are false. These values do not establish
+installed seats or the mass of an actual aircraft. Review the existing
+numeric extraction and attribution obligations before reuse or publication.
+No upstream model file is bundled.
 
 ## Inputs and references
 
 | Source | Used for | Licence | Required credit (provisional) | Retrieval | Status |
 | --- | --- | --- | --- | --- | --- |
 | [adsb.lol globe_history](https://github.com/adsblol/globe_history_2026) | Primary commercial tracks | [ODbL-1.0](https://opendatacommons.org/licenses/odbl/1-0/) | Flight tracks derived from adsb.lol, licensed under ODbL-1.0. | Stream the specified split tar release over HTTPS or read existing local parts in order. Never store raw days. | M1 reader, terms unverified |
-| [OpenAP 2.6.2](https://pypi.org/project/openap/2.6.2/) | Fuel flow | Code LGPL-3.0, data folder GPL-3.0 | OpenAP 2.6.2. Preserve upstream copyright and licence notices. | Install from PyPI via uv. Import only in the future fuel module. Never copy upstream code or data into the repository. | Locked, terms unverified |
-| [DESNZ / DEFRA conversion factors](https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting) | Isolated fallback and comparison | OGL-UK-3.0 | Contains public sector information licensed under the Open Government Licence v3.0. | Download annual flat-format XLSX from GOV.UK and verify revision and row references. | Planned, unverified |
-| [GLEC Framework](https://www.smartfreightcentre.org/) | Methodology reference | Publisher copyright, cite only | Smart Freight Centre, GLEC Framework v3.3, relevant section. | Consult official PDF and crosswalk visually. Never republish tables. | Reference, unverified |
+| [OpenAP 2.6.2](https://pypi.org/project/openap/2.6.2/) | Fuel flow | Code LGPL-3.0, data folder GPL-3.0 | OpenAP 2.6.2. Preserve upstream copyright and licence notices. | Install from PyPI via uv. Import only in the future fuel module. Do not vendor model files. See the H-02 note on existing numeric priors. | Locked, terms unverified |
+| [DESNZ / DEFRA conversion factors](https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting) | Isolated fallback and comparison | OGL-UK-3.0 | Contains public sector information licensed under the Open Government Licence v3.0. | 2026 flat-format XLSX downloaded and parsed; see [M3 sources](#desnz--defra-2026-conversion-factors). | M3 parser, terms unverified |
+| [GLEC Framework](https://www.smartfreightcentre.org/) | Methodology reference | Publisher copyright, cite only | Smart Freight Centre, GLEC Framework v3.3, relevant section. | Loader accepts owner-reviewed rows only, all forced unverified. Never republish tables. | Reference, unverified |
 | ISO 14083 | Boundaries and factor constants | Copyrighted standard | DIN EN ISO 14083:2024-06, applicable clause. | Consult authorised copy at a DIN Normen-Infopoint. | Reference, unverified |
 | ICAO CORSIA | Fuel constants | ICAO publication terms pending | ICAO, CORSIA, document title and edition. | Consult ICAO baseline fuel lifecycle documents and verify units. | Reference, unverified |
-| [OurAirports](https://ourairports.com/data/) | Airport coordinates and codes | Public domain | No mandatory credit expected. Credit OurAirports. | Download airports.csv. | Planned, unverified |
-| [OpenFlights](https://openflights.org/data.php) | Airline designators for callsign allowlist | ODbL-1.0 | Airline designators from OpenFlights, licensed under ODbL-1.0. | Download airlines.dat and validate ICAO designators before use. | Planned, unverified |
+| [OurAirports](https://ourairports.com/data/) | Airport coordinates and codes | Public domain | No mandatory credit expected. Credit OurAirports. | airports.csv downloaded and loaded; see [M3 sources](#ourairports). | M3 loader, public domain |
+| [OpenFlights](https://openflights.org/data.php) | Airline designators for callsign allowlist | ODbL-1.0 | Airline designators from OpenFlights, licensed under ODbL-1.0. | airlines.dat downloaded and filtered; see [M3 sources](#openflights-airlinesdat). | M3 loader, ODbL-1.0 |
 | [ERA5](https://cds.climate.copernicus.eu/) | Optional wind correction | CC BY 4.0 expected for current CDS releases, pending dataset-specific verification | Copernicus Climate Change Service, ERA5. Confirm year and disclaimer. | At M3 check the exact Copernicus Climate Data Store release, licence and attribution before requesting hourly winds. | Optional, unverified |
 
 ## Classification and allocation references
@@ -46,7 +169,7 @@ that require missing inputs.
 | Source | Used for | Licence | Required credit (provisional) | Retrieval | Status |
 | --- | --- | --- | --- | --- | --- |
 | ICAO Doc 8643, Aircraft Type Designators | Validate `doc8643_typecode` | ICAO terms pending | ICAO, Doc 8643, edition. | Consult official type designator directory. | Unverified |
-| Project commercial type list | Pre-Bronze type allowlist | Project rules, upstream rights pending | AirLaneLog, list version and supporting sources. | Manually review Doc 8643 types against manufacturer aircraft specifications and documented airline fleet use. Record evidence per inclusion. | M1 seed, unverified |
+| Project commercial type list | Pre-Bronze type allowlist | Project rules, upstream rights pending | AirLaneLog, list version and supporting sources. | Manually review Doc 8643 types against manufacturer aircraft specifications and documented airline fleet use. Record evidence per inclusion. | M3 selection, owner review pending |
 | Manufacturer aircraft specifications | Check commercial type and `mtow_kg` by variant | Manufacturer terms pending | Manufacturer, model, document revision and page. | Consult official planning manuals and compare with OpenAP aircraft parameters in the fuel module. | Unverified |
 | Airline fleet publications and seat maps | Validate commercial use, `seats_installed` and cabin mix | Airline terms pending | Airline, aircraft configuration, publication date. | Consult operator fleet pages and configuration charts. Require a verified configuration match for installed seats. | Unverified |
 | Airline traffic reports and official aviation statistics | Passenger and cargo priors in `dim_load_prior` | Report-specific terms pending | Publisher, report, period and table. | Review aggregate traffic and capacity releases for matching routes, seasons and aircraft roles. | Selection pending, unverified |

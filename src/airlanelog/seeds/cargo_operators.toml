@@ -1,0 +1,82 @@
+version = "m3-2"
+
+[[airlines]]
+code = "BOX"
+name = "AeroLogic"
+country = "Germany"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://aerologic.aero/"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
+
+[[airlines]]
+code = "CLX"
+name = "Cargolux Airlines International"
+country = "Luxembourg"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://www.cargolux.com/Network/"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
+
+[[airlines]]
+code = "DHK"
+name = "DHL Air (UK)"
+country = "United Kingdom"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://www.dhl.com/content/dam/dhl/local/gb/core/documents/pdf/gb-dhl-express-gb-gender-pay-gap-report-2023.pdf#page=4"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
+
+[[airlines]]
+code = "FDX"
+name = "Federal Express"
+country = "United States"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://flymemphis.com/properties-and-cargo/"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
+
+[[airlines]]
+code = "GEC"
+name = "Lufthansa Cargo"
+country = "Germany"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://www.lufthansa-cargo.com/en/fleet-ulds/fleet"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
+
+[[airlines]]
+code = "GTI"
+name = "Atlas Air"
+country = "United States"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://www.atlasair.com/cargo-services/our-cargo-fleet/"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
+
+[[airlines]]
+code = "ICV"
+name = "Cargolux Italia"
+country = "Italy"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://www.cargolux-italia.com/"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
+
+[[airlines]]
+code = "TAY"
+name = "ASL Airlines Belgium"
+country = "Belgium"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://aslaviationholdings.com/companies/asl-airlines-belgium/"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
+
+[[airlines]]
+code = "UPS"
+name = "United Parcel Service"
+country = "United States"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://aircargo.ups.com/en-us/aircraft"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"

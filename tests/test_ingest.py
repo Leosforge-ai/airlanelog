@@ -76,11 +76,11 @@ def synthetic_day():
         trace(dbFlags=None),
         trace(r=None),
     ]
-    for flight in ("123456", None, "ZZZ123"):
+    for flight in ("123456", None, "XZZ123"):
         item = trace()
         item["trace"][0][8]["flight"] = flight
         denied.append(item)
-    for extra in ({"dbFlags": 8}, {"category": "B1"}, {"flight": "ZZZ9"}):
+    for extra in ({"dbFlags": 8}, {"category": "B1"}, {"flight": "XZZ9"}):
         item = trace()
         item["trace"][1][8] = extra
         denied.append(item)
@@ -239,13 +239,14 @@ def test_bad_numeric_member_does_not_poison_batch(tmp_path):
 
 
 def test_seed_provenance(tmp_path):
+    import tomllib
     from importlib.resources import files
 
     m = ingest(DAY, parts(tmp_path, pack([trace()])), tmp_path / "out")
     for name in ("types", "designators"):
         raw = files("airlanelog").joinpath("seeds", name + ".toml").read_bytes()
         assert m["seeds"][name] == {
-            "version": "seed-1",
+            "version": tomllib.loads(raw.decode())["version"],
             "sha256": hashlib.sha256(raw).hexdigest(),
         }
 
@@ -353,3 +354,116 @@ def test_manifest_contract(entries, tmp_path):
             m["dropped"],
             m["seeds"]["types"]["sha256"],
         )
+
+
+def test_business_state_and_non_airline_traces_never_pass(tmp_path):
+    types = [
+        "BE40",
+        "C25A",
+        "C25B",
+        "C25C",
+        "C525",
+        "C550",
+        "C560",
+        "C56X",
+        "C680",
+        "C68A",
+        "C700",
+        "CL30",
+        "CL35",
+        "CL60",
+        "E35L",
+        "E50P",
+        "E545",
+        "E550",
+        "E55P",
+        "F2TH",
+        "F900",
+        "FA7X",
+        "FA8X",
+        "GL5T",
+        "GL7T",
+        "GLEX",
+        "GLF4",
+        "GLF5",
+        "GLF6",
+        "H25B",
+        "HDJT",
+        "LJ45",
+        "PC24",
+        "C208",
+        "DHC6",
+        "E110",
+        "SW4",
+        "B190",
+        "A225",
+        "IL76",
+        "AN32",
+    ]
+    operators = [
+        "AIO",
+        "AXZ",
+        "BRS",
+        "FLB",
+        "HVK",
+        "IAM",
+        "KIN",
+        "UAY",
+        "RSD",
+        "DME",
+        "EJA",
+        "XOJ",
+        "XSR",
+        "BCC",
+        "WTJ",
+        "DEA",
+        "CEO",
+        "EVC",
+        "AAQ",
+        "BIH",
+        "HFR",
+        "HTH",
+        "JBA",
+        "USH",
+        "SMW",
+        "CHW",
+        "MAC",
+        "XEL",
+        "AAA",
+        "NWA",
+        "COA",
+        "AWE",
+        "USA",
+        "MON",
+        "AAF",
+        "BZD",
+        "SAZ",
+        "TYW",
+        "IGS",
+        "CAT",
+        "CWC",
+        "TNT",
+        "DHL",
+        "MSC",
+        "SIL",
+        "TDR",
+    ]
+    entries = [trace(t=t) for t in types]
+    for code in operators:
+        a = trace()
+        a["trace"][0][8]["flight"] = code + "123"
+        entries.append(a)
+    root = tmp_path / "out"
+    m = ingest(DAY, parts(tmp_path, pack(entries)), root)
+    assert m["dropped"] == {"type": len(types), "designator": len(operators)}
+    assert m["kept_aircraft"] == 0
+    assert not list(root.rglob("*.parquet"))
+
+
+def test_obsolete_allowlist_day_is_not_reused(tmp_path, monkeypatch):
+    files = parts(tmp_path, pack([trace()]))
+    root = tmp_path / "out"
+    ingest(DAY, files, root)
+    monkeypatch.setattr(traces, "TYPE_REF", {"version": "replacement"})
+    with pytest.raises(ValueError, match="different admission rules"):
+        ingest(DAY, files, root)

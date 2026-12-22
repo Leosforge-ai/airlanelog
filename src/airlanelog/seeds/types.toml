@@ -1,3 +1,585 @@
-version = "seed-1"
-source = "Manual subset of spike/ingest.py TYPES_TEXT at 9814452, pending M3 verification"
-codes = ["A319", "A320", "A321", "A20N", "A21N", "A332", "A333", "A359", "A388", "B737", "B738", "B739", "B38M", "B744", "B748", "B752", "B763", "B772", "B77W", "B788", "B789", "B78X", "MD11"]
+version = "m3-2"
+source = "Airliners, regional aircraft and freighters only. FAA JO 7360.1K designators checked 2026-12-22. No model coverage requirement."
+codes = ["A19N", "A20N", "A21N", "A306", "A310", "A318", "A319", "A320", "A321", "A332", "A333", "A337", "A338", "A339", "A342", "A343", "A345", "A346", "A359", "A35K", "A388", "AT43", "AT45", "AT46", "AT72", "AT75", "AT76", "B38M", "B39M", "B461", "B462", "B712", "B721", "B722", "B732", "B733", "B734", "B735", "B736", "B737", "B738", "B739", "B742", "B744", "B748", "B752", "B753", "B762", "B763", "B764", "B772", "B773", "B77L", "B77W", "B788", "B789", "B78X", "BCS1", "BCS3", "BLCF", "CRJ1", "CRJ2", "CRJ7", "CRJ9", "CRJX", "DC87", "DC93", "DC94", "DH8A", "DH8B", "DH8C", "DH8D", "DHC7", "E120", "E135", "E145", "E170", "E190", "E195", "E290", "E295", "E75L", "E75S", "F100", "F50", "F70", "J328", "JS41", "MD11", "MD82", "MD83", "MD88", "RJ1H", "RJ85", "SB20", "SF34", "SU95"]
+
+[[aircraft]]
+code = "A19N"
+name = "Airbus A319neo"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A19N. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A20N"
+name = "Airbus A320neo"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A20N. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A21N"
+name = "Airbus A321neo"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A21N. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A306"
+name = "Airbus A300-600"
+role = "FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator A306. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A310"
+name = "Airbus A310"
+role = "FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator A310. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A318"
+name = "Airbus A318"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A318. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A319"
+name = "Airbus A319"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A319. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A320"
+name = "Airbus A320"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A320. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A321"
+name = "Airbus A321"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A321. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A332"
+name = "Airbus A330-200"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator A332. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A333"
+name = "Airbus A330-300"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A333. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A337"
+name = "Airbus A330-700 BelugaXL"
+role = "FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator A337. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A338"
+name = "Airbus A330-800neo"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A338. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A339"
+name = "Airbus A330-900neo"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A339. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A342"
+name = "Airbus A340-200"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A342. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A343"
+name = "Airbus A340-300"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A343. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A345"
+name = "Airbus A340-500"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A345. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A346"
+name = "Airbus A340-600"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A346. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A359"
+name = "Airbus A350-900"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A359. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A35K"
+name = "Airbus A350-1000"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A35K. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "A388"
+name = "Airbus A380-800"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator A388. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "AT43"
+name = "ATR 42-300"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator AT43. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "AT45"
+name = "ATR 42-500"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator AT45. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "AT46"
+name = "ATR 42-600"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator AT46. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "AT72"
+name = "ATR 72-200"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator AT72. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "AT75"
+name = "ATR 72-500"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator AT75. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "AT76"
+name = "ATR 72-600"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator AT76. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B38M"
+name = "Boeing 737 MAX 8"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator B38M. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B39M"
+name = "Boeing 737 MAX 9"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator B39M. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B461"
+name = "BAe 146-100"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator B461. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B462"
+name = "BAe 146-200"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B462. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B712"
+name = "Boeing 717"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator B712. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B721"
+name = "Boeing 727-100"
+role = "FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B721. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B722"
+name = "Boeing 727-200"
+role = "FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B722. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B732"
+name = "Boeing 737-200"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B732. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B733"
+name = "Boeing 737-300"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B733. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B734"
+name = "Boeing 737-400"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B734. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B735"
+name = "Boeing 737-500"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B735. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B736"
+name = "Boeing 737-600"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator B736. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B737"
+name = "Boeing 737-700"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B737. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B738"
+name = "Boeing 737-800"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B738. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B739"
+name = "Boeing 737-900"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator B739. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B742"
+name = "Boeing 747-200"
+role = "FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B742. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B744"
+name = "Boeing 747-400"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B744. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B748"
+name = "Boeing 747-8"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B748. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B752"
+name = "Boeing 757-200"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B752. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B753"
+name = "Boeing 757-300"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator B753. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B762"
+name = "Boeing 767-200"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B762. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B763"
+name = "Boeing 767-300"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B763. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B764"
+name = "Boeing 767-400"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator B764. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B772"
+name = "Boeing 777-200"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B772. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B773"
+name = "Boeing 777-300"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator B773. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B77L"
+name = "Boeing 777-200LR"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B77L. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B77W"
+name = "Boeing 777-300ER"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator B77W. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B788"
+name = "Boeing 787-8"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator B788. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B789"
+name = "Boeing 787-9"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator B789. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "B78X"
+name = "Boeing 787-10"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator B78X. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "BCS1"
+name = "Airbus A220-100"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator BCS1. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "BCS3"
+name = "Airbus A220-300"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator BCS3. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "BLCF"
+name = "Boeing 747-400LCF Dreamlifter"
+role = "FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator BLCF. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "CRJ1"
+name = "Bombardier CRJ100"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator CRJ1. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "CRJ2"
+name = "Bombardier CRJ200"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator CRJ2. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "CRJ7"
+name = "Bombardier CRJ700"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator CRJ7. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "CRJ9"
+name = "Bombardier CRJ900"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator CRJ9. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "CRJX"
+name = "Bombardier CRJ1000"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator CRJX. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "DC87"
+name = "Douglas DC-8-70"
+role = "FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator DC87. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "DC93"
+name = "Douglas DC-9-30"
+role = "FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator DC93. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "DC94"
+name = "Douglas DC-9-40"
+role = "PAX_FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator DC94. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "DH8A"
+name = "De Havilland Dash 8-100"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator DH8A. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "DH8B"
+name = "De Havilland Dash 8-200"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator DH8B. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "DH8C"
+name = "De Havilland Dash 8-300"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator DH8C. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "DH8D"
+name = "De Havilland Dash 8-400"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator DH8D. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "DHC7"
+name = "De Havilland Dash 7"
+role = "FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator DHC7. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "E120"
+name = "Embraer Brasilia"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator E120. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "E135"
+name = "Embraer ERJ135"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator E135. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "E145"
+name = "Embraer ERJ145"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator E145. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "E170"
+name = "Embraer E170"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator E170. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "E190"
+name = "Embraer E190"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator E190. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "E195"
+name = "Embraer E195"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator E195. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "E290"
+name = "Embraer E190-E2"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator E290. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "E295"
+name = "Embraer E195-E2"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator E295. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "E75L"
+name = "Embraer E175"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator E75L. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "E75S"
+name = "Embraer E175 (short wing)"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator E75S. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "F100"
+name = "Fokker 100"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator F100. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "F50"
+name = "Fokker 50"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator F50. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "F70"
+name = "Fokker 70"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator F70. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "J328"
+name = "Dornier 328"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator J328. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "JS41"
+name = "British Aerospace Jetstream 41"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator JS41. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "MD11"
+name = "McDonnell Douglas MD-11"
+role = "FREIGHTER"
+source = "FAA JO 7360.1K fixed-wing designator MD11. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "MD82"
+name = "McDonnell Douglas MD-82"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator MD82. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "MD83"
+name = "McDonnell Douglas MD-83"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator MD83. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "MD88"
+name = "McDonnell Douglas MD-88"
+role = "PAX"
+source = "FAA JO 7360.1K fixed-wing designator MD88. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "RJ1H"
+name = "Avro RJ100"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator RJ1H. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "RJ85"
+name = "Avro RJ85"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator RJ85. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "SB20"
+name = "Saab 2000"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator SB20. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "SF34"
+name = "Saab 340"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator SF34. Commercial role provisional, owner review pending."
+
+[[aircraft]]
+code = "SU95"
+name = "Sukhoi Superjet 100"
+role = "REGIONAL"
+source = "FAA JO 7360.1K fixed-wing designator SU95. Commercial role provisional, owner review pending."

@@ -1,0 +1,619 @@
+version = "m3-2"
+source = "OpenAP 2.6.2 model priors only, unverified. Missing values remain NULL. See H-02 note in docs/DATA_SOURCES.md."
+
+[[types]]
+code = "A19N"
+seats = 160
+seat_source = "OpenAP 2.6.2 a19n.yml pax.max"
+seat_verified = false
+mtow_kg = 75500
+mtow_source = "OpenAP 2.6.2 a19n.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "A20N"
+seats = 194
+seat_source = "OpenAP 2.6.2 a20n.yml pax.max"
+seat_verified = false
+mtow_kg = 79000
+mtow_source = "OpenAP 2.6.2 a20n.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "A21N"
+seats = 244
+seat_source = "OpenAP 2.6.2 a21n.yml pax.max"
+seat_verified = false
+mtow_kg = 97000
+mtow_source = "OpenAP 2.6.2 a21n.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "A306"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "A310"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "A318"
+seats = 136
+seat_source = "OpenAP 2.6.2 a318.yml pax.max"
+seat_verified = false
+mtow_kg = 68000
+mtow_source = "OpenAP 2.6.2 a318.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "A319"
+seats = 156
+seat_source = "OpenAP 2.6.2 a319.yml pax.max"
+seat_verified = false
+mtow_kg = 75500
+mtow_source = "OpenAP 2.6.2 a319.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "A320"
+seats = 180
+seat_source = "OpenAP 2.6.2 a320.yml pax.max"
+seat_verified = false
+mtow_kg = 78000
+mtow_source = "OpenAP 2.6.2 a320.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "A321"
+seats = 220
+seat_source = "OpenAP 2.6.2 a321.yml pax.max"
+seat_verified = false
+mtow_kg = 93500
+mtow_source = "OpenAP 2.6.2 a321.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "A332"
+seats = 406
+seat_source = "OpenAP 2.6.2 a332.yml pax.max"
+seat_verified = false
+mtow_kg = 230000
+mtow_source = "OpenAP 2.6.2 a332.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "A333"
+seats = 440
+seat_source = "OpenAP 2.6.2 a333.yml pax.max"
+seat_verified = false
+mtow_kg = 242000
+mtow_source = "OpenAP 2.6.2 a333.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "A337"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "A338"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "A339"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "A342"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "A343"
+seats = 440
+seat_source = "OpenAP 2.6.2 a343.yml pax.max"
+seat_verified = false
+mtow_kg = 276000
+mtow_source = "OpenAP 2.6.2 a343.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "A345"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "A346"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "A359"
+seats = 440
+seat_source = "OpenAP 2.6.2 a359.yml pax.max"
+seat_verified = false
+mtow_kg = 280000
+mtow_source = "OpenAP 2.6.2 a359.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "A35K"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "A388"
+seats = 853
+seat_source = "OpenAP 2.6.2 a388.yml pax.max"
+seat_verified = false
+mtow_kg = 560000
+mtow_source = "OpenAP 2.6.2 a388.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "AT43"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "AT45"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "AT46"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "AT72"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "AT75"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "AT76"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B38M"
+seats = 210
+seat_source = "OpenAP 2.6.2 b38m.yml pax.max"
+seat_verified = false
+mtow_kg = 82000
+mtow_source = "OpenAP 2.6.2 b38m.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B39M"
+seats = 220
+seat_source = "OpenAP 2.6.2 b39m.yml pax.max"
+seat_verified = false
+mtow_kg = 88000
+mtow_source = "OpenAP 2.6.2 b39m.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B461"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B462"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B712"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B721"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B722"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B732"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B733"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B734"
+seats = 188
+seat_source = "OpenAP 2.6.2 b734.yml pax.max"
+seat_verified = false
+mtow_kg = 68000
+mtow_source = "OpenAP 2.6.2 b734.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B735"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B736"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B737"
+seats = 149
+seat_source = "OpenAP 2.6.2 b737.yml pax.max"
+seat_verified = false
+mtow_kg = 70000
+mtow_source = "OpenAP 2.6.2 b737.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B738"
+seats = 189
+seat_source = "OpenAP 2.6.2 b738.yml pax.max"
+seat_verified = false
+mtow_kg = 79000
+mtow_source = "OpenAP 2.6.2 b738.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B739"
+seats = 215
+seat_source = "OpenAP 2.6.2 b739.yml pax.max"
+seat_verified = false
+mtow_kg = 85100
+mtow_source = "OpenAP 2.6.2 b739.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B742"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B744"
+seats = 660
+seat_source = "OpenAP 2.6.2 b744.yml pax.max"
+seat_verified = false
+mtow_kg = 396800
+mtow_source = "OpenAP 2.6.2 b744.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B748"
+seats = 605
+seat_source = "OpenAP 2.6.2 b748.yml pax.max"
+seat_verified = false
+mtow_kg = 447700
+mtow_source = "OpenAP 2.6.2 b748.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B752"
+seats = 239
+seat_source = "OpenAP 2.6.2 b752.yml pax.max"
+seat_verified = false
+mtow_kg = 115600
+mtow_source = "OpenAP 2.6.2 b752.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B753"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B762"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B763"
+seats = 350
+seat_source = "OpenAP 2.6.2 b763.yml pax.max"
+seat_verified = false
+mtow_kg = 158700
+mtow_source = "OpenAP 2.6.2 b763.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B764"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B772"
+seats = 440
+seat_source = "OpenAP 2.6.2 b772.yml pax.max"
+seat_verified = false
+mtow_kg = 297000
+mtow_source = "OpenAP 2.6.2 b772.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B773"
+seats = 550
+seat_source = "OpenAP 2.6.2 b773.yml pax.max"
+seat_verified = false
+mtow_kg = 299300
+mtow_source = "OpenAP 2.6.2 b773.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B77L"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "B77W"
+seats = 550
+seat_source = "OpenAP 2.6.2 b77w.yml pax.max"
+seat_verified = false
+mtow_kg = 351500
+mtow_source = "OpenAP 2.6.2 b77w.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B788"
+seats = 380
+seat_source = "OpenAP 2.6.2 b788.yml pax.max"
+seat_verified = false
+mtow_kg = 228000
+mtow_source = "OpenAP 2.6.2 b788.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B789"
+seats = 420
+seat_source = "OpenAP 2.6.2 b789.yml pax.max"
+seat_verified = false
+mtow_kg = 254000
+mtow_source = "OpenAP 2.6.2 b789.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "B78X"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "BCS1"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "BCS3"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "BLCF"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "CRJ1"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "CRJ2"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "CRJ7"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "CRJ9"
+seats = 88
+seat_source = "OpenAP 2.6.2 crj9.yml pax.max"
+seat_verified = false
+mtow_kg = 37421
+mtow_source = "OpenAP 2.6.2 crj9.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "CRJX"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "DC87"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "DC93"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "DC94"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "DH8A"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "DH8B"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "DH8C"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "DH8D"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "DHC7"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "E120"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "E135"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "E145"
+seats = 50
+seat_source = "OpenAP 2.6.2 e145.yml pax.max"
+seat_verified = false
+mtow_kg = 22000
+mtow_source = "OpenAP 2.6.2 e145.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "E170"
+seats = 78
+seat_source = "OpenAP 2.6.2 e170.yml pax.max"
+seat_verified = false
+mtow_kg = 34200
+mtow_source = "OpenAP 2.6.2 e170.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "E190"
+seats = 114
+seat_source = "OpenAP 2.6.2 e190.yml pax.max"
+seat_verified = false
+mtow_kg = 50300
+mtow_source = "OpenAP 2.6.2 e190.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "E195"
+seats = 124
+seat_source = "OpenAP 2.6.2 e195.yml pax.max"
+seat_verified = false
+mtow_kg = 50790
+mtow_source = "OpenAP 2.6.2 e195.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "E290"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "E295"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "E75L"
+seats = 88
+seat_source = "OpenAP 2.6.2 e75l.yml pax.max"
+seat_verified = false
+mtow_kg = 38790
+mtow_source = "OpenAP 2.6.2 e75l.yml mtow"
+mtow_verified = false
+
+[[types]]
+code = "E75S"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "F100"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "F50"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "F70"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "J328"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "JS41"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "MD11"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "MD82"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "MD83"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "MD88"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "RJ1H"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "RJ85"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "SB20"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "SF34"
+seat_verified = false
+mtow_verified = false
+
+[[types]]
+code = "SU95"
+seat_verified = false
+mtow_verified = false

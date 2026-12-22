@@ -6,8 +6,8 @@ Mark a milestone done only after its checks pass and Claude approves the final b
 | --- | --- | --- |
 | M0 Foundation | Done | Locked uv package, licence and source register, import isolation test and Ruff pass. |
 | M1 Pre-Bronze filter and ingest | Done | Stream synthetic split archives without raw storage. Test every exclusion, missing fields, corrupt records, mixed ground altitude and reconciled drop counts. |
-| M2 Schema and 14 QA gates | Review pending | Exercise all [14 gates](docs/ARCHITECTURE.md) on valid and corrupted fixtures. Verify sentinels, blank disclosure and Gold identity boundaries. |
-| M3 Reference data loaders | Planned | Verify source terms, versions, hashes, commercial type and designator lists, airport data and official factor references. |
+| M2 Schema and 14 QA gates | Done | Exercise all [14 gates](docs/ARCHITECTURE.md) on valid and corrupted fixtures. Verify sentinels, blank disclosure and Gold identity boundaries. |
+| M3 Reference data loaders | Review pending | Verify source terms, versions, hashes, commercial type and designator lists, airport data and official factor references. |
 | M4 Legs and fuel | Planned | Stitch across midnight without duplicates. Test airspeed, convergence, gap handling and separate taxi fuel. |
 | M5 Emissions and allocation | Planned | Verify mass balance, isolated DESNZ comparison and fallback, and combustion-only RFI. |
 | M6 Three-day real run | Planned | Stream three consecutive days locally, verify the central departure day with both neighbours and pass blocking QA. |
@@ -24,6 +24,30 @@ and transactional QA. Each gate has an isolated failure fixture. M3–M5
 still need to supply real reference, trajectory, fuel and allocation inputs.
 The M1 follow-ups move both lists into versioned files, record digests,
 reject duplicate keys and recheck local bytes on rerun.
+
+## M3 reference data
+
+M3 replaces the provisional seeds and adds the reference loaders. Retrieved
+2026-12-22; hashes in [the source register](docs/DATA_SOURCES.md#m3-reference-sources-retrieved-2026-12-22).
+
+- OurAirports `airports.csv` (public domain) loads into
+  `silver_star.dim_airport` with the `-1` sentinel. `is_eu_eea` and
+  `is_uk_domestic` stay NULL pending the owner's membership lists.
+- Admission requires a commercial aircraft type and an eligible operator.
+  The revised lists have 97 airliner, regional and freighter types, 135
+  selected passenger operators, nine documented cargo operators and 56
+  explicit exclusions. OpenAP coverage is independent of admission.
+- Type-level priors live in `dim_aircraft_type` with both verification
+  flags false. H-02 must review the numeric OpenAP extraction.
+- DESNZ 2026 supplies one per-kg FUEL row with verified combustion CO2
+  and separate WTT, plus four no-RF freight TKM totals with unavailable
+  RF basis. GWP basis stays NULL pending verification.
+- GLEC data remains absent pending official PDF review. Gate 5 protects
+  RF eligibility. Gate 6 still uses synthetic parity evidence.
+
+Owner review of operator coverage, airport membership flags and source
+terms remains outstanding. The complete reference downloads are optional
+local tests. Never reuse output admitted by superseded rules.
 
 ## Retention follow-up for M7 and M8
 
@@ -44,8 +68,7 @@ matched the sizing spike SHA-256
 Aggregate Parquet counts matched the manifest before the output was removed.
 This check predates the final tar end-marker and numeric range guards,
 Silver staging change and package version bump. The M1 reviewer confirmed
-the same hash and counters at `a4cd5c8`. The M2 changes have only been
-tested on synthetic inputs.
+the same hash and counters at `a4cd5c8`. M3 repeated ingestion after the M2 changes.
 
 | First matching rule or result | Spike | M1 seed-1 |
 | --- | ---: | ---: |
@@ -64,6 +87,36 @@ M1 kept 2,366 distinct aircraft with points in all 24 UTC hours. Its
 category check requires positive evidence and both seed lists are narrower.
 First-match counting means earlier exclusions change later rule totals.
 M1 reported no corrupt trace members.
+
+## M3 stream check
+
+The corrected m3-2 lists ran against the same adsb.lol release
+`v2026.12.18-planes-readsb-prod-0` (ODbL-1.0) and SHA-256 as M1.
+Counts use the first matching exclusion, so changing the type list also
+changes the population reaching the callsign and designator checks.
+
+| Rule or result | Review at ca440a4 | Corrected |
+| --- | ---: | ---: |
+| Raw traces | 63,689 | 63,689 |
+| Non-ICAO | 7,197 | 7,197 |
+| Flags | 5,946 | 5,946 |
+| Category | 28,720 | 28,720 |
+| Type | 2,654 | 4,879 |
+| Callsign | 2,694 | 1,615 |
+| Airline prefix | 3,551 | 4,433 |
+| Kept aircraft | 12,927 | 10,899 |
+| Kept points | 27,180,893 | 24,093,564 |
+
+All 10,899 retained traces were checked in memory against the 33 removed
+business jet types, five ambiguous turboprops, selected military or state
+type indicators, header and snapshot exclusion bits, and all observed
+callsign prefixes against selected and excluded operators. Zero matched
+business, state or military indicators, down from 292 known business jets.
+This screen cannot identify a private or state mission using ordinary
+airliner equipment and commercial callsigns. The narrower selection also
+excludes legitimate services. Stored points and distinct aircraft matched
+the manifest across 24 UTC hours, with zero suspect keys on a second
+type and operator scan. Temporary run output was removed.
 
 ## Sizing spike
 

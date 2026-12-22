@@ -2,10 +2,12 @@
 
 AirLaneLog aims to estimate fuel and emissions for commercial aviation from
 ADS-B tracks, with separate passenger, belly freight and freighter outputs.
-M1 ingests one day of commercial tracks with provisional seed lists.
-M2 adds DuckDB schema contracts, Gold views and 14 SQL checks. Reference
-loaders, leg reconstruction, fuel and emissions models, and publication
-remain planned. The complete QA suite currently runs on synthetic data.
+M1 ingests one day of commercial tracks with a commercial admission filter.
+M2 adds DuckDB schema contracts, Gold views and 14 SQL checks. M3 adds the
+reference loaders (OurAirports, OpenFlights designators, DESNZ factors,
+curated type list and a type-level registry). Leg reconstruction, fuel and
+emissions models, and publication remain planned. The complete QA suite
+currently runs on synthetic data.
 
 ## Local checks
 
@@ -32,7 +34,7 @@ change the default `data/` root. Each successful day produces
 information, trace counts, point count and first-match drop counters.
 Days without accepted points have only a manifest. The CLI prints the manifest.
 
-A repeated day and tag reuses the first manifest. Local parts are streamed
+A repeated day and tag requires the same admission version and seed digests. Local parts are streamed
 again to compare the combined SHA-256 and changed inputs fail. Remote
 release tags are treated as immutable. Duplicate JSON keys in any object,
 including escaped equivalents, reject the member as `corrupt_json`.
@@ -40,11 +42,21 @@ A different tag for a published day fails. To compare changed inputs, use a
 separate root. Keep the restricted `silver/aircraft/` mapping with its root
 to preserve aircraft keys. Keys are independent between roots.
 
-The [seed lists](docs/DATA_SOURCES.md#m1-seed-lists) have limited coverage.
+The [commercial lists](docs/DATA_SOURCES.md#commercial-admission-lists) have limited coverage.
 The filter requires a valid header, category evidence and at least one airline
 callsign. It rejects a whole trace on any disallowed snapshot. Corrupt trace
 members count as drops. Transport failures and truncated archives abort the
 run. The CLI does not download raw files to disk.
+
+## Reference data
+
+Use `apply_schema(db)` before calling `airlanelog.reference.load`.
+`load_airports(db, path)` preserves ICAO keys across refreshes.
+`load_aircraft_types(db)` stores unverified model priors outside the
+airframe dimension. `load_factor_set(db, factors.parse(path))` uses
+`airlanelog.reference.factors` to read the revised DESNZ workbook.
+Use a fresh database for the corrected M3 references. Earlier candidate
+databases may contain invalid factor or aircraft rows.
 
 ## Local QA
 
@@ -92,11 +104,17 @@ src/airlanelog/__init__.py    Package version
 src/airlanelog/archive.py     Split tar streaming and integrity checks
 src/airlanelog/traces.py      Projected decoder, seed loading and Polars filter
 src/airlanelog/ingest.py      One-day CLI, Silver mapping and Bronze writer
-src/airlanelog/seeds/         Versioned types.toml and designators.toml
+src/airlanelog/seeds/         Commercial types, operators, exclusions and priors
+src/airlanelog/reference/     OurAirports, OpenFlights, DESNZ and GLEC loaders
+sql/01_schema.sql             DuckDB tables, sentinels and retention settings
+sql/02_views.sql              Silver candidates and approved Gold projections
+sql/03_gates.sql              Parameterized run checks
 src/airlanelog/qa.py          Schema, manifest import and transactional QA
 tests/test_import.py          Import isolation test
 tests/test_ingest.py          Synthetic archives and ingest checks
 tests/test_qa.py              Gate mutations, run isolation and Gold checks
+tests/test_reference.py       Reference loaders on committed excerpts
+tests/fixtures/               Small public-domain/synthetic test excerpts
 docs/
   ARCHITECTURE.md             Storage, trace screening, schema and QA design
   DATA_SOURCES.md             Attribution and verification register

@@ -57,6 +57,8 @@ data/
 !tests/fixtures/**/*.csv
 !tests/fixtures/**/*.gz
 !tests/fixtures/**/*.parquet
+!tests/fixtures/**/*.xlsx
+!tests/fixtures/**/*.dat
 
 # Editors and OS
 .idea/

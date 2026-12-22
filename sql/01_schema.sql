@@ -36,13 +36,33 @@ CREATE TABLE IF NOT EXISTS silver_star.dim_airport (
     airport_sk BIGINT PRIMARY KEY, icao_code VARCHAR, iata_code VARCHAR, country_iso2 VARCHAR,
     is_eu_eea BOOLEAN, is_uk_domestic BOOLEAN, elev_ft DOUBLE, geom_point GEOMETRY
 );
+CREATE UNIQUE INDEX IF NOT EXISTS airport_icao ON silver_star.dim_airport (icao_code);
+ALTER TABLE silver_star.dim_airport ADD COLUMN IF NOT EXISTS latitude_deg DOUBLE;
+ALTER TABLE silver_star.dim_airport ADD COLUMN IF NOT EXISTS longitude_deg DOUBLE;
+ALTER TABLE silver_star.dim_airport ADD COLUMN IF NOT EXISTS source_sha256 VARCHAR;
+CREATE TABLE IF NOT EXISTS silver_star.airport_source (
+    sha256 VARCHAR PRIMARY KEY, downloaded_on DATE, byte_size UBIGINT NOT NULL,
+    loaded_at TIMESTAMPTZ NOT NULL DEFAULT current_timestamp
+);
+CREATE TABLE IF NOT EXISTS silver_star.airport_snapshot (
+    source_sha256 VARCHAR NOT NULL REFERENCES silver_star.airport_source,
+    airport_sk BIGINT NOT NULL, icao_code VARCHAR NOT NULL, iata_code VARCHAR,
+    country_iso2 VARCHAR, elev_ft DOUBLE, latitude_deg DOUBLE, longitude_deg DOUBLE,
+    geom_point GEOMETRY, PRIMARY KEY (source_sha256, airport_sk)
+);
+CREATE TABLE IF NOT EXISTS silver_star.dim_aircraft_type (
+    doc8643_typecode VARCHAR PRIMARY KEY, seat_prior INTEGER, mtow_prior_kg DOUBLE,
+    seat_source VARCHAR, mtow_source VARCHAR,
+    seat_verified BOOLEAN NOT NULL DEFAULT FALSE, mtow_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    registry_version VARCHAR NOT NULL, registry_sha256 VARCHAR NOT NULL
+);
 CREATE TABLE IF NOT EXISTS silver_star.dim_aircraft_scd2 (
     aircraft_version_sk BIGINT PRIMARY KEY, aircraft_sk BIGINT NOT NULL,
     icao24 VARCHAR, registration VARCHAR, doc8643_typecode VARCHAR, openap_typecode VARCHAR,
     openap_match_mode VARCHAR, airframe_role VARCHAR, is_p2f_conversion BOOLEAN,
     seats_installed INTEGER, mtow_kg DOUBLE, valid_from_utc TIMESTAMPTZ,
     valid_to_utc TIMESTAMPTZ, is_current BOOLEAN, classifier_rule_ver VARCHAR,
-    CHECK (aircraft_sk = -1 OR aircraft_sk > 0)
+    CHECK ((aircraft_version_sk = -1 AND aircraft_sk = -1) OR (aircraft_version_sk > 0 AND aircraft_sk > 0))
 );
 CREATE TABLE IF NOT EXISTS silver_star.dim_operator_scd2 (
     operator_sk BIGINT PRIMARY KEY, icao_airline_code VARCHAR, operator_name VARCHAR,
@@ -64,6 +84,11 @@ CREATE TABLE IF NOT EXISTS silver_star.dim_factor_set (
     rfi_co2_basis VARCHAR NOT NULL DEFAULT 'UNAVAILABLE',
     source_doc_id VARCHAR, source_row_ref VARCHAR, effective_from DATE, effective_to DATE
 );
+-- Preserve M2 databases while separating gas mass from published CO2 equivalents.
+ALTER TABLE silver_star.dim_factor_set ADD COLUMN IF NOT EXISTS ttw_co2e_kg_per_unit DOUBLE;
+ALTER TABLE silver_star.dim_factor_set ADD COLUMN IF NOT EXISTS ttw_ch4_co2e_kg_per_unit DOUBLE;
+ALTER TABLE silver_star.dim_factor_set ADD COLUMN IF NOT EXISTS ttw_n2o_co2e_kg_per_unit DOUBLE;
+ALTER TABLE silver_star.dim_factor_set ADD COLUMN IF NOT EXISTS wtt_source_row_ref VARCHAR;
 CREATE TABLE IF NOT EXISTS silver_star.dim_disclosure (
     disclosure_sk BIGINT PRIMARY KEY, disclosure_code VARCHAR NOT NULL,
     disclosure_value VARCHAR, locale VARCHAR, legal_basis VARCHAR, is_normative_scope BOOLEAN,

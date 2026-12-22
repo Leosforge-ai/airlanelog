@@ -1,0 +1,281 @@
+version = "m3-2"
+
+[[exclusions]]
+code = "AIO"
+reason = "Military air force or military aviation unit"
+source = "OpenFlights airlines.dat, ICAO AIO. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "AXZ"
+reason = "Military air force or military aviation unit"
+source = "OpenFlights airlines.dat, ICAO AXZ. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "BRS"
+reason = "Military air force or military aviation unit"
+source = "OpenFlights airlines.dat, ICAO BRS. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "FLB"
+reason = "Military air force or military aviation unit"
+source = "OpenFlights airlines.dat, ICAO FLB. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "HVK"
+reason = "Military air force or military aviation unit"
+source = "OpenFlights airlines.dat, ICAO HVK. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "IAM"
+reason = "Military air force or military aviation unit"
+source = "OpenFlights airlines.dat, ICAO IAM. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "KIN"
+reason = "Military training or university air squadron"
+source = "OpenFlights airlines.dat, ICAO KIN. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "UAY"
+reason = "Military training or university air squadron"
+source = "OpenFlights airlines.dat, ICAO UAY. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "RSD"
+reason = "Government and state transport"
+source = "OpenFlights airlines.dat, ICAO RSD. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "DME"
+reason = "Royal or VIP charter identity ambiguous"
+source = "OpenFlights airlines.dat, ICAO DME. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "EJA"
+reason = "Fractional and business aviation"
+source = "OpenFlights airlines.dat, ICAO EJA. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "XOJ"
+reason = "Fractional and business aviation"
+source = "OpenFlights airlines.dat, ICAO XOJ. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "XSR"
+reason = "Fractional and business aviation"
+source = "OpenFlights airlines.dat, ICAO XSR. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "BCC"
+reason = "Fractional and business aviation"
+source = "OpenFlights airlines.dat, ICAO BCC. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "DEA"
+reason = "Air taxi"
+source = "OpenFlights airlines.dat, ICAO DEA. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "CAT"
+reason = "Air taxi"
+source = "OpenFlights airlines.dat, ICAO CAT. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "BZD"
+reason = "Air ambulance"
+source = "OpenFlights airlines.dat, ICAO BZD. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "TYW"
+reason = "Air ambulance"
+source = "OpenFlights airlines.dat, ICAO TYW. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "SAZ"
+reason = "Air ambulance"
+source = "OpenFlights airlines.dat, ICAO SAZ. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "CEO"
+reason = "Virtual airline"
+source = "OpenFlights airlines.dat, ICAO CEO. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "EVC"
+reason = "Virtual airline"
+source = "OpenFlights airlines.dat, ICAO EVC. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "AAQ"
+reason = "Helicopter operations"
+source = "OpenFlights airlines.dat, ICAO AAQ. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "BIH"
+reason = "Helicopter operations"
+source = "OpenFlights airlines.dat, ICAO BIH. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "HFR"
+reason = "Helicopter operations"
+source = "OpenFlights airlines.dat, ICAO HFR. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "JBA"
+reason = "Helicopter operations"
+source = "OpenFlights airlines.dat, ICAO JBA. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "USH"
+reason = "Helicopter operations"
+source = "OpenFlights airlines.dat, ICAO USH. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "SMW"
+reason = "Flight school or training"
+source = "OpenFlights airlines.dat, ICAO SMW. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "IGS"
+reason = "Flight school or training"
+source = "OpenFlights airlines.dat, ICAO IGS. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "CHW"
+reason = "Charter identity or current operating status unresolved"
+source = "OpenFlights airlines.dat, ICAO CHW. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "XEL"
+reason = "Charter identity or current operating status unresolved"
+source = "OpenFlights airlines.dat, ICAO XEL. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "MAC"
+reason = "Charter identity or current operating status unresolved"
+source = "OpenFlights airlines.dat, ICAO MAC. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "HTH"
+reason = "Charter identity or current operating status unresolved"
+source = "OpenFlights airlines.dat, ICAO HTH. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "WTJ"
+reason = "Charter identity or current operating status unresolved"
+source = "OpenFlights airlines.dat, ICAO WTJ. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "AAA"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO AAA. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "NWA"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO NWA. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "COA"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO COA. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "AWE"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO AWE. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "USA"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO USA. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "MON"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO MON. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "AAF"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO AAF. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "AZA"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO AZA. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "BEE"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO BEE. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "BER"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO BER. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "BMA"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO BMA. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "GWI"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO GWI. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "HDA"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO HDA. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "JAI"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO JAI. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "MAH"
+reason = "Defunct or superseded airline identity"
+source = "OpenFlights airlines.dat, ICAO MAH. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "CWC"
+reason = "Incorrect, defunct or reassigned cargo identity"
+source = "OpenFlights airlines.dat, ICAO CWC. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "DHL"
+reason = "Incorrect, defunct or reassigned cargo identity"
+source = "OpenFlights airlines.dat, ICAO DHL. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "TNT"
+reason = "Incorrect, defunct or reassigned cargo identity"
+source = "OpenFlights airlines.dat, ICAO TNT. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "SIL"
+reason = "Incorrect, defunct or reassigned cargo identity"
+source = "OpenFlights airlines.dat, ICAO SIL. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "GSS"
+reason = "Incorrect, defunct or reassigned cargo identity"
+source = "OpenFlights airlines.dat, ICAO GSS. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "MSC"
+reason = "Not verified as a current cargo operator for this list"
+source = "OpenFlights airlines.dat, ICAO MSC. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "TDR"
+reason = "Not verified as a current cargo operator for this list"
+source = "OpenFlights airlines.dat, ICAO TDR. AirLaneLog M3 exclusion review 2026-12-22."
+
+[[exclusions]]
+code = "SQC"
+reason = "Not verified as a current cargo operator for this list"
+source = "OpenFlights airlines.dat, ICAO SQC. AirLaneLog M3 exclusion review 2026-12-22."
