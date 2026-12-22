@@ -76,11 +76,11 @@ def synthetic_day():
         trace(dbFlags=None),
         trace(r=None),
     ]
-    for flight in ("123456", None, "ZZZ123"):
+    for flight in ("123456", None, "XZZ123"):
         item = trace()
         item["trace"][0][8]["flight"] = flight
         denied.append(item)
-    for extra in ({"dbFlags": 8}, {"category": "B1"}, {"flight": "ZZZ9"}):
+    for extra in ({"dbFlags": 8}, {"category": "B1"}, {"flight": "XZZ9"}):
         item = trace()
         item["trace"][1][8] = extra
         denied.append(item)
@@ -239,13 +239,14 @@ def test_bad_numeric_member_does_not_poison_batch(tmp_path):
 
 
 def test_seed_provenance(tmp_path):
+    import tomllib
     from importlib.resources import files
 
     m = ingest(DAY, parts(tmp_path, pack([trace()])), tmp_path / "out")
     for name in ("types", "designators"):
         raw = files("airlanelog").joinpath("seeds", name + ".toml").read_bytes()
         assert m["seeds"][name] == {
-            "version": "seed-1",
+            "version": tomllib.loads(raw.decode())["version"],
             "sha256": hashlib.sha256(raw).hexdigest(),
         }
 

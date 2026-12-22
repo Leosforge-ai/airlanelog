@@ -1,3 +1,6297 @@
-version = "seed-1"
-source = "Manual subset of spike/ingest.py OPS_TEXT at 9814452, pending M3 verification"
-codes = ["AAL", "AFR", "BAW", "DAL", "DLH", "FDX", "KLM", "RYR", "SWA", "UAE", "UAL", "UPS"]
+version = "m3-1"
+source = "OpenFlights airlines.dat (ODbL-1.0) active ICAO designators plus a reviewed cargo/freighter-conversion list. See docs/DATA_SOURCES.md."
+codes = ["AAA", "AAF", "AAH", "AAL", "AAN", "AAQ", "AAR", "AAS", "AAW", "AAY", "ABD", "ABI", "ABL", "ABQ", "ABR", "ABS", "ABY", "ACA", "ACI", "ACP", "ADB", "ADE", "ADH", "ADO", "ADR", "AEA", "AEB", "AEE", "AEL", "AER", "AES", "AEU", "AEW", "AEY", "AFG", "AFL", "AFR", "AGV", "AGX", "AHO", "AHY", "AIA", "AIC", "AIO", "AIQ", "AIR", "AIZ", "AJM", "AJX", "AKA", "AKL", "ALK", "ALO", "AMC", "AML", "AMT", "AMU", "AMV", "AMX", "ANA", "ANE", "ANG", "ANK", "ANO", "ANT", "ANU", "ANZ", "APW", "ARD", "ARE", "ARF", "ARG", "ARU", "ASA", "ASD", "ASH", "ASL", "ASQ", "ASZ", "ATC", "ATM", "AUA", "AUB", "AUH", "AUI", "AUL", "AUR", "AUT", "AVA", "AVN", "AWA", "AWE", "AWI", "AWM", "AWQ", "AWU", "AWW", "AXB", "AXC", "AXE", "AXL", "AXM", "AXZ", "AYZ", "AZA", "AZN", "AZU", "AZW", "BAG", "BAW", "BBC", "BBG", "BBO", "BBR", "BCC", "BCN", "BCS", "BCY", "BEE", "BER", "BEU", "BGD", "BGY", "BHP", "BHS", "BIE", "BIH", "BKF", "BKP", "BLF", "BLL", "BLS", "BLV", "BLX", "BMA", "BMI", "BMJ", "BMM", "BMR", "BON", "BOT", "BOV", "BOX", "BPA", "BPS", "BQB", "BRG", "BRQ", "BRS", "BRU", "BSA", "BSX", "BTA", "BTI", "BTM", "BTQ", "BTV", "BUB", "BUR", "BUU", "BVT", "BWA", "BWG", "BZE", "BZH", "CAI", "CAL", "CAN", "CAO", "CAP", "CAW", "CAY", "CBG", "CCA", "CCB", "CCC", "CCG", "CCM", "CDG", "CDN", "CDP", "CEB", "CEL", "CEO", "CES", "CEY", "CFE", "CFG", "CGK", "CGP", "CHB", "CHH", "CHP", "CHQ", "CHW", "CIF", "CIM", "CIX", "CJC", "CKK", "CKS", "CLH", "CLI", "CLJ", "CLW", "CLX", "CMI", "CMP", "CNF", "CNO", "COA", "COE", "COM", "CPA", "CPN", "CPZ", "CQH", "CQN", "CRK", "CRL", "CRO", "CSA", "CSC", "CSH", "CSN", "CSX", "CSZ", "CTN", "CUA", "CUB", "CUD", "CVA", "CWC", "CWK", "CWM", "CXA", "CYD", "CYH", "CYP", "CYZ", "CZV", "DAH", "DAK", "DAL", "DAO", "DAT", "DBK", "DCD", "DEA", "DHI", "DHL", "DJB", "DKH", "DLA", "DLH", "DME", "DMO", "DNL", "DNM", "DNV", "DOA", "DOB", "DRD", "DRK", "DRU", "DSM", "DSV", "DSY", "DTA", "DTR", "DWA", "DWT", "DYA", "EAA", "EAL", "EAV", "ECA", "ECU", "EDW", "EEA", "EEU", "EFA", "EFY", "EGF", "EGH", "EGS", "EHN", "EIA", "EIN", "EJA", "ELA", "ELC", "ELK", "ELL", "ELO", "ELY", "ENJ", "ENY", "ENZ", "ERO", "ERR", "ERT", "ESK", "ESR", "ETD", "ETH", "EUD", "EUV", "EVA", "EVC", "EWG", "EXS", "EZA", "EZE", "EZY", "FAB", "FBL", "FCA", "FCB", "FCM", "FDB", "FDD", "FDX", "FEG", "FFM", "FFT", "FFV", "FHE", "FHI", "FIF", "FIN", "FIX", "FJI", "FJM", "FKA", "FLB", "FLG", "FLI", "FLT", "FLZ", "FNA", "FOS", "FOX", "FPT", "FRE", "FRF", "FRL", "FTA", "FVM", "FWI", "FWL", "FXI", "FXX", "FYH", "FYJ", "FZA", "FZW", "GAI", "GAO", "GAP", "GBA", "GBK", "GBL", "GCA", "GCR", "GDC", "GDR", "GEC", "GER", "GFA", "GFG", "GFT", "GFY", "GHB", "GIA", "GIE", "GIP", "GJS", "GLA", "GLG", "GLO", "GLP", "GMI", "GMR", "GNN", "GOW", "GRL", "GSM", "GSS", "GTA", "GTI", "GUY", "GWI", "GWY", "GXG", "GZP", "HAG", "HAL", "HAM", "HAY", "HBH", "HBR", "HCC", "HCW", "HDA", "HEJ", "HER", "HFR", "HHI", "HKE", "HLF", "HLX", "HMR", "HNX", "HPY", "HRM", "HSK", "HTH", "HVK", "HVN", "HWY", "HYM", "HZA", "IAA", "IAC", "IAM", "IAW", "IBB", "IBE", "IBK", "IBS", "IBU", "IBX", "ICE", "ICL", "IDS", "IDX", "IGO", "IIA", "IIR", "IKA", "ILN", "IMP", "INE", "IPV", "IRA", "IRC", "IRK", "IRM", "ISK", "ISR", "ISS", "ISV", "ISW", "ISX", "ITK", "ITX", "IWA", "IWD", "IXO", "IYE", "JAA", "JAB", "JAF", "JAI", "JAL", "JAS", "JAZ", "JBA", "JBU", "JEF", "JET", "JEX", "JFU", "JGN", "JJA", "JJP", "JKK", "JNA", "JOR", "JOY", "JPU", "JRB", "JSA", "JSR", "JST", "JTA", "JTO", "JZA", "JZR", "KAC", "KAL", "KAP", "KBR", "KBZ", "KCU", "KDA", "KEA", "KEN", "KFR", "KGL", "KGO", "KHB", "KHK", "KIL", "KIN", "KIS", "KJC", "KKK", "KLC", "KLM", "KLS", "KMF", "KND", "KNE", "KNI", "KOL", "KOQ", "KOR", "KQA", "KRP", "KRY", "KSM", "KSY", "KSZ", "KUH", "KYA", "KZK", "KZR", "KZU", "LAA", "LAJ", "LAM", "LAN", "LAO", "LAP", "LAV", "LBC", "LBL", "LBT", "LDA", "LFA", "LGL", "LGW", "LHN", "LIA", "LIL", "LIX", "LJJ", "LLC", "LLM", "LMM", "LMU", "LNE", "LNI", "LOC", "LOF", "LOO", "LOT", "LPE", "LPR", "LRC", "LTC", "LTD", "LTE", "LTO", "LTR", "LTU", "LTY", "LUR", "LXP", "LXR", "LZB", "MAA", "MAC", "MAH", "MAI", "MAK", "MAL", "MAS", "MAU", "MAV", "MCA", "MCK", "MDA", "MDG", "MDL", "MDO", "MDP", "MDV", "MDW", "MEA", "MEP", "MES", "MGL", "MGX", "MIC", "MJG", "MJP", "MJX", "MKD", "MKG", "MKU", "MLA", "MLD", "MMM", "MNA", "MNB", "MNO", "MNP", "MON", "MOV", "MPD", "MPE", "MPH", "MRS", "MSA", "MSC", "MSE", "MSI", "MSR", "MTW", "MVD", "MWA", "MWI", "MXA", "MXD", "MXI", "MXL", "MYA", "MYD", "MYP", "MYT", "NAK", "NAS", "NAX", "NCA", "NCF", "NCR", "NDC", "NDN", "NEA", "NGB", "NIA", "NIG", "NJS", "NKF", "NKS", "NLH", "NLY", "NMA", "NMB", "NMI", "NOK", "NSE", "NTJ", "NTM", "NTW", "NVR", "NWA", "NXB", "NYT", "OAB", "OAE", "OAI", "OAL", "OAN", "OAR", "OAW", "OBS", "OBT", "OCA", "OEA", "OGN", "OHK", "OHY", "OLA", "OLS", "OLT", "OMA", "OME", "ONE", "OOM", "ORB", "ORC", "ORG", "OTG", "OTJ", "OZJ", "OZW", "PAC", "PAL", "PAO", "PBA", "PBD", "PCO", "PDC", "PDT", "PEC", "PEL", "PEN", "PFL", "PGA", "PGT", "PIA", "PIC", "PKV", "PLI", "PLR", "PMT", "PMW", "PNR", "POE", "POT", "PPL", "PPW", "PQW", "PRF", "PSA", "PSB", "PTB", "PTI", "PUA", "PYA", "PYB", "PZY", "QAC", "QAX", "QER", "QFA", "QFZ", "QQQ", "QTR", "QXE", "RAB", "RAC", "RAE", "RAM", "RAR", "RAW", "RAY", "RBA", "RBG", "RBY", "REA", "REP", "REU", "RFJ", "RGG", "RIT", "RJA", "RJD", "RKA", "RLA", "RLN", "RLU", "RLX", "RMK", "RNA", "RNE", "RNV", "RNX", "RNY", "RON", "ROT", "RPA", "RPB", "RPH", "RPO", "RRJ", "RSD", "RSH", "RSI", "RSJ", "RSP", "RSR", "RSU", "RSY", "RTE", "RUE", "RUN", "RUS", "RWD", "RWW", "RWZ", "RXA", "RXR", "RYA", "RYN", "RYR", "RZO", "SAA", "SAE", "SAI", "SAL", "SAS", "SAT", "SAY", "SBD", "SBI", "SBS", "SCE", "SCO", "SCW", "SCX", "SDI", "SDM", "SDR", "SEA", "SEH", "SEJ", "SEN", "SEU", "SEY", "SFJ", "SGG", "SGY", "SHA", "SHD", "SIA", "SIB", "SIH", "SIL", "SJM", "SJO", "SJS", "SJU", "SJY", "SKU", "SKV", "SKW", "SKX", "SKY", "SLC", "SLI", "SLK", "SLM", "SMJ", "SMW", "SMX", "SMY", "SNB", "SNC", "SNJ", "SOA", "SOL", "SOU", "SOV", "SOZ", "SPI", "SPM", "SQC", "SQH", "SRB", "SRH", "SRN", "SRQ", "SRR", "SRY", "SSA", "SSV", "STP", "STU", "SUD", "SUW", "SVA", "SVG", "SVR", "SWA", "SWD", "SWM", "SWR", "SWU", "SWV", "SXR", "SXS", "SYL", "SYR", "SYX", "SZB", "SZZ", "TAE", "TAH", "TAK", "TAM", "TAN", "TAO", "TAP", "TAR", "TAT", "TBZ", "TCF", "TCG", "TCV", "TCW", "TCX", "TDK", "TDR", "TEZ", "TFL", "TFN", "TGN", "TGW", "TGZ", "THA", "THI", "THK", "THS", "THT", "THY", "TIB", "TIL", "TJA", "TJT", "TKS", "TLA", "TMA", "TNA", "TNM", "TNS", "TNT", "TNU", "TOK", "TOM", "TOS", "TPA", "TRA", "TRK", "TRS", "TSC", "TSO", "TTZ", "TUA", "TUI", "TUR", "TUS", "TVF", "TVJ", "TVS", "TWB", "TWD", "TWN", "TXW", "TYR", "TYS", "UAC", "UAE", "UAL", "UAT", "UAY", "UBA", "UBD", "UBG", "UCA", "UDC", "UDN", "UGX", "UIA", "UJX", "UKM", "UMK", "UPA", "UPS", "URN", "USA", "USH", "UTA", "UTY", "UWW", "UZB", "VAS", "VAX", "VBW", "VCV", "VDA", "VEX", "VFC", "VGN", "VIA", "VIM", "VIR", "VIS", "VJC", "VKH", "VKJ", "VLE", "VLG", "VLK", "VLM", "VLO", "VLU", "VNP", "VOE", "VOI", "VOO", "VOZ", "VQI", "VRD", "VRN", "VSP", "VSV", "VTA", "VTI", "VUE", "VUN", "VVC", "VVM", "VVN", "VWA", "WAJ", "WAL", "WAU", "WBA", "WEB", "WEN", "WER", "WFX", "WIF", "WJA", "WLC", "WOA", "WON", "WOW", "WRC", "WSS", "WTA", "WTJ", "WVL", "WZZ", "XAN", "XAU", "XAX", "XBM", "XEL", "XLA", "XOJ", "XPT", "XSR", "YCC", "YCP", "YEL", "YEP", "YZZ", "ZCS", "ZNA", "ZTF", "ZTT", "ZXY", "ZZZ"]
+
+[[airlines]]
+code = "AAA"
+name = "Ansett Australia"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AAF"
+name = "Aigle Azur"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AAH"
+name = "Aloha Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AAL"
+name = "American Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AAN"
+name = "Amsterdam Airlines"
+country = "Netherlands"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AAQ"
+name = "Copterline"
+country = "Finland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AAR"
+name = "Asiana Airlines"
+country = "Republic of Korea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AAS"
+name = "Askari Aviation"
+country = "Pakistan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AAW"
+name = "Afriqiyah Airways"
+country = "Libya"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AAY"
+name = "Allegiant Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ABD"
+name = "Air Atlanta Icelandic"
+country = "Iceland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ABI"
+name = "Aviabus"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ABL"
+name = "Air Busan"
+country = "Republic of Korea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ABQ"
+name = "Airblue"
+country = "Pakistan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ABR"
+name = "ASL Airlines Ireland"
+country = "Ireland"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "ABS"
+name = "Transwest Air"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ABY"
+name = "Air Arabia"
+country = "United Arab Emirates"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ACA"
+name = "Air Canada"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ACI"
+name = "Air Caledonie International"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ACP"
+name = "Astral Aviation"
+country = "Kenya"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ADB"
+name = "Antonov Airlines"
+country = "Ukraine"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "ADE"
+name = "Ada Air"
+country = "Albania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ADH"
+name = "Air One"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ADO"
+name = "Hokkaido International Airlines"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ADR"
+name = "Adria Airways"
+country = "Slovenia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AEA"
+name = "Air Europa"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AEB"
+name = "Aero Benin"
+country = "Benin"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AEE"
+name = "Aegean Airlines"
+country = "Greece"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AEL"
+name = "Air Europe"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AER"
+name = "Alaska Central Express"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AES"
+name = "ACES Colombia"
+country = "Colombia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AEU"
+name = "Astraeus"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AEW"
+name = "Aerosvit Airlines"
+country = "Ukraine"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AEY"
+name = "Air Italy"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AFG"
+name = "Ariana Afghan Airlines"
+country = "Afghanistan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AFL"
+name = "Aeroflot Russian Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AFR"
+name = "Air France"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AGV"
+name = "Air Glaciers"
+country = "Switzerland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AGX"
+name = "Aviogenex"
+country = "Serbia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AHO"
+name = "Air Hamburg (AHO)"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AHY"
+name = "Azerbaijan Airlines"
+country = "Azerbaijan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AIA"
+name = "Avies"
+country = "Estonia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AIC"
+name = "Air India Limited"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AIO"
+name = "United States Air Force"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AIQ"
+name = "Thai AirAsia"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AIR"
+name = "Airlift International"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AIZ"
+name = "Arkia Israel Airlines"
+country = "Israel"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AJM"
+name = "Air Jamaica"
+country = "Jamaica"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AJX"
+name = "Air Japan"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AKA"
+name = "Air Korea Co. Ltd."
+country = "Republic of Korea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AKL"
+name = "Air Kiribati"
+country = "Kiribati"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ALK"
+name = "SriLankan Airlines"
+country = "Sri Lanka"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ALO"
+name = "Allegheny Commuter Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AMC"
+name = "Air Malta"
+country = "Malta"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AML"
+name = "Air Malawi"
+country = "Malawi"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AMT"
+name = "ATA Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AMU"
+name = "Air Macau"
+country = "Macao"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AMV"
+name = "AMC Airlines"
+country = "Egypt"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AMX"
+name = "AeroMéxico"
+country = "Mexico"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ANA"
+name = "All Nippon Airways"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ANE"
+name = "Air Nostrum"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ANG"
+name = "Air Niugini"
+country = "Papua New Guinea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ANK"
+name = "Air Nippon"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ANO"
+name = "Airnorth"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ANT"
+name = "Air North Charter - Canada"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ANU"
+name = "Andalus Lineas Aereas"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ANZ"
+name = "Air New Zealand"
+country = "New Zealand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "APW"
+name = "Arrow Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ARD"
+name = "Aerocondor"
+country = "Portugal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ARE"
+name = "Aires"
+country = "S.A."
+source = "OpenFlights"
+
+[[airlines]]
+code = "ARF"
+name = "Aero Flight"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ARG"
+name = "Aerolineas Argentinas"
+country = "Argentina"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ARU"
+name = "Aruba Airlines"
+country = "Aruba"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ASA"
+name = "Alaska Airlines"
+country = "ALASKA"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ASD"
+name = "Air Sinai"
+country = "Egypt"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ASH"
+name = "Mesa Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ASL"
+name = "Air Serbia"
+country = "Serbia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ASQ"
+name = "Atlantic Southeast Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ASZ"
+name = "Astrakhan Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ATC"
+name = "Air Tanzania"
+country = "Tanzania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ATM"
+name = "Airlines Of Tasmania"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AUA"
+name = "Austrian Airlines"
+country = "Austria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AUB"
+name = "Augsburg Airways"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AUH"
+name = "Abu Dhabi Amiri Flight"
+country = "United Arab Emirates"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AUI"
+name = "Ukraine International Airlines"
+country = "Ukraine"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AUL"
+name = "Aeroflot-Nord"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AUR"
+name = "Aurigny Air Services"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AUT"
+name = "Austral Lineas Aereas"
+country = "Argentina"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AVA"
+name = "Avianca - Aerovias Nacionales de Colombia"
+country = "AVIANCA"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AVN"
+name = "Air Vanuatu"
+country = "Vanuatu"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AWA"
+name = "Asia Wings"
+country = "Kazakhstan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AWE"
+name = "America West Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AWI"
+name = "Air Wisconsin"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AWM"
+name = "Asian Wings Airways"
+country = "Burma"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AWQ"
+name = "Indonesia AirAsia"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AWU"
+name = "Aeroline GmbH"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AWW"
+name = "Air Wales"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AXB"
+name = "Air India Express"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AXC"
+name = "Indochina Airlines"
+country = "Vietnam"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AXE"
+name = "Air Explore"
+country = "Slovakia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AXL"
+name = "Air Exel"
+country = "Netherlands"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AXM"
+name = "AirAsia"
+country = "Malaysia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AXZ"
+name = "Aereonautica militare"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AYZ"
+name = "Atlant-Soyuz Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AZA"
+name = "Alitalia"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AZN"
+name = "Amaszonas"
+country = "Bolivia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AZU"
+name = "Azul"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "AZW"
+name = "Air Zimbabwe"
+country = "Zimbabwe"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BAG"
+name = "dba"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BAW"
+name = "British Airways"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BBC"
+name = "Biman Bangladesh Airlines"
+country = "Bangladesh"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BBG"
+name = "Bluebird Airways (BZ)"
+country = "Greece"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BBO"
+name = "Flybaboo"
+country = "Switzerland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BBR"
+name = "Santa Barbara Airlines"
+country = "Venezuela"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BCC"
+name = "BusinessAir"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BCN"
+name = "Ocean Air"
+country = "Mauritania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BCS"
+name = "DHL Aviation / European Air Transport"
+country = "Belgium"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "BCY"
+name = "CityJet"
+country = "Ireland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BEE"
+name = "Flybe"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BER"
+name = "Air Berlin"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BEU"
+name = "Bateleur Air"
+country = "South Africa"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BGD"
+name = "Air Bangladesh"
+country = "Bangladesh"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BGY"
+name = "Bingo Airways"
+country = "Poland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BHP"
+name = "Belair Airlines"
+country = "Switzerland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BHS"
+name = "Bahamasair"
+country = "Bahamas"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BIE"
+name = "Air Mediterranee"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BIH"
+name = "British International Helicopters"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BKF"
+name = "BF-Lento OY"
+country = "Finland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BKP"
+name = "Bangkok Airways"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BLF"
+name = "Blue1"
+country = "Finland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BLL"
+name = "Baltic Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BLS"
+name = "Bearskin Lake Air Service"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BLV"
+name = "Bellview Airlines"
+country = "Nigeria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BLX"
+name = "TUIfly Nordic"
+country = "Sweden"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BMA"
+name = "bmi"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BMI"
+name = "bmibaby"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BMJ"
+name = "Bemidji Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BMM"
+name = "Atlas Blue"
+country = "Morocco"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BMR"
+name = "British Midland Regional"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BON"
+name = "Air Bosna"
+country = "Bosnia and Herzegovina"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BOT"
+name = "Air Botswana"
+country = "Botswana"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BOV"
+name = "Boliviana de Aviacion (OB)"
+country = "Bolivia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BOX"
+name = "AeroLogic"
+country = "Germany"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "BPA"
+name = "Blue Panorama Airlines"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BPS"
+name = "Budapest Aircraft Services/Manx2"
+country = "Hungary"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BQB"
+name = "Buquebus Líneas Aéreas"
+country = "Uruguay"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BRG"
+name = "Bering Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BRQ"
+name = "El-Buraq Air Transport"
+country = "Libya"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BRS"
+name = "Brazilian Air Force"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BRU"
+name = "Belavia Belarusian Airlines"
+country = "Belarus"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BSA"
+name = "Black Stallion Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BSX"
+name = "Bassaka airlines"
+country = "Cambodia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BTA"
+name = "ExpressJet"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BTI"
+name = "Air Baltic"
+country = "Latvia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BTM"
+name = "Air Batumi"
+country = "Georgia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BTQ"
+name = "Boutique Air (Priv)"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BTV"
+name = "Metro Batavia"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BUB"
+name = "Air Bourbon"
+country = "Reunion"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BUR"
+name = "Air Bucharest"
+country = "Romania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BUU"
+name = "Baikotovitchestrian Airlines"
+country = "American Samoa"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BVT"
+name = "Berjaya Air"
+country = "Malaysia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BWA"
+name = "Caribbean Airlines"
+country = "Trinidad and Tobago"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BWG"
+name = "Blue Wings"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BZE"
+name = "BRAZIL AIR"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "BZH"
+name = "Brit Air"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CAI"
+name = "Corendon Airlines"
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CAL"
+name = "China Airlines"
+country = "Taiwan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CAN"
+name = "Crest Aviation"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CAO"
+name = "Air China Cargo"
+country = "China"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "CAP"
+name = "CanXplorer"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CAW"
+name = "Comair"
+country = "South Africa"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CAY"
+name = "Cayman Airways"
+country = "Cayman Islands"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CBG"
+name = "GX Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CCA"
+name = "Air China"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CCB"
+name = "CARICOM AIRWAYS (BARBADOS) INC."
+country = "Barbados"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CCC"
+name = "CCML Airlines"
+country = "Colombia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CCG"
+name = "Central Connect Airlines"
+country = "Czech Republic"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CCM"
+name = "Corse-Mediterranee"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CDG"
+name = "Shandong Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CDN"
+name = "Canadian Airlines"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CDP"
+name = "Aero Condor Peru"
+country = "Peru"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CEB"
+name = "Cebu Pacific"
+country = "Philippines"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CEL"
+name = "CEIBA Intercontinental"
+country = "Equatorial Guinea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CEO"
+name = "Comfort Express Virtual Charters"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CES"
+name = "China Eastern Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CEY"
+name = "Air Century"
+country = "Dominican Republic"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CFE"
+name = "BA CityFlyer"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CFG"
+name = "Condor Flugdienst"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CGK"
+name = "Click Airways"
+country = "Kyrgyzstan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CGP"
+name = "Cargo Plus Aviation"
+country = "United Arab Emirates"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CHB"
+name = "West Air China"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CHH"
+name = "Hainan Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CHP"
+name = "Consorcio Aviaxsa"
+country = "Mexico"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CHQ"
+name = "Chautauqua Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CHW"
+name = "Charter Air"
+country = "Austria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CIF"
+name = "CB Airways UK ( Interliging Flights )"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CIM"
+name = "Cimber Air"
+country = "Denmark"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CIX"
+name = "City Connexion Airlines"
+country = "Burundi"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CJC"
+name = "Colgan Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CKK"
+name = "China Cargo Airlines"
+country = "China"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "CKS"
+name = "Kalitta Air"
+country = "United States"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "CLH"
+name = "Lufthansa CityLine"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CLI"
+name = "Calima Aviacion"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CLJ"
+name = "Cello Aviation"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CLW"
+name = "Centralwings"
+country = "Poland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CLX"
+name = "Cargolux"
+country = "Luxembourg"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "CMI"
+name = "Continental Micronesia"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CMP"
+name = "Copa Airlines"
+country = "Panama"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CNF"
+name = "Canaryfly"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CNO"
+name = "SAS Braathens"
+country = "Norway"
+source = "OpenFlights"
+
+[[airlines]]
+code = "COA"
+name = "Continental Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "COE"
+name = "Comtel Air"
+country = "Austria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "COM"
+name = "Comair"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CPA"
+name = "Cathay Pacific"
+country = "Hong Kong SAR of China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CPN"
+name = "Caspian Airlines"
+country = "Iran"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CPZ"
+name = "Compass Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CQH"
+name = "Spring Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CQN"
+name = "Chongqing Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CRK"
+name = "Hong Kong Airlines"
+country = "Hong Kong SAR of China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CRL"
+name = "Corsairfly"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CRO"
+name = "Crown Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CSA"
+name = "Czech Airlines"
+country = "Czech Republic"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CSC"
+name = "Sichuan Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CSH"
+name = "Shanghai Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CSN"
+name = "China Southern Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CSX"
+name = "Choice Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CSZ"
+name = "Shenzhen Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CTN"
+name = "Croatia Airlines"
+country = "Croatia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CUA"
+name = "China United Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CUB"
+name = "Cubana de Aviación"
+country = "Cuba"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CUD"
+name = "Air Cudlua"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CVA"
+name = "Air Chathams"
+country = "New Zealand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CWC"
+name = "Cargolux Italia"
+country = "Italy"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "CWK"
+name = "Comores Airlines"
+country = "Comoros"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CWM"
+name = "Air Marshall Islands"
+country = "Marshall Islands"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CXA"
+name = "Xiamen Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CYD"
+name = "Access Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CYH"
+name = "Yunnan Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CYP"
+name = "Cyprus Airways"
+country = "Cyprus"
+source = "OpenFlights"
+
+[[airlines]]
+code = "CYZ"
+name = "China Postal Airlines"
+country = "China"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "CZV"
+name = "Via Conectia Airlines"
+country = "Uruguay"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DAH"
+name = "Air Algerie"
+country = "Algeria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DAK"
+name = "First Flying"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DAL"
+name = "Delta Air Lines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DAO"
+name = "Daallo Airlines"
+country = "Djibouti"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DAT"
+name = "Brussels Airlines"
+country = "Belgium"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DBK"
+name = "Dubrovnik Air"
+country = "Croatia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DCD"
+name = "Air 26"
+country = "Angola"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DEA"
+name = "Delta Aerotaxi"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DHI"
+name = "Adam Air"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DHL"
+name = "DHL Air"
+country = "United Kingdom"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "DJB"
+name = "Djibouti Airlines"
+country = "Djibouti"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DKH"
+name = "Juneyao Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DLA"
+name = "Air Dolomiti"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DLH"
+name = "Lufthansa"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DME"
+name = "Royal Flight"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DMO"
+name = "Domodedovo Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DNL"
+name = "Dutch Antilles Express"
+country = "Netherlands Antilles"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DNM"
+name = "Denim Air"
+country = "Netherlands"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DNV"
+name = "Aeroflot-Don"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DOA"
+name = "Dominicana de Aviaci"
+country = "Dominican Republic"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DOB"
+name = "Dobrolet"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DRD"
+name = "Air Madrid"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DRK"
+name = "Druk Air"
+country = "Bhutan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DRU"
+name = "Alrosa Mirny Air Enterprise"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DSM"
+name = "LAN Argentina"
+country = "Argentina"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DSV"
+name = "Direct Aero Services"
+country = "Romania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DSY"
+name = "Dennis Sky"
+country = "Israel"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DTA"
+name = "TAAG Angola Airlines"
+country = "Angola"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DTR"
+name = "DAT Danish Air Transport"
+country = "Denmark"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DWA"
+name = "Dense Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DWT"
+name = "Darwin Airline"
+country = "Switzerland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "DYA"
+name = "Dynamic Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EAA"
+name = "Eastok Avia"
+country = "Kyrgyzstan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EAL"
+name = "European Air Express"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EAV"
+name = "Eastern Atlantic Virtual Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ECA"
+name = "Eurocypria Airlines"
+country = "Cyprus"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ECU"
+name = "Ecuavia"
+country = "Ecuador"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EDW"
+name = "Edelweiss Air"
+country = "Switzerland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EEA"
+name = "Empresa Ecuatoriana De Aviacion"
+country = "Ecuador"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EEU"
+name = "Eurofly Service"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EFA"
+name = "Far Eastern Air Transport"
+country = "Taiwan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EFY"
+name = "EasyFly"
+country = "Colombia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EGF"
+name = "American Eagle Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EGH"
+name = "BBN-Airways"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EGS"
+name = "Eagles Airlines"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EHN"
+name = "East Horizon"
+country = "Afghanistan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EIA"
+name = "Evergreen International Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EIN"
+name = "Aer Lingus"
+country = "Ireland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EJA"
+name = "NetJets"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ELA"
+name = "Eastland Air"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ELC"
+name = "Small Planet Airlines"
+country = "Lithuania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ELK"
+name = "ELK Airways"
+country = "Estonia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ELL"
+name = "Estonian Air"
+country = "Estonia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ELO"
+name = "Eurolot"
+country = "Poland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ELY"
+name = "El Al Israel Airlines"
+country = "Israel"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ENJ"
+name = "Enerjet"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ENY"
+name = "Envoy Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ENZ"
+name = "Jota Aviation"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ERO"
+name = "Sun D'Or"
+country = "Israel"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ERR"
+name = "Era Alaska"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ERT"
+name = "Eritrean Airlines"
+country = "Eritrea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ESK"
+name = "SkyEurope"
+country = "Slovakia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ESR"
+name = "Eastar Jet"
+country = "South Korea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ETD"
+name = "Etihad Airways"
+country = "United Arab Emirates"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ETH"
+name = "Ethiopian Airlines"
+country = "Ethiopia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EUD"
+name = "Air Italy Egypt"
+country = "Egypt"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EUV"
+name = "EuropeSky"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EVA"
+name = "EVA Air"
+country = "Taiwan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EVC"
+name = "Comfort Express Virtual Charters Albany"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EWG"
+name = "Eurowings"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EXS"
+name = "Jet2.com"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EZA"
+name = "Eznis Airways"
+country = "Mongolia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EZE"
+name = "Eastern Airways"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "EZY"
+name = "easyJet"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FAB"
+name = "First Air"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FBL"
+name = "Fly Brasil"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FCA"
+name = "First Choice Airways"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FCB"
+name = "COBALT"
+country = "Cyprus"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FCM"
+name = "Flybe Finland Oy"
+country = "Finland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FDB"
+name = "Fly Dubai"
+country = "United Arab Emirates"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FDD"
+name = "Feeder Airlines"
+country = "Sudan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FDX"
+name = "FedEx Express"
+country = "United States"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "FEG"
+name = "FlyEgypt"
+country = "Egypt"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FFM"
+name = "Firefly"
+country = "Malaysia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FFT"
+name = "Frontier Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FFV"
+name = "Fly540"
+country = "Kenya"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FHE"
+name = "Hello"
+country = "Switzerland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FHI"
+name = "FlyHigh Airlines Ireland (FH)"
+country = "Ireland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FIF"
+name = "Air Finland"
+country = "Finland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FIN"
+name = "Finnair"
+country = "Finland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FIX"
+name = "Airfix Aviation"
+country = "Finland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FJI"
+name = "Air Pacific"
+country = "Fiji"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FJM"
+name = "Fly Jamaica Airways"
+country = "Jamaica"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FKA"
+name = "Flying kangaroo Airline"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FLB"
+name = "German Air Force - FLB"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FLG"
+name = "Pinnacle Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FLI"
+name = "Atlantic Airways"
+country = "Faroe Islands"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FLT"
+name = "Flightline"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FLZ"
+name = "Air Florida"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FNA"
+name = "Norlandair"
+country = "Iceland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FOS"
+name = "Formosa Airlines"
+country = "Taiwan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FOX"
+name = "FOX Linhas Aereas"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FPT"
+name = "FlyPortugal"
+country = "Portugal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FRE"
+name = "Freedom Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FRF"
+name = "Fly France"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FRL"
+name = "Freedom Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FTA"
+name = "Frontier Flying Service"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FVM"
+name = "Flugfelag Vestmannaeyja"
+country = "Iceland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FWI"
+name = "Air Caraïbes"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FWL"
+name = "Florida West International Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FXI"
+name = "Air Iceland"
+country = "Iceland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FXX"
+name = "Felix Airways"
+country = "Yemen"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FYH"
+name = "Flyhy Cargo Airlines"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FYJ"
+name = "FLYJET"
+country = "Poland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FZA"
+name = "Fuzhou Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "FZW"
+name = "Fly Africa Zimbabwe"
+country = "Zimbabwe"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GAI"
+name = "Moskovia Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GAO"
+name = "Golden Air"
+country = "Sweden"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GAP"
+name = "Air Philippines"
+country = "Philippines"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GBA"
+name = "Gulf Air Bahrain"
+country = "Bahrain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GBK"
+name = "Gabon Airlines"
+country = "Gabon"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GBL"
+name = "GB Airways"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GCA"
+name = "Grand Cru Airlines"
+country = "Lithuania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GCR"
+name = "Tianjin Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GDC"
+name = "Grand China Air"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GDR"
+name = "Gadair European Airlines"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GEC"
+name = "Lufthansa Cargo"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GER"
+name = "German International Air Lines"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GFA"
+name = "Gulf Air"
+country = "Oman"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GFG"
+name = "Georgian National Airlines"
+country = "Georgia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GFT"
+name = "Gulfstream International Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GFY"
+name = "Greenfly"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GHB"
+name = "Ghana International Airlines"
+country = "Ghana"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GIA"
+name = "Garuda Indonesia"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GIE"
+name = "Elysian Airlines"
+country = "Cameroon"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GIP"
+name = "Air Guinee Express"
+country = "Guinea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GJS"
+name = "GoJet Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GLA"
+name = "Great Lakes Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GLG"
+name = "Aerolineas Galapagos (Aerogal)"
+country = "Ecuador"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GLO"
+name = "Gol Transportes Aéreos"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GLP"
+name = "Globus"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GMI"
+name = "Germania"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GMR"
+name = "Golden Myanmar Airlines"
+country = "Burma"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GNN"
+name = "Georgian International Airlines"
+country = "Georgia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GOW"
+name = "Go Air"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GRL"
+name = "Air Greenland"
+country = "Denmark"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GSM"
+name = "Flyglobespan"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GSS"
+name = "Global Supply Systems"
+country = "United Kingdom"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "GTA"
+name = "City Airways"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GTI"
+name = "Atlas Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GUY"
+name = "Air Guyane"
+country = "French Guiana"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GWI"
+name = "Germanwings"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GWY"
+name = "USA3000 Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GXG"
+name = "GermanXL"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "GZP"
+name = "Gazpromavia"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HAG"
+name = "Hageland Aviation Services"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HAL"
+name = "Hawaiian Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HAM"
+name = "Haiti Ambassador Airlines"
+country = "Haiti"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HAY"
+name = "Hamburg Airways"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HBH"
+name = "Hebei Airlines"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HBR"
+name = "Hebradran Air Services"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HCC"
+name = "Holidays Czech Airlines"
+country = "Czech Republic"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HCW"
+name = "Star1 Airlines"
+country = "Lithuania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HDA"
+name = "Dragonair"
+country = "DRAGON"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HEJ"
+name = "Hellas Jet"
+country = "Greece"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HER"
+name = "Hex'Air"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HFR"
+name = "Heli France"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HHI"
+name = "Hamburg International"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HKE"
+name = "Hong Kong Express Airways"
+country = "Hong Kong SAR of China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HLF"
+name = "Hapagfly"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HLX"
+name = "TUIfly"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HMR"
+name = "North American Charters"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HNX"
+name = "Hankook Airline"
+country = "South Korea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HPY"
+name = "Happy Air"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HRM"
+name = "Hermes Airlines"
+country = "Greece"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HSK"
+name = "Sky Europe Airlines"
+country = "Slovakia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HTH"
+name = "Helitt Líneas Aéreas"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HVK"
+name = "Turkish Air Force"
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HVN"
+name = "Vietnam Airlines"
+country = "Vietnam"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HWY"
+name = "Highland Airways"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HYM"
+name = "Himalayan Airlines"
+country = "Nepal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "HZA"
+name = "Horizon Airlines"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IAA"
+name = "Indonesian Airlines"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IAC"
+name = "Indian Airlines"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IAM"
+name = "Aeronautica Militare"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IAW"
+name = "Iraqi Airways"
+country = "Iraq"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IBB"
+name = "Binter Canarias"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IBE"
+name = "Iberia Airlines"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IBK"
+name = "Norwegian Air International (D8)"
+country = "Norway"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IBS"
+name = "Iberia Express"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IBU"
+name = "Indigo"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IBX"
+name = "Ibex Airlines"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ICE"
+name = "Icelandair"
+country = "Iceland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ICL"
+name = "CAL Cargo Air Lines"
+country = "Israel"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IDS"
+name = "Indonesia Sky"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IDX"
+name = "Indonesa Air Aisa X"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IGO"
+name = "IndiGo Airlines"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IIA"
+name = "AIR INDOCHINE"
+country = "Vietnam"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IIR"
+name = "INAVIA Internacional"
+country = "Argentina"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IKA"
+name = "Itek Air"
+country = "Kyrgyzstan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ILN"
+name = "Interair South Africa"
+country = "South Africa"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IMP"
+name = "Hellenic Imperial Airways"
+country = "Greece"
+source = "OpenFlights"
+
+[[airlines]]
+code = "INE"
+name = "International Europe"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IPV"
+name = "Parmiss Airlines (IPV)"
+country = "Iran"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IRA"
+name = "Iran Air"
+country = "Iran"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IRC"
+name = "Iran Aseman Airlines"
+country = "Iran"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IRK"
+name = "Kish Air"
+country = "Iran"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IRM"
+name = "Mahan Air"
+country = "Iran"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ISK"
+name = "Intersky"
+country = "Austria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ISR"
+name = "Israir"
+country = "Israel"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ISS"
+name = "Meridiana"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ISV"
+name = "Islena De Inversiones"
+country = "Honduras"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ISW"
+name = "Islas Airways"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ISX"
+name = "Island Spirit"
+country = "Iceland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ITK"
+name = "Interlink Airlines"
+country = "South Africa"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ITX"
+name = "Imair Airlines"
+country = "Azerbaijan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IWA"
+name = "Apache Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IWD"
+name = "Iberworld"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IXO"
+name = "OCEAN AIR CARGO"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "IYE"
+name = "Yemenia"
+country = "Yemen"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JAA"
+name = "Japan Asia Airways"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JAB"
+name = "Air Bagan"
+country = "Myanmar"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JAF"
+name = "Jetairfly"
+country = "Belgium"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JAI"
+name = "Jet Airways"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JAL"
+name = "Japan Airlines"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JAS"
+name = "Japan Air System"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JAZ"
+name = "JALways"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JBA"
+name = "Helijet"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JBU"
+name = "JetBlue Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JEF"
+name = "Jetflite"
+country = "Finland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JET"
+name = "Wind Jet"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JEX"
+name = "JAL Express"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JFU"
+name = "Jet4You"
+country = "Morocco"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JGN"
+name = "Jagson Airlines"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JJA"
+name = "Jeju Air"
+country = "Republic of Korea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JJP"
+name = "Jetstar Japan"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JKK"
+name = "Spanair"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JNA"
+name = "Jin Air"
+country = "South Korea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JOR"
+name = "Blue Air"
+country = "Romania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JOY"
+name = "Joy Air"
+country = "China"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JPU"
+name = "Jupiter Airlines"
+country = "United Arab Emirates"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JRB"
+name = "Jc royal.britannica"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JSA"
+name = "Jetstar Asia Airways"
+country = "Singapore"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JSR"
+name = "Jusur airways"
+country = "Egypt"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JST"
+name = "Jetstar Airways"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JTA"
+name = "Japan Transocean Air"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JTO"
+name = "Jettor Airlines"
+country = "Hong Kong"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JZA"
+name = "Air Canada Jazz"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "JZR"
+name = "Jazeera Airways"
+country = "Kuwait"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KAC"
+name = "Kuwait Airways"
+country = "Kuwait"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KAL"
+name = "Korean Air"
+country = "Republic of Korea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KAP"
+name = "Cape Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KBR"
+name = "KoralBlue Airlines"
+country = "Egypt"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KBZ"
+name = "Air KBZ"
+country = "Burma"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KCU"
+name = "Skyline Ulasim Ticaret A.S."
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KDA"
+name = "Kendell Airlines"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KEA"
+name = "Korea Express Air"
+country = "South Korea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KEN"
+name = "Kenmore Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KFR"
+name = "Kingfisher Airlines"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KGL"
+name = "Kogalymavia Air Company"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KGO"
+name = "Korongo Airlines"
+country = "Congo (Kinshasa)"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KHB"
+name = "Dalavia"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KHK"
+name = "Kharkiv Airlines"
+country = "Ukraine"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KIL"
+name = "Kuban Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KIN"
+name = "Kinloss Flying Training Unit"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KIS"
+name = "Contact Air"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KJC"
+name = "Krasnojarsky Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KKK"
+name = "Atlasjet"
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KLC"
+name = "KLM Cityhopper"
+country = "Netherlands"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KLM"
+name = "KLM Royal Dutch Airlines"
+country = "Netherlands"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KLS"
+name = "Kal Star Aviation"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KMF"
+name = "Kam Air"
+country = "Afghanistan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KND"
+name = "Kan Air"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KNE"
+name = "Nas Air"
+country = "Saudi Arabia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KNI"
+name = "KD Avia"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KOL"
+name = "SOCHI AIR"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KOQ"
+name = "Kostromskie avialinii"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KOR"
+name = "Air Koryo"
+country = "Democratic People's Republic of Korea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KQA"
+name = "Kenya Airways"
+country = "Kenya"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KRP"
+name = "Carpatair"
+country = "Romania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KRY"
+name = "Russkie Krylya"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KSM"
+name = "Kosmos"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KSY"
+name = "KSY"
+country = "Greece"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KSZ"
+name = "Sunrise Airways"
+country = "Haiti"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KUH"
+name = "Kush Air"
+country = "South Sudan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KYA"
+name = "Alghanim"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KZK"
+name = "Air Kazakhstan"
+country = "Kazakhstan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KZR"
+name = "Air Astana"
+country = "Kazakhstan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "KZU"
+name = "Kuzu Airlines Cargo"
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LAA"
+name = "Libyan Arab Airlines"
+country = "Libya"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LAJ"
+name = "British Mediterranean Airways"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LAM"
+name = "Linhas A"
+country = "Mozambique"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LAN"
+name = "LAN Airlines"
+country = "Chile"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LAO"
+name = "Lao Airlines"
+country = "Lao Peoples Democratic Republic"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LAP"
+name = "TAM Mercosur"
+country = "Paraguay"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LAV"
+name = "AlbaStar"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LBC"
+name = "Albanian Airlines"
+country = "Albania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LBL"
+name = "Line Blue"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LBT"
+name = "Nouvel Air Tunisie"
+country = "Tunisia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LDA"
+name = "Lauda Air"
+country = "Austria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LFA"
+name = "Air Alfa"
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LGL"
+name = "Luxair"
+country = "Luxembourg"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LGW"
+name = "Luftfahrtgesellschaft Walter"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LHN"
+name = "Express One International"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LIA"
+name = "Leeward Islands Air Transport"
+country = "Antigua and Barbuda"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LIL"
+name = "FlyLal"
+country = "Lithuania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LIX"
+name = "LionXpress"
+country = "Cameroon"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LJJ"
+name = "Luchsh Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LLC"
+name = "FlyLAL Charters"
+country = "Lithuania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LLM"
+name = "Yamal Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LMM"
+name = "LCM AIRLINES"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LMU"
+name = "AlMasria Universal Airlines"
+country = "Egypt"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LNE"
+name = "Aerolane"
+country = "Ecuador"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LNI"
+name = "Lion Mentari Airlines"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LOC"
+name = "Locair"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LOF"
+name = "Trans States Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LOO"
+name = "LSM Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LOT"
+name = "LOT Polish Airlines"
+country = "Poland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LPE"
+name = "LAN Peru"
+country = "Peru"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LPR"
+name = "L"
+country = "Argentina"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LRC"
+name = "LACSA"
+country = "Costa Rica"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LTC"
+name = "LatCharter"
+country = "Latvia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LTD"
+name = "Southern Airways Express"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LTE"
+name = "LTE International Airways"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LTO"
+name = "LTU Austria"
+country = "Austria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LTR"
+name = "Lufttransport"
+country = "Norway"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LTU"
+name = "Air Lituanica"
+country = "Lithuania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LTY"
+name = "Liberty Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LUR"
+name = "Atlantis European Airways"
+country = "Armenia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LXP"
+name = "LAN Express"
+country = "Chile"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LXR"
+name = "Air Luxor"
+country = "Portugal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "LZB"
+name = "Bulgaria Air"
+country = "Bulgaria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MAA"
+name = "MasAir"
+country = "Mexico"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MAC"
+name = "Malta Air Charter"
+country = "Malta"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MAH"
+name = "Malév"
+country = "Hungary"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MAI"
+name = "Mauritania Airlines International"
+country = "Mauritania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MAK"
+name = "MAT Macedonian Airlines"
+country = "Macedonia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MAL"
+name = "Morningstar Air Express"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MAS"
+name = "Malaysia Airlines"
+country = "Malaysia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MAU"
+name = "Air Mauritius"
+country = "Mauritius"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MAV"
+name = "Maldivo Airlines"
+country = "Maldives"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MCA"
+name = "MCA Airlines"
+country = "Sweden"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MCK"
+name = "Macair Airlines"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MDA"
+name = "Mandarin Airlines"
+country = "Taiwan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MDG"
+name = "Air Madagascar"
+country = "Madagascar"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MDL"
+name = "Mandala Airlines"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MDO"
+name = "Domenican Airlines"
+country = "Dominican Republic"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MDP"
+name = "Medallion Air"
+country = "Romania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MDV"
+name = "Moldavian Airlines"
+country = "Moldova"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MDW"
+name = "Midway Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MEA"
+name = "Middle East Airlines"
+country = "Lebanon"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MEP"
+name = "Midwest Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MES"
+name = "Mesaba Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MGL"
+name = "MIAT Mongolian Airlines"
+country = "Mongolia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MGX"
+name = "Montenegro Airlines"
+country = "Montenegro"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MIC"
+name = "Mint Airways"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MJG"
+name = "Michael Airlines"
+country = "Puerto Rico"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MJP"
+name = "Air Majoro"
+country = "Peru"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MJX"
+name = "Euroline"
+country = "Georgia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MKD"
+name = "MAT Airways"
+country = "Macedonia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MKG"
+name = "Air Mekong"
+country = "Vietnam"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MKU"
+name = "Island Air (WP)"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MLA"
+name = "40-Mile Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MLD"
+name = "Air Moldova"
+country = "Moldova"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MMM"
+name = "Myanmar Airways International"
+country = "Myanmar"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MNA"
+name = "Merpati Nusantara Airlines"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MNB"
+name = "MNG Airlines"
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MNO"
+name = "Mango"
+country = "South Africa"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MNP"
+name = "Spirit of Manila Airlines"
+country = "Philippines"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MON"
+name = "Monarch Airlines"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MOV"
+name = "VIM Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MPD"
+name = "Air Plus Comet"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MPE"
+name = "Canadian North"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MPH"
+name = "Martinair"
+country = "Netherlands"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MRS"
+name = "Marusya Airways"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MSA"
+name = "Postal Air Cargo"
+country = "China"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "MSC"
+name = "Air Cairo"
+country = "Egypt"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "MSE"
+name = "EgyptAir Express"
+country = "Egypt"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MSI"
+name = "Motor Sich"
+country = "Ukraine"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MSR"
+name = "Egyptair"
+country = "Egypt"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MTW"
+name = "Mauritania Airways"
+country = "Mauritania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MVD"
+name = "Kavminvodyavia"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MWA"
+name = "Midwest Airlines (Egypt)"
+country = "Egypt"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MWI"
+name = "Malaysia Wings"
+country = "Malaysia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MXA"
+name = "Mexicana de Aviaci"
+country = "Mexico"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MXD"
+name = "Malindo Air"
+country = "Malaysia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MXI"
+name = "MexicanaLink"
+country = "Mexico"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MXL"
+name = "Maxair"
+country = "Sweden"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MYA"
+name = "Myflug"
+country = "Iceland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MYD"
+name = "Maya Island Air"
+country = "Belize"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MYP"
+name = "Mann Yadanarpon Airlines"
+country = "Burma"
+source = "OpenFlights"
+
+[[airlines]]
+code = "MYT"
+name = "MyTravel Airways"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NAK"
+name = "Arik Niger"
+country = "Niger"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NAS"
+name = "Nasair"
+country = "Eritrea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NAX"
+name = "Norwegian Air Shuttle"
+country = "Norway"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NCA"
+name = "Nippon Cargo Airlines"
+country = "Japan"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "NCF"
+name = "Norfolk County Flight College"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NCR"
+name = "National Air Cargo"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NDC"
+name = "FlyNordic"
+country = "Sweden"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NDN"
+name = "Transportes Aereos Cielos Andinos"
+country = "Peru"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NEA"
+name = "New England Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NGB"
+name = "Nordic Global Airlines"
+country = "Finland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NIA"
+name = "Nile Air"
+country = "Egypt"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NIG"
+name = "Aero Contractors"
+country = "Nigeria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NJS"
+name = "National Jet Systems"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NKF"
+name = "Barents AirLink"
+country = "Sweden"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NKS"
+name = "Spirit Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NLH"
+name = "Norwegian Long Haul AS"
+country = "Norway"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NLY"
+name = "Niki"
+country = "Austria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NMA"
+name = "Nesma Airlines"
+country = "Egypt"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NMB"
+name = "Air Namibia"
+country = "Namibia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NMI"
+name = "Pacific Wings"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NOK"
+name = "Nok Air"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NSE"
+name = "SATENA"
+country = "Colombia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NTJ"
+name = "NextJet"
+country = "Sweden"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NTM"
+name = "North American Airlines"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NTW"
+name = "Nationwide Airlines"
+country = "South Africa"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NVR"
+name = "Novair"
+country = "Sweden"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NWA"
+name = "Northwest Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NXB"
+name = "NEXT Brasil"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "NYT"
+name = "Yeti Airlines"
+country = "Nepal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OAB"
+name = "Orbit Airlines Azerbaijan"
+country = "Azerbaijan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OAE"
+name = "Omni Air International"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OAI"
+name = "Orbit International Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OAL"
+name = "Olympic Airlines"
+country = "Greece"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OAN"
+name = "Orbit Atlantic Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OAR"
+name = "Orbit Regional Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OAW"
+name = "Helvetic Airways"
+country = "Switzerland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OBS"
+name = "Orbest"
+country = "Portugal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OBT"
+name = "Orbit Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OCA"
+name = "Aserca Airlines"
+country = "Venezuela"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OEA"
+name = "Orient Thai Airlines"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OGN"
+name = "Origin Pacific Airways"
+country = "New Zealand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OHK"
+name = "Oasis Hong Kong Airlines"
+country = "Hong Kong"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OHY"
+name = "Onur Air"
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OLA"
+name = "Overland Airways"
+country = "Nigeria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OLS"
+name = "Sol Lineas Aereas"
+country = "Argentina"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OLT"
+name = "Ostfriesische Lufttransport"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OMA"
+name = "Oman Air"
+country = "Oman"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OME"
+name = "Homer Air"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ONE"
+name = "Oceanair"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OOM"
+name = "Zoom Airlines"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ORB"
+name = "Orenburg Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ORC"
+name = "Orchid Airlines"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ORG"
+name = "Orenburzhie"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OTG"
+name = "One Two Go Airlines"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OTJ"
+name = "Fly Romania"
+country = "Romania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OZJ"
+name = "Ozjet Airlines"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "OZW"
+name = "Skywest Airlines"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PAC"
+name = "Polar Air Cargo"
+country = "United States"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "PAL"
+name = "Philippine Airlines"
+country = "Philippines"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PAO"
+name = "Polynesian Airlines"
+country = "Samoa"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PBA"
+name = "PB Air"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PBD"
+name = "Pobeda"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PCO"
+name = "Pacific Coastal Airline"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PDC"
+name = "Potomac Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PDT"
+name = "Piedmont Airlines (1948-1989)"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PEC"
+name = "Pacific East Asia Cargo Airlines"
+country = "Philippines"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PEL"
+name = "Aeropelican Air Services"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PEN"
+name = "Peninsula Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PFL"
+name = "Pacific Flier"
+country = "Palau"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PGA"
+name = "Portugalia"
+country = "Portugal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PGT"
+name = "Pegasus Airlines"
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PIA"
+name = "Pakistan International Airlines"
+country = "Pakistan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PIC"
+name = "Jetstar Pacific"
+country = "Vietnam"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PKV"
+name = "Псковавиа"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PLI"
+name = "Aeroper"
+country = "Peru"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PLR"
+name = "Northwestern Air"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PMT"
+name = "PMTair"
+country = "Cambodia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PMW"
+name = "Paramount Airways"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PNR"
+name = "PAN Air"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "POE"
+name = "Porter Airlines"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "POT"
+name = "Polet"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PPL"
+name = "Air Pegasus"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PPW"
+name = "Royal Phnom Penh Airways"
+country = "Cambodia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PQW"
+name = "PanAm World Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PRF"
+name = "Precision Air"
+country = "Tanzania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PSA"
+name = "Pacific Island Aviation"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PSB"
+name = "Syrian Pearl Airlines"
+country = "Syria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PTB"
+name = "Passaredo Transportes Aereos"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PTI"
+name = "Privatair"
+country = "Switzerland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PUA"
+name = "PLUNA"
+country = "Uruguay"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PYA"
+name = "Pouya Air"
+country = "Iran"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PYB"
+name = "All America BOPY"
+country = "Paraguay"
+source = "OpenFlights"
+
+[[airlines]]
+code = "PZY"
+name = "Zapolyarie Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "QAC"
+name = "Qatar Airways Cargo"
+country = "Qatar"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "QAX"
+name = "QatXpress"
+country = "Qatar"
+source = "OpenFlights"
+
+[[airlines]]
+code = "QER"
+name = "SOCHI AIR CHATER"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "QFA"
+name = "Qantas"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "QFZ"
+name = "Fars Air Qeshm"
+country = "Iran"
+source = "OpenFlights"
+
+[[airlines]]
+code = "QQQ"
+name = "ENTERair"
+country = "Poland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "QTR"
+name = "Qatar Airways"
+country = "Qatar"
+source = "OpenFlights"
+
+[[airlines]]
+code = "QXE"
+name = "Horizon Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RAB"
+name = "Rainbow Air (RAI)"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RAC"
+name = "Icar Air"
+country = "Bosnia and Herzegovina"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RAE"
+name = "Régional"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RAM"
+name = "Royal Air Maroc"
+country = "Morocco"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RAR"
+name = "Air Rarotonga"
+country = "Cook Islands"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RAW"
+name = "Royal Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RAY"
+name = "Rainbow Air Canada"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RBA"
+name = "Royal Brunei Airlines"
+country = "Brunei"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RBG"
+name = "Air Arabia Egypt"
+country = "Egypt"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RBY"
+name = "Vision Airlines (V2)"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "REA"
+name = "Aer Arann"
+country = "Ireland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "REP"
+name = "Regional Paraguaya"
+country = "Paraguay"
+source = "OpenFlights"
+
+[[airlines]]
+code = "REU"
+name = "Air Austral"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RFJ"
+name = "Royal Falcon"
+country = "Jordan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RGG"
+name = "TransRussiaAirlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RIT"
+name = "Asian Spirit"
+country = "Philippines"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RJA"
+name = "Royal Jordanian"
+country = "Jordan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RJD"
+name = "Rotana Jet"
+country = "United Arab Emirates"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RKA"
+name = "Air Afrique"
+country = "Ivory Coast"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RLA"
+name = "Airlinair"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RLN"
+name = "Aero Lanka"
+country = "Sri Lanka"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RLU"
+name = "Rusline"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RLX"
+name = "Go2Sky"
+country = "Slovakia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RMK"
+name = "Simrik Airlines"
+country = "Nepal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RNA"
+name = "Nepal Airlines"
+country = "Nepal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RNE"
+name = "Air Salone"
+country = "Sierra Leone"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RNV"
+name = "Armavia"
+country = "Armenia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RNX"
+name = "1Time Airline"
+country = "South Africa"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RNY"
+name = "Rainbow Air US"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RON"
+name = "Nauru Air Corporation"
+country = "Nauru"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ROT"
+name = "Tarom"
+country = "Romania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RPA"
+name = "Republic Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RPB"
+name = "AeroRep"
+country = "Colombia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RPH"
+name = "Republic Express Airlines"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RPO"
+name = "Rainbow Air Polynesia"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RRJ"
+name = "AirRussia"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RSD"
+name = "Russia State Transport"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RSH"
+name = "Air Sahara"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RSI"
+name = "Air Sunshine"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RSJ"
+name = "RusJet"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RSP"
+name = "Jet Suite"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RSR"
+name = "Aero-Service"
+country = "Republic of the Congo"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RSU"
+name = "Aerosur"
+country = "Bolivia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RSY"
+name = "I-Fly"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RTE"
+name = "Aeronorte"
+country = "Portugal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RUE"
+name = "Rainbow Air Euro"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RUN"
+name = "ACT Airlines / myCargo"
+country = "Turkey"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "RUS"
+name = "Cirrus Airlines"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RWD"
+name = "Rwandair Express"
+country = "Rwanda"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RWW"
+name = "Fly Europa"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RWZ"
+name = "Red Wings"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RXA"
+name = "Regional Express"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RXR"
+name = "REXAIR VIRTUEL"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RYA"
+name = "Ryan Air Services"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RYN"
+name = "Ryan International Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RYR"
+name = "Ryanair"
+country = "Ireland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "RZO"
+name = "SATA International"
+country = "Portugal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SAA"
+name = "South African Airways"
+country = "South Africa"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SAE"
+name = "SOCHI AIR EXPRESS"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SAI"
+name = "Shaheen Air International"
+country = "Pakistan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SAL"
+name = "Spike Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SAS"
+name = "Scandinavian Airlines System"
+country = "Sweden"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SAT"
+name = "SATA Air Acores"
+country = "Portugal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SAY"
+name = "ScotAirways"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SBD"
+name = "Snowbird Airlines"
+country = "Finland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SBI"
+name = "S7 Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SBS"
+name = "Seaborne Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SCE"
+name = "Scenic Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SCO"
+name = "Scoot"
+country = "Singapore"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SCW"
+name = "Malmo Aviation"
+country = "Sweden"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SCX"
+name = "Sun Country Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SDI"
+name = "San Dima Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SDM"
+name = "Rossiya-Russian Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SDR"
+name = "City Airline"
+country = "Sweden"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SEA"
+name = "Southeast Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SEH"
+name = "Sky Express"
+country = "Greece"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SEJ"
+name = "Spicejet"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SEN"
+name = "Sevenair"
+country = "Tunisia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SEU"
+name = "XL Airways France"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SEY"
+name = "Air Seychelles"
+country = "Seychelles"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SFJ"
+name = "Star Flyer"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SGG"
+name = "Senegal Airlines"
+country = "Senegal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SGY"
+name = "Skagway Air Service"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SHA"
+name = "Sharp Airlines"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SHD"
+name = "Sahara Airlines"
+country = "Algeria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SIA"
+name = "Singapore Airlines"
+country = "Singapore"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SIB"
+name = "Sibaviatrans"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SIH"
+name = "Skynet Airlines"
+country = "Ireland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SIL"
+name = "Silver Airways"
+country = "United States"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "SJM"
+name = "Svyaz Rossiya"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SJO"
+name = "Spring Airlines Japan"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SJS"
+name = "Southjet"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SJU"
+name = "Skyjet Airlines"
+country = "Uganda"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SJY"
+name = "Sriwijaya Air"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SKU"
+name = "Sky Airline"
+country = "Chile"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SKV"
+name = "Sky Regional"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SKW"
+name = "SkyWest"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SKX"
+name = "Skyways Express"
+country = "Sweden"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SKY"
+name = "Skymark Airlines"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SLC"
+name = "Salsa d\\'Haiti"
+country = "Haiti"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SLI"
+name = "Aerolitoral"
+country = "Mexico"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SLK"
+name = "SilkAir"
+country = "Singapore"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SLM"
+name = "Surinam Airways"
+country = "Suriname"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SMJ"
+name = "Avient Aviation"
+country = "Zimbabwe"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SMW"
+name = "Carpatair Flight Training"
+country = "Romania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SMX"
+name = "Alitalia Express"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SMY"
+name = "Sama Airlines"
+country = "Saudi Arabia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SNB"
+name = "Sterling Airlines"
+country = "Denmark"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SNC"
+name = "Air Cargo Carriers"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SNJ"
+name = "Skynet Asia Airways"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SOA"
+name = "Southern Air Charter"
+country = "Bahamas"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SOL"
+name = "Solomon Airlines"
+country = "Solomon Islands"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SOU"
+name = "Southern Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SOV"
+name = "Saratov Aviation Division"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SOZ"
+name = "Sat Airlines"
+country = "Kazakhstan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SPI"
+name = "South Pacific Island Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SPM"
+name = "Air Saint Pierre"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SQC"
+name = "Singapore Airlines Cargo"
+country = "Singapore"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SQH"
+name = "SeaPort Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SRB"
+name = "Solar Air"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SRH"
+name = "Siem Reap Airways"
+country = "Cambodia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SRN"
+name = "Sprintair"
+country = "Poland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SRQ"
+name = "South East Asian Airlines"
+country = "Philippines"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SRR"
+name = "Star Air"
+country = "Denmark"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "SRY"
+name = "ViaAir"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SSA"
+name = "All America US"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SSV"
+name = "Skyservice Airlines"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "STP"
+name = "STP Airways"
+country = "Sao Tome and Principe"
+source = "OpenFlights"
+
+[[airlines]]
+code = "STU"
+name = "Servicios de Transportes A"
+country = "Argentina"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SUD"
+name = "Sudan Airways"
+country = "Sudan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SUW"
+name = "Interavia Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SVA"
+name = "Saudi Arabian Airlines"
+country = "Saudi Arabia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SVG"
+name = "SVG Air"
+country = "Saint Vincent and the Grenadines"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SVR"
+name = "Ural Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SWA"
+name = "Southwest Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SWD"
+name = "Southern Winds Airlines"
+country = "Argentina"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SWM"
+name = "Sky Angkor Airlines (ZA)"
+country = "Cambodia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SWR"
+name = "Swiss International Air Lines"
+country = "Switzerland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SWU"
+name = "Swiss European Air Lines"
+country = "Switzerland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SWV"
+name = "Swe Fly"
+country = "Sweden"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SXR"
+name = "Sky Express"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SXS"
+name = "SunExpress"
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SYL"
+name = "Aircompany Yakutia"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SYR"
+name = "Syrian Arab Airlines"
+country = "Syrian Arab Republic"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SYX"
+name = "Skywalk Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SZB"
+name = "Aerolineas heredas santa maria"
+country = "Dominican Republic"
+source = "OpenFlights"
+
+[[airlines]]
+code = "SZZ"
+name = "SUR Lineas Aereas"
+country = "Argentina"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TAE"
+name = "TAME"
+country = "Ecuador"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TAH"
+name = "Air Moorea"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TAK"
+name = "Tatarstan Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TAM"
+name = "TAM Brazilian Airlines"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TAN"
+name = "Zanair"
+country = "Tanzania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TAO"
+name = "Aeromar"
+country = "Mexico"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TAP"
+name = "TAP Portugal"
+country = "Portugal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TAR"
+name = "Tunisair"
+country = "Tunisia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TAT"
+name = "Grupo TACA"
+country = "Costa Rica"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TBZ"
+name = "TrasBrasil"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TCF"
+name = "Shuttle America"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TCG"
+name = "Thai Air Cargo"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TCV"
+name = "TACV"
+country = "Portugal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TCW"
+name = "Thomas Cook Airlines"
+country = "Belgium"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TCX"
+name = "Thomas Cook Airlines"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TDK"
+name = "Transavia Denmark"
+country = "Denmark"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TDR"
+name = "Trade Air"
+country = "Croatia"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "TEZ"
+name = "Tez Jet Airlines"
+country = "Kyrgyzstan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TFL"
+name = "Arkefly"
+country = "Netherlands"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TFN"
+name = "Norwegian Aviation College"
+country = "Norway"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TGN"
+name = "Trigana Air Service"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TGW"
+name = "Tiger Airways"
+country = "Singapore"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TGZ"
+name = "Georgian Airways"
+country = "Georgia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "THA"
+name = "Thai Airways International"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "THI"
+name = "TransHolding"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "THK"
+name = "Turk Hava Kurumu Hava Taksi Isletmesi"
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "THS"
+name = "TransBrasil Airlines"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "THT"
+name = "Air Tahiti Nui"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "THY"
+name = "Turkish Airlines"
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TIB"
+name = "TRIP Linhas A"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TIL"
+name = "Tajikistan International Airlines"
+country = "Tajikistan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TJA"
+name = "T.J. Air"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TJT"
+name = "Twin Jet"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TKS"
+name = "Tomsk-Avia"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TLA"
+name = "Translift Airways"
+country = "Ireland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TMA"
+name = "Trans Mediterranean Airlines"
+country = "Lebanon"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TNA"
+name = "TransAsia Airways"
+country = "Taiwan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TNM"
+name = "Tiara Air"
+country = "Aruba"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TNS"
+name = "Transilvania"
+country = "Romania"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TNT"
+name = "TNT Airways"
+country = "Belgium"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "TNU"
+name = "TransNusa Air"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TOK"
+name = "Airlines PNG"
+country = "Papua New Guinea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TOM"
+name = "Thomsonfly"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TOS"
+name = "Tropic Air"
+country = "Belize"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TPA"
+name = "TAMPA"
+country = "Colombia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TRA"
+name = "Transavia Holland"
+country = "Netherlands"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TRK"
+name = "Turkuaz Airlines"
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TRS"
+name = "AirTran Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TSC"
+name = "Air Transat"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TSO"
+name = "Transaero Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TTZ"
+name = "Transair"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TUA"
+name = "Turkmenistan Airlines"
+country = "Turkmenistan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TUI"
+name = "Tuninter"
+country = "Tunisia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TUR"
+name = "ATUR"
+country = "Ecuador"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TUS"
+name = "ABSA - Aerolinhas Brasileiras"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TVF"
+name = "Transavia France"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TVJ"
+name = "Thai Vietjet Air"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TVS"
+name = "Travel Service"
+country = "Czech Republic"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TWB"
+name = "Tway Airlines"
+country = "South Korea"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TWD"
+name = "Turkish Wings Domestic"
+country = "Turkey"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TWN"
+name = "Avialeasing Aviation Company"
+country = "Uzbekistan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TXW"
+name = "Texas Wings"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TYR"
+name = "Tyrolean Airways"
+country = "Austria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "TYS"
+name = "TransHolding System"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UAC"
+name = "United Air Charters"
+country = "Zimbabwe"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UAE"
+name = "Emirates"
+country = "United Arab Emirates"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UAL"
+name = "United Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UAT"
+name = "Ukraine Atlantic"
+country = "Ukraine"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UAY"
+name = "University of Birmingham Air Squadron (RAF)"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UBA"
+name = "Myanma Airways"
+country = "Myanmar"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UBD"
+name = "United Airways"
+country = "Bangladesh"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UBG"
+name = "US-Bangla Airlines"
+country = "Bangladesh"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UCA"
+name = "CommutAir"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UDC"
+name = "DonbassAero"
+country = "Ukraine"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UDN"
+name = "Dniproavia"
+country = "Ukraine"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UGX"
+name = "East African"
+country = "Uganda"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UIA"
+name = "Uni Air"
+country = "Taiwan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UJX"
+name = "AtlasGlobal Ukraine"
+country = "Ukraine"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UKM"
+name = "UM Airlines"
+country = "Ukraine"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UMK"
+name = "Yuzhmashavia"
+country = "Ukraine"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UPA"
+name = "Air Foyle"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UPS"
+name = "UPS Airlines"
+country = "United States"
+source = "Curated cargo/freighter operator"
+
+[[airlines]]
+code = "URN"
+name = "Turan Air"
+country = "Azerbaijan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "USA"
+name = "US Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "USH"
+name = "US Helicopter"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UTA"
+name = "UTair Aviation"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UTY"
+name = "Alliance Airlines"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UWW"
+name = "LSM International"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "UZB"
+name = "Uzbekistan Airways"
+country = "Uzbekistan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VAS"
+name = "ATRAN Cargo Airlines"
+country = "Russian Federation"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VAX"
+name = "V Air"
+country = "Taiwan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VBW"
+name = "Air Burkina"
+country = "Burkina Faso"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VCV"
+name = "Conviasa"
+country = "Venezuela"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VDA"
+name = "Volga-Dnepr Airlines"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VEX"
+name = "Virgin Express"
+country = "Belgium"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VFC"
+name = "Vasco Air"
+country = "Vietnam"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VGN"
+name = "Virgin Nigeria Airways"
+country = "Nigeria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VIA"
+name = "VIA Líneas Aéreas"
+country = "Argentina"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VIM"
+name = "Air VIA"
+country = "Bulgaria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VIR"
+name = "Virgin Atlantic Airways"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VIS"
+name = "Vision Air International"
+country = "Pakistan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VJC"
+name = "VietJet Air"
+country = "Vietnam"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VKH"
+name = "Viking Hellas"
+country = "Greece"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VKJ"
+name = "VickJet"
+country = "France"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VLE"
+name = "Volare Airlines"
+country = "Italy"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VLG"
+name = "Vueling Airlines"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VLK"
+name = "Vladivostok Air"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VLM"
+name = "VLM Airlines"
+country = "Belgium"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VLO"
+name = "Varig Log"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VLU"
+name = "Valuair"
+country = "Singapore"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VNP"
+name = "Virgin Pacific"
+country = "Fiji"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VOE"
+name = "VOLOTEA Airways"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VOI"
+name = "Volaris"
+country = "Mexico"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VOO"
+name = "Volotea"
+country = "Spain"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VOZ"
+name = "Virgin Australia"
+country = "Australia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VQI"
+name = "Flyme (VP)"
+country = "Maldives"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VRD"
+name = "Virgin America"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VRN"
+name = "VRG Linhas Aereas"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VSP"
+name = "VASP"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VSV"
+name = "Scat Air"
+country = "Kazakhstan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VTA"
+name = "Air Tahiti"
+country = "French Polynesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VTI"
+name = "Air Vistara"
+country = "India"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VUE"
+name = "AD Aviation"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VUN"
+name = "Air Ivoire"
+country = "Ivory Coast"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VVC"
+name = "VivaColombia"
+country = "Colombia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VVM"
+name = "Viva Macau"
+country = "Macao"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VVN"
+name = "88"
+country = "Cyprus"
+source = "OpenFlights"
+
+[[airlines]]
+code = "VWA"
+name = "Virginwings"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WAJ"
+name = "AirAsia Japan"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WAL"
+name = "Western Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WAU"
+name = "Wizz Air Ukraine"
+country = "Ukraine"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WBA"
+name = "Finncomm Airlines"
+country = "Finland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WEB"
+name = "WebJet Linhas A"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WEN"
+name = "WestJet Encore"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WER"
+name = "AeroWorld"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WFX"
+name = "Westfalia Express VA"
+country = "Germany"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WIF"
+name = "Widerøe"
+country = "Norway"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WJA"
+name = "WestJet"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WLC"
+name = "Welcome Air"
+country = "Austria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WOA"
+name = "World Airways"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WON"
+name = "Wings Air"
+country = "Indonesia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WOW"
+name = "Air Southwest"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WRC"
+name = "Wind Rose Aviation"
+country = "Ukraine"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WSS"
+name = "World Scale Airlines"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WTA"
+name = "Africa West"
+country = "Togo"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WTJ"
+name = "Whitejets"
+country = "Brazil"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WVL"
+name = "Wizz Air Hungary"
+country = "Bulgaria"
+source = "OpenFlights"
+
+[[airlines]]
+code = "WZZ"
+name = "Wizz Air"
+country = "Hungary"
+source = "OpenFlights"
+
+[[airlines]]
+code = "XAN"
+name = "Southjet cargo"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "XAU"
+name = "XAIR USA"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "XAX"
+name = "AirAsia X"
+country = "Malaysia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "XBM"
+name = "CBM America"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "XEL"
+name = "Excel Charter"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "XLA"
+name = "Excel Airways"
+country = "United Kingdom"
+source = "OpenFlights"
+
+[[airlines]]
+code = "XOJ"
+name = "XOJET"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "XPT"
+name = "XPTO"
+country = "Portugal"
+source = "OpenFlights"
+
+[[airlines]]
+code = "XSR"
+name = "Executive AirShare"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "YCC"
+name = "Ciel Canadien"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "YCP"
+name = "Canadian National Airways"
+country = "Canada"
+source = "OpenFlights"
+
+[[airlines]]
+code = "YEL"
+name = "Yellowtail"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "YEP"
+name = "YES Airways"
+country = "Poland"
+source = "OpenFlights"
+
+[[airlines]]
+code = "YZZ"
+name = "LSM AIRLINES"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ZCS"
+name = "Southjet connect"
+country = "United States"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ZNA"
+name = "Zenith International Airline"
+country = "Thailand"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ZTF"
+name = "Mongolian International Air Lines"
+country = "Mongolia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ZTT"
+name = "ZABAIKAL AIRLINES"
+country = "Russia"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ZXY"
+name = "Japan Regio"
+country = "Japan"
+source = "OpenFlights"
+
+[[airlines]]
+code = "ZZZ"
+name = "Zabaykalskii Airlines"
+country = "Russia"
+source = "OpenFlights"
