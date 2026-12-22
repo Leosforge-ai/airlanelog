@@ -1,6 +1,6 @@
 # Data sources and attribution
 
-M0 installs OpenAP as a dependency. No data loaders exist yet. All licence
+M1 streams adsb.lol tracks. The reference loaders are still planned. All licence
 summaries, retrieval details and proposed credits below are **unverified**
 against official documents, including the exclusion reasons. Before use,
 check the exact release and terms, record the version, retrieval date and
@@ -8,11 +8,27 @@ checksum, and replace provisional credits with the required wording. Keep
 credits visible with exports and published data. Refer public ODbL database
 releases to H-01 for share-alike review.
 
-## Planned inputs and references
+## M1 seed lists
+
+[traces.py](../src/airlanelog/traces.py) contains the versioned `seed-1`
+lists. Both are manually selected subsets of the local sizing spike
+(`9814452`, `spike/ingest.py`, `TYPES_TEXT` and `OPS_TEXT`). The 23 types
+cover selected Airbus and Boeing airliners and freighter variants plus
+MD11. The 12 airline prefixes cover selected passenger and cargo operators
+named alongside the list. A type alone cannot establish commercial use.
+
+These seeds were reviewed against the spike code only. No OpenFlights
+extract or official ICAO directory was imported or verified. The original
+upstream provenance of the spike lists remains unverified. Missing entries
+produce deliberate false negatives. M3 must verify the types, operators,
+licensing and attribution before expanding coverage. Change the filter
+version whenever admission rules or lists change.
+
+## Inputs and references
 
 | Source | Used for | Licence | Required credit (provisional) | Retrieval | Status |
 | --- | --- | --- | --- | --- | --- |
-| [adsb.lol globe_history](https://github.com/adsblol/globe_history_2026) | Primary commercial tracks | [ODbL-1.0](https://opendatacommons.org/licenses/odbl/1-0/) | Flight tracks derived from adsb.lol, licensed under ODbL-1.0. | Stream preferred daily split tar releases in memory. Never store raw days. | Planned, unverified |
+| [adsb.lol globe_history](https://github.com/adsblol/globe_history_2026) | Primary commercial tracks | [ODbL-1.0](https://opendatacommons.org/licenses/odbl/1-0/) | Flight tracks derived from adsb.lol, licensed under ODbL-1.0. | Stream the specified split tar release over HTTPS or read existing local parts in order. Never store raw days. | M1 reader, terms unverified |
 | [OpenAP 2.6.2](https://pypi.org/project/openap/2.6.2/) | Fuel flow | Code LGPL-3.0, data folder GPL-3.0 | OpenAP 2.6.2. Preserve upstream copyright and licence notices. | Install from PyPI via uv. Import only in the future fuel module. Never copy upstream code or data into the repository. | Locked, terms unverified |
 | [DESNZ / DEFRA conversion factors](https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting) | Isolated fallback and comparison | OGL-UK-3.0 | Contains public sector information licensed under the Open Government Licence v3.0. | Download annual flat-format XLSX from GOV.UK and verify revision and row references. | Planned, unverified |
 | [GLEC Framework](https://www.smartfreightcentre.org/) | Methodology reference | Publisher copyright, cite only | Smart Freight Centre, GLEC Framework v3.3, relevant section. | Consult official PDF and crosswalk visually. Never republish tables. | Reference, unverified |
@@ -31,7 +47,7 @@ that require missing inputs.
 | Source | Used for | Licence | Required credit (provisional) | Retrieval | Status |
 | --- | --- | --- | --- | --- | --- |
 | ICAO Doc 8643, Aircraft Type Designators | Validate `doc8643_typecode` | ICAO terms pending | ICAO, Doc 8643, edition. | Consult official type designator directory. | Unverified |
-| Project commercial type list | Pre-Bronze type allowlist | Project rules, upstream rights pending | AirLaneLog, list version and supporting sources. | Manually review Doc 8643 types against manufacturer aircraft specifications and documented airline fleet use. Record evidence per inclusion. | Planned, unverified |
+| Project commercial type list | Pre-Bronze type allowlist | Project rules, upstream rights pending | AirLaneLog, list version and supporting sources. | Manually review Doc 8643 types against manufacturer aircraft specifications and documented airline fleet use. Record evidence per inclusion. | M1 seed, unverified |
 | Manufacturer aircraft specifications | Check commercial type and `mtow_kg` by variant | Manufacturer terms pending | Manufacturer, model, document revision and page. | Consult official planning manuals and compare with OpenAP aircraft parameters in the fuel module. | Unverified |
 | Airline fleet publications and seat maps | Validate commercial use, `seats_installed` and cabin mix | Airline terms pending | Airline, aircraft configuration, publication date. | Consult operator fleet pages and configuration charts. Require a verified configuration match for installed seats. | Unverified |
 | Airline traffic reports and official aviation statistics | Passenger and cargo priors in `dim_load_prior` | Report-specific terms pending | Publisher, report, period and table. | Review aggregate traffic and capacity releases for matching routes, seasons and aircraft roles. | Selection pending, unverified |
