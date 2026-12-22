@@ -5,6 +5,7 @@ Fixtures under ``tests/fixtures/`` are tiny public-domain/ODbL excerpts
 personal, protected or per-airframe data is used anywhere here.
 """
 
+import tomllib
 from pathlib import Path
 
 import duckdb
@@ -56,85 +57,116 @@ def test_airports_load_into_dimension_with_sentinel(db):
     ).fetchone() == ("LHR", "GB", 83.0)
     # Reload is idempotent.
     load.load_airports(db, FIXTURES / "airports_excerpt.csv")
-    assert db.execute("SELECT count(*) FROM silver_star.dim_airport").fetchone() == (13,)
+    assert db.execute("SELECT count(*) FROM silver_star.dim_airport").fetchone() == (
+        13,
+    )
 
 
-# --- Curated type list and OpenAP coverage -------------------------------
+SEEDS = Path(__file__).parents[1] / "src/airlanelog/seeds"
+REFERENCE = Path(__file__).parents[1] / "data/reference"
 
 
-def test_type_list_has_provenance_and_covers_openap():
-    from airlanelog.reference import OPENAP_TYPES, load_types
+def test_types_are_commercial_independent_of_fuel_models():
+    from airlanelog.reference import load_types
 
     codes, rows, ref = load_types()
-    assert len(codes) == len(rows) == 149
-    assert {"A320", "B738", "A359", "B77W", "MD11"} <= set(codes)
-    for row in rows:
-        assert row["code"] and row["name"] and row["role"] and row["source"]
-    # Every OpenAP 2.6.2 supported type is present.
-    assert OPENAP_TYPES <= set(codes)
+    assert len(codes) == len(rows) == 97
+    assert {
+        "A320",
+        "B738",
+        "A359",
+        "B77W",
+        "MD11",
+        "MD82",
+        "MD83",
+        "MD88",
+        "B732",
+    } <= set(codes)
+    assert all(
+        r["source"]
+        and r["name"]
+        and r["role"] in {"PAX", "REGIONAL", "FREIGHTER", "PAX_FREIGHTER"}
+        for r in rows
+    )
     assert len(ref["sha256"]) == 64
 
 
-def test_openap_types_match_installed_openap_data():
-    """Assert the allowlist covers the installed OpenAP model files.
-
-    The data directory is located via ``sysconfig`` so the test never
-    imports the OpenAP package (only the future fuel module may).
-    """
-    import sysconfig
-
-    from airlanelog.reference import OPENAP_TYPES
-
-    data = Path(sysconfig.get_paths()["purelib"]) / "openap" / "data" / "aircraft"
-    models = {p.name[:-4].upper() for p in data.glob("*.yml")}
-    assert models
-    assert models <= OPENAP_TYPES
+def test_airlines_require_a_selected_identity():
+    raw = (FIXTURES / "airlines_excerpt.dat").read_bytes()
+    assert {d.code for d in airlines.load_openflights(raw)} == {
+        "BAW",
+        "DLH",
+        "AFR",
+        "UAL",
+    }
+    assert not airlines.load_openflights(
+        raw.replace(b"Lufthansa,", b"Other,").splitlines()[2]
+    )
 
 
-# --- Airline designators -------------------------------------------------
+def test_curated_cargo_evidence():
+    rows = tomllib.loads((SEEDS / "cargo_operators.toml").read_text())["airlines"]
+    assert {d.code for d in airlines.load_curated()} == {
+        "ICV",
+        "TAY",
+        "DHK",
+        "FDX",
+        "UPS",
+        "GTI",
+        "CLX",
+        "BOX",
+        "GEC",
+    }
+    assert all(
+        r["source"].startswith("https://www.faa.gov/")
+        and r["cargo_source"].startswith("https://")
+        and r["checked"]
+        and r["reason"]
+        for r in rows
+    )
 
 
-def test_airlines_fixture_filters_active_with_icao_code():
-    rows = airlines.load_openflights((FIXTURES / "airlines_excerpt.dat").read_bytes())
-    codes = {d.code for d in rows}
-    assert {"BAW", "DLH", "AFR", "UAL", "GEC", "SQC"} <= codes
-    # Inactive airline and non-ICAO designator are excluded.
-    assert "TNT" not in codes
-    assert all(len(d.code) == 3 for d in rows)
-
-
-def test_curated_cargo_list_is_reviewed():
-    curated = airlines.load_curated()
-    codes = {d.code for d in curated}
-    assert {"FDX", "UPS", "GTI", "CLX"} <= codes
-    for d in curated:
-        assert d.name and d.source
-
-
-def test_merged_allowlist_matches_committed_file():
-    merged = airlines.merge(
-        airlines.load_openflights((FIXTURES / "airlines_excerpt.dat").read_bytes()),
-        airlines.load_curated(),
+def test_deny_list_applies_after_merging():
+    denied = airlines.exclusions()
+    assert {
+        "AIO",
+        "IAM",
+        "RSD",
+        "DME",
+        "EJA",
+        "XSR",
+        "XOJ",
+        "DEA",
+        "BZD",
+        "CEO",
+        "BIH",
+        "SMW",
+        "NWA",
+    } <= denied
+    assert not airlines.merge(
+        [airlines.Designator(c, "fixture", "", "test") for c in denied]
     )
     codes, ref = airlines.load_allowlist()
-    assert ref["version"] == "m3-1"
-    # The committed allowlist is a superset of any small excerpt merge.
-    assert {d.code for d in merged} <= set(codes)
-    assert len(codes) == 1049
+    assert not set(codes) & denied
+    assert len(codes) == 144
+    assert ref["version"] == airlines.SEED_VERSION
 
 
-def test_allowlist_is_replaceable_without_code_change(tmp_path):
-    dest = tmp_path / "airlines.dat"
-    dest.write_bytes((FIXTURES / "airlines_excerpt.dat").read_bytes())
-    result = airlines.build_openflights_list(dest)
-    assert result["version"] == airlines.SEED_VERSION
-    assert len(result["sha256"]) == 64
-    # The rebuilt blob parses and contains curated cargo rows too.
-    import tomllib
-
+def test_build_from_excerpt():
+    result = airlines.build_openflights_list(FIXTURES / "airlines_excerpt.dat")
     data = tomllib.loads(result["blob"].decode())
-    assert "GEC" in data["codes"]
-    assert "FDX" in data["codes"]
+    assert {"BAW", "DLH", "GEC", "FDX"} <= set(data["codes"])
+    assert "SQC" not in data["codes"]
+
+
+@pytest.mark.skipif(
+    not (REFERENCE / "airlines.dat").exists(), reason="optional OpenFlights snapshot"
+)
+def test_full_build_is_reproducible():
+    assert (
+        airlines.build_openflights_list(REFERENCE / "airlines.dat")["blob"]
+        == (SEEDS / "designators.toml").read_bytes()
+    )
 
 
 # --- Aircraft type registry ----------------------------------------------
@@ -143,9 +175,9 @@ def test_allowlist_is_replaceable_without_code_change(tmp_path):
 def test_registry_covers_all_types_and_flags_unverified():
     entries, ref = aircraft.load_registry()
     aircraft.validate_coverage()
-    assert ref["version"] == "m3-1"
+    assert ref["version"] == "m3-2"
     assert entries["A20N"].seats == 194
-    assert entries["A20N"].seat_verified is True
+    assert all(not e.seat_verified and not e.mtow_verified for e in entries.values())
     # A type with no public prior stays NULL and flagged.
     unverified = [e for e in entries.values() if e.seats is None]
     assert unverified, "expected some types without a seat prior"

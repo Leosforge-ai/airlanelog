@@ -12,26 +12,6 @@ from __future__ import annotations
 import tomllib
 from importlib.resources import files
 
-# Every OpenAP 2.6.2 aircraft model file, lower-cased to ICAO designators.
-# OpenAP is the same tool the fuel module will use, so an allowlist that
-# cannot resolve an OpenAP model would silently drop fuel support. The set
-# is asserted in tests against the installed OpenAP data directory.
-OPENAP_TYPES = frozenset(
-    c.upper()
-    for c in (
-        "a19n", "a20n", "a21n", "a318", "a319", "a320", "a321", "a332",
-        "a333", "a343", "a359", "a388", "b37m", "b38m", "b39m", "b3xm",
-        "b734", "b737", "b738", "b739", "b744", "b748", "b752", "b763",
-        "b772", "b773", "b77w", "b788", "b789", "c550", "crj9", "e145",
-        "e170", "e190", "e195", "e75l", "glf6",
-    )
-)
-
-
-def _load(path):
-    raw = path.read_bytes()
-    return tomllib.loads(raw.decode())
-
 
 def load_types():
     """Return ``(codes, rows, ref)`` for the curated type list.
@@ -54,9 +34,11 @@ def load_types():
         raise ValueError("type rows do not match codes")
     if {row["code"] for row in rows} != set(codes):
         raise ValueError("type rows do not cover codes")
-    missing = OPENAP_TYPES - set(codes)
-    if missing:
-        raise ValueError(f"OpenAP types missing from allowlist: {sorted(missing)}")
+    if any(
+        row["role"] not in {"PAX", "PAX_FREIGHTER", "FREIGHTER", "REGIONAL"}
+        for row in rows
+    ):
+        raise ValueError("non-commercial aircraft role")
     ref = {
         "version": data["version"],
         "sha256": hashlib.sha256(raw).hexdigest(),

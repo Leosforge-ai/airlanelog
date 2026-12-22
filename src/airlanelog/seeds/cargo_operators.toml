@@ -1,201 +1,83 @@
-version = "m3-1"
-source = "Reviewed cargo and freighter-conversion operators, including dedicated freight airlines and cargo arms. Each row states why it is kept; no external extract is imported here."
-codes = ["AAH", "ABD", "ABR", "ADB", "BCS", "BOX", "CAO", "CKK", "CKS", "CLX", "CWC", "CYZ", "DHL", "ETD", "FDX", "GEC", "GSS", "GTI", "KAL", "MNB", "MPH", "MSA", "MSC", "NCA", "PAC", "QAC", "RUN", "SIL", "SQC", "SRR", "TDR", "TNT", "UPS"]
-
-[[airlines]]
-code = "AAH"
-name = "Aloha Air Cargo"
-country = "United States"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "ABD"
-name = "Air Atlanta Icelandic"
-country = "Iceland"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "ABR"
-name = "ASL Airlines Ireland"
-country = "Ireland"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "ADB"
-name = "Antonov Airlines"
-country = "Ukraine"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "BCS"
-name = "DHL Aviation / European Air Transport"
-country = "Belgium"
-source = "Curated cargo/freighter operator"
+version = "m3-2"
 
 [[airlines]]
 code = "BOX"
 name = "AeroLogic"
 country = "Germany"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "CAO"
-name = "Air China Cargo"
-country = "China"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "CKK"
-name = "China Cargo Airlines"
-country = "China"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "CKS"
-name = "Kalitta Air"
-country = "United States"
-source = "Curated cargo/freighter operator"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://aerologic.aero/"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
 
 [[airlines]]
 code = "CLX"
-name = "Cargolux"
+name = "Cargolux Airlines International"
 country = "Luxembourg"
-source = "Curated cargo/freighter operator"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://www.cargolux.com/Network/"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
 
 [[airlines]]
-code = "CWC"
-name = "Cargolux Italia"
-country = "Italy"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "CYZ"
-name = "China Postal Airlines"
-country = "China"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "DHL"
-name = "DHL Air"
+code = "DHK"
+name = "DHL Air (UK)"
 country = "United Kingdom"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "ETD"
-name = "Etihad Cargo"
-country = "United Arab Emirates"
-source = "Curated cargo/freighter operator"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://www.dhl.com/content/dam/dhl/local/gb/core/documents/pdf/gb-dhl-express-gb-gender-pay-gap-report-2023.pdf#page=4"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
 
 [[airlines]]
 code = "FDX"
-name = "FedEx Express"
+name = "Federal Express"
 country = "United States"
-source = "Curated cargo/freighter operator"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://flymemphis.com/properties-and-cargo/"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
 
 [[airlines]]
 code = "GEC"
 name = "Lufthansa Cargo"
 country = "Germany"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "GSS"
-name = "Global Supply Systems"
-country = "United Kingdom"
-source = "Curated cargo/freighter operator"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://www.lufthansa-cargo.com/en/fleet-ulds/fleet"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
 
 [[airlines]]
 code = "GTI"
 name = "Atlas Air"
 country = "United States"
-source = "Curated cargo/freighter operator"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://www.atlasair.com/cargo-services/our-cargo-fleet/"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
 
 [[airlines]]
-code = "KAL"
-name = "Korean Air Cargo"
-country = "South Korea"
-source = "Curated cargo/freighter operator"
+code = "ICV"
+name = "Cargolux Italia"
+country = "Italy"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://www.cargolux-italia.com/"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
 
 [[airlines]]
-code = "MNB"
-name = "MNG Airlines"
-country = "Turkey"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "MPH"
-name = "Martinair Cargo"
-country = "Netherlands"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "MSA"
-name = "Postal Air Cargo"
-country = "China"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "MSC"
-name = "Air Cairo"
-country = "Egypt"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "NCA"
-name = "Nippon Cargo Airlines"
-country = "Japan"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "PAC"
-name = "Polar Air Cargo"
-country = "United States"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "QAC"
-name = "Qatar Airways Cargo"
-country = "Qatar"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "RUN"
-name = "ACT Airlines / myCargo"
-country = "Turkey"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "SIL"
-name = "Silver Airways"
-country = "United States"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "SQC"
-name = "Singapore Airlines Cargo"
-country = "Singapore"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "SRR"
-name = "Star Air"
-country = "Denmark"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "TDR"
-name = "Trade Air"
-country = "Croatia"
-source = "Curated cargo/freighter operator"
-
-[[airlines]]
-code = "TNT"
-name = "TNT Airways"
+code = "TAY"
+name = "ASL Airlines Belgium"
 country = "Belgium"
-source = "Curated cargo/freighter operator"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://aslaviationholdings.com/companies/asl-airlines-belgium/"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
 
 [[airlines]]
 code = "UPS"
-name = "UPS Airlines"
+name = "United Parcel Service"
 country = "United States"
-source = "Curated cargo/freighter operator"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+cargo_source = "https://about.ups.com/us/en/our-stories/customer-first/ai-is-moving-fast--its-supply-chain-has-to-move-faster-.html"
+checked = 2026-12-22
+reason = "Operator of commercial freighter services"
+

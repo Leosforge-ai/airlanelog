@@ -1,10 +1,7 @@
 """Field projection and whole-trace admission. Nothing here performs I/O."""
 
-import hashlib
 import re
-import tomllib
 from functools import reduce
-from importlib.resources import files
 from operator import or_
 from typing import Annotated
 
@@ -12,28 +9,12 @@ import msgspec
 import polars as pl
 
 
-def _seed(name, pattern):
-    raw = files("airlanelog").joinpath("seeds", name + ".toml").read_bytes()
-    seed = tomllib.loads(raw.decode())
-    codes = seed["codes"]
-    if not (
-        seed["source"]
-        and seed["version"]
-        and isinstance(codes, list)
-        and codes
-        and len(set(codes)) == len(codes)
-        and all(re.fullmatch(pattern, code) for code in codes)
-    ):
-        raise ValueError(f"invalid {name} seed")
-    return tuple(codes), {
-        "version": seed["version"],
-        "sha256": hashlib.sha256(raw).hexdigest(),
-    }
+from .reference import load_types
+from .reference.airlines import load_allowlist
 
-
-FILTER_VERSION = "2"
-TYPES, TYPE_REF = _seed("types", r"[A-Z0-9]{2,4}")
-DESIGNATORS, DESIGNATOR_REF = _seed("designators", r"[A-Z]{3}")
+FILTER_VERSION = "3"
+TYPES, _, TYPE_REF = load_types()
+DESIGNATORS, DESIGNATOR_REF = load_allowlist()
 
 
 # Bound numeric fields before batching so one malformed record cannot

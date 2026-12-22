@@ -7,8 +7,7 @@ flagged ``seat_prior_verified = FALSE`` / ``mtow_prior_verified = FALSE``.
 
 The priors committed in ``seeds/aircraft_registry.toml`` were taken from
 the OpenAP 2.6.2 aircraft parameter files (LGPL-3.0 code / GPL-3.0 data,
-used here as a read-only reference) and cross-checked against manufacturer
-type characteristics. Never the OpenSky database and never tar1090-db.
+treated as unverified model priors pending H-02 review). Never the OpenSky database and never tar1090-db.
 """
 
 from __future__ import annotations
@@ -58,6 +57,6 @@ def validate_coverage() -> None:
     """Every allowlisted type must have a registry row (possibly all-NULL)."""
     codes, _rows, _ref = load_types()
     registry, _ = load_registry()
-    missing = set(codes) - set(registry)
+    missing = set(codes) ^ set(registry)
     if missing:
-        raise ValueError(f"registry missing allowlisted types: {sorted(missing)}")
+        raise ValueError(f"registry and allowlist differ: {sorted(missing)}")

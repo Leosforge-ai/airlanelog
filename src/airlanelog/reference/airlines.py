@@ -1,35 +1,17 @@
-"""Airline designator loaders for the pre-Bronze callsign allowlist.
-
-Two sources feed the list:
-
-* OpenFlights ``airlines.dat`` (ODbL-1.0). We keep only airlines marked
-  active whose ICAO designator is three upper-case letters. The file
-  carries no reliable passenger/cargo flag, so the filter is "active and
-  has a valid ICAO designator"; a documented name pattern is recorded but
-  not used to drop rows, because cargo carriers are wanted too.
-* A small reviewed list of cargo and freighter-conversion operators that
-  OpenFlights either omits or marks inactive, held in
-  ``seeds/designators.toml`` next to the M2 seed.
-
-The loader writes a replaceable allowlist file (TOML) so a new OpenFlights
-extract can be swapped in without code changes, and it returns the same
-version/sha256 record shape the M2 run manifest stores.
-"""
-
-from __future__ import annotations
+"""Fail-closed commercial callsign admission from pinned operator identities."""
 
 import csv
 import hashlib
 import io
+import json
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from importlib.resources import files
+from pathlib import Path
 
 ICAO_PATTERN = re.compile(r"[A-Z]{3}")
-SEED_VERSION = "m3-1"
-# OpenFlights columns: Airline ID, Name, Alias, IATA, ICAO, Callsign, Country, Active.
-OPENFLIGHTS_COLUMNS = 8
+SEED_VERSION = "m3-2"
 
 
 @dataclass(frozen=True)
@@ -40,77 +22,99 @@ class Designator:
     source: str
 
 
+def _seed(name):
+    return tomllib.loads(
+        files("airlanelog")
+        .joinpath("seeds", name + ".toml")
+        .read_text(encoding="utf-8")
+    )
+
+
+def exclusions() -> set[str]:
+    rows = _seed("designator_exclusions")["exclusions"]
+    if not all(
+        r["reason"] and r["source"] and ICAO_PATTERN.fullmatch(r["code"]) for r in rows
+    ):
+        raise ValueError("invalid designator exclusion")
+    return {r["code"] for r in rows}
+
+
 def load_openflights(raw: bytes) -> list[Designator]:
-    """Filter airlines.dat to active airlines with a valid ICAO designator."""
-    text = raw.decode("utf-8", errors="replace")
-    reader = csv.reader(io.StringIO(text))
-    out: dict[str, Designator] = {}
-    for row in reader:
-        if len(row) < OPENFLIGHTS_COLUMNS:
+    """Only approved passenger code/name pairs can survive the active-code filter."""
+    wanted = _seed("passenger_operators")["operators"]
+    out = {}
+    for row in csv.reader(io.StringIO(raw.decode("utf-8"))):
+        if len(row) != 8 or row[7].strip() != "Y":
             continue
-        _airline_id, name, _alias, _iata, icao, _callsign, country, active = row[:8]
-        if active.strip().upper() != "Y":
-            continue
-        code = (icao or "").strip().upper()
-        if not ICAO_PATTERN.fullmatch(code):
-            continue
-        if code in out:
-            continue
-        out[code] = Designator(code, name.strip(), country.strip(), "OpenFlights")
+        code, name = row[4].strip(), row[1].strip()
+        if ICAO_PATTERN.fullmatch(code) and wanted.get(code) == name:
+            out[code] = Designator(
+                code, name, row[6].strip(), "OpenFlights / passenger_operators.toml"
+            )
     return list(out.values())
 
 
 def load_curated() -> list[Designator]:
-    """Reviewed cargo and freighter-conversion operators kept in the repo."""
-    raw = files("airlanelog").joinpath("seeds", "cargo_operators.toml").read_bytes()
-    data = tomllib.loads(raw.decode())
-    return [
-        Designator(r["code"].upper(), r["name"], r.get("country", ""), r.get("source", "curated"))
-        for r in data["airlines"]
-    ]
-
-
-def load_allowlist() -> tuple[tuple[str, ...], dict]:
-    """Read the replaceable allowlist file the M2 filter consumes."""
-    raw = files("airlanelog").joinpath("seeds", "designators.toml").read_bytes()
-    data = tomllib.loads(raw.decode())
-    codes = tuple(data["codes"])
-    if len(set(codes)) != len(codes):
-        raise ValueError("duplicate airline designator")
-    return codes, {"version": data["version"], "sha256": hashlib.sha256(raw).hexdigest()}
+    operators = []
+    for r in _seed("cargo_operators")["airlines"]:
+        if not (
+            ICAO_PATTERN.fullmatch(r["code"])
+            and r["source"]
+            and r["cargo_source"]
+            and r["checked"]
+            and r["reason"]
+        ):
+            raise ValueError("incomplete cargo evidence")
+        operators.append(
+            Designator(r["code"], r["name"], r["country"], "cargo_operators.toml")
+        )
+    return operators
 
 
 def merge(*lists: list[Designator]) -> list[Designator]:
-    """Union by code, OpenFlights first, curated entries fill gaps."""
-    merged: dict[str, Designator] = {}
-    for group in lists:
-        for item in group:
-            merged.setdefault(item.code, item)
-    return [merged[code] for code in sorted(merged)]
+    """Apply the deny list last, even to manually supplied additions."""
+    merged = {d.code: d for group in lists for d in group}
+    return [merged[k] for k in sorted(merged.keys() - exclusions())]
 
 
-def build_openflights_list(dest) -> dict:
-    """Write a replaceable allowlist TOML from a local airlines.dat and return its ref."""
-    from pathlib import Path
+def load_allowlist() -> tuple[tuple[str, ...], dict]:
+    raw = files("airlanelog").joinpath("seeds", "designators.toml").read_bytes()
+    data = tomllib.loads(raw.decode())
+    codes = tuple(data["codes"])
+    approved = _seed("passenger_operators")["operators"] | {
+        d.code: d.name for d in load_curated()
+    }
+    if not codes or len(set(codes)) != len(codes) or set(codes) & exclusions():
+        raise ValueError("empty, duplicate or excluded airline designator")
+    if [r["code"] for r in data["airlines"]] != list(codes) or any(
+        approved.get(r["code"]) != r["name"] for r in data["airlines"]
+    ):
+        raise ValueError("unreviewed operator identity")
+    return codes, {
+        "version": data["version"],
+        "sha256": hashlib.sha256(raw).hexdigest(),
+    }
 
-    path = Path(dest)
-    merged = merge(load_openflights(path.read_bytes()), load_curated())
+
+def build_openflights_list(source: Path) -> dict:
+    """Return deterministic TOML bytes from a local OpenFlights snapshot and packaged decisions."""
+    raw = Path(source).read_bytes()
+    merged = merge(load_openflights(raw), load_curated())
     lines = [
         f'version = "{SEED_VERSION}"',
-        (
-            'source = "OpenFlights airlines.dat (ODbL-1.0) active ICAO designators '
-            'plus a reviewed cargo/freighter-conversion list. See '
-            'docs/DATA_SOURCES.md."'
-        ),
-        "codes = [{}]".format(", ".join(f'"{d.code}"' for d in merged)),
-        "",
+        'source = "OpenFlights (ODbL-1.0), passenger and cargo selections minus exclusions. Owner review pending."',
+        f'openflights_sha256 = "{hashlib.sha256(raw).hexdigest()}"',
+        "codes = " + json.dumps([d.code for d in merged]),
     ]
-    for d in merged:
-        lines.append("[[airlines]]")
-        lines.append(f'code = "{d.code}"')
-        lines.append('name = "{}"'.format(d.name.replace('"', '\\"')))
-        lines.append('country = "{}"'.format(d.country.replace('"', '\\"')))
-        lines.append('source = "{}"'.format(d.source.replace('"', '\\"')))
-        lines.append("")
-    blob = "\n".join(lines).encode()
-    return {"version": SEED_VERSION, "sha256": hashlib.sha256(blob).hexdigest(), "blob": blob}
+    for item in merged:
+        lines.extend(["", "[[airlines]]"])
+        lines.extend(
+            f"{k} = {json.dumps(v, ensure_ascii=False)}"
+            for k, v in asdict(item).items()
+        )
+    blob = ("\n".join(lines) + "\n").encode()
+    return {
+        "version": SEED_VERSION,
+        "sha256": hashlib.sha256(blob).hexdigest(),
+        "blob": blob,
+    }
