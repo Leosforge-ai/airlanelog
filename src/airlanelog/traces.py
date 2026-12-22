@@ -8,7 +8,6 @@ from typing import Annotated
 import msgspec
 import polars as pl
 
-
 from .reference import load_types
 from .reference.airlines import load_allowlist
 

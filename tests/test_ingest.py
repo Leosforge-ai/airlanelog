@@ -357,16 +357,97 @@ def test_manifest_contract(entries, tmp_path):
 
 
 def test_business_state_and_non_airline_traces_never_pass(tmp_path):
-    types = (
-        "BE40 C25A C25B C25C C525 C550 C560 C56X C680 C68A C700 CL30 CL35 CL60 "
-        "E35L E50P E545 E550 E55P F2TH F900 FA7X FA8X GL5T GL7T GLEX GLF4 GLF5 "
-        "GLF6 H25B HDJT LJ45 PC24 C208 DHC6 E110 SW4 B190 A225 IL76 AN32"
-    ).split()
-    operators = (
-        "AIO AXZ BRS FLB HVK IAM KIN UAY RSD DME EJA XOJ XSR BCC WTJ DEA CEO EVC "
-        "AAQ BIH HFR HTH JBA USH SMW CHW MAC XEL AAA NWA COA AWE USA MON AAF "
-        "BZD SAZ TYW IGS CAT CWC TNT DHL MSC SIL TDR"
-    ).split()
+    types = [
+        "BE40",
+        "C25A",
+        "C25B",
+        "C25C",
+        "C525",
+        "C550",
+        "C560",
+        "C56X",
+        "C680",
+        "C68A",
+        "C700",
+        "CL30",
+        "CL35",
+        "CL60",
+        "E35L",
+        "E50P",
+        "E545",
+        "E550",
+        "E55P",
+        "F2TH",
+        "F900",
+        "FA7X",
+        "FA8X",
+        "GL5T",
+        "GL7T",
+        "GLEX",
+        "GLF4",
+        "GLF5",
+        "GLF6",
+        "H25B",
+        "HDJT",
+        "LJ45",
+        "PC24",
+        "C208",
+        "DHC6",
+        "E110",
+        "SW4",
+        "B190",
+        "A225",
+        "IL76",
+        "AN32",
+    ]
+    operators = [
+        "AIO",
+        "AXZ",
+        "BRS",
+        "FLB",
+        "HVK",
+        "IAM",
+        "KIN",
+        "UAY",
+        "RSD",
+        "DME",
+        "EJA",
+        "XOJ",
+        "XSR",
+        "BCC",
+        "WTJ",
+        "DEA",
+        "CEO",
+        "EVC",
+        "AAQ",
+        "BIH",
+        "HFR",
+        "HTH",
+        "JBA",
+        "USH",
+        "SMW",
+        "CHW",
+        "MAC",
+        "XEL",
+        "AAA",
+        "NWA",
+        "COA",
+        "AWE",
+        "USA",
+        "MON",
+        "AAF",
+        "BZD",
+        "SAZ",
+        "TYW",
+        "IGS",
+        "CAT",
+        "CWC",
+        "TNT",
+        "DHL",
+        "MSC",
+        "SIL",
+        "TDR",
+    ]
     entries = [trace(t=t) for t in types]
     for code in operators:
         a = trace()
