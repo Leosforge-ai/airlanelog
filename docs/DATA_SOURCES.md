@@ -144,6 +144,25 @@ file. Cite page numbers instead.
   manifest. Every row is forced to `is_disaggregation_verified = FALSE`
   until the owner confirms it against the PDF.
 
+### VRS standing-data callsign routes
+
+- Source: Virtual Radar Server standing data, github.com/vradarserver/standing-data
+  (routes), licence **CC0-1.0** (repository LICENSE file). Used offline through the
+  consolidated mirror `https://vrs-standing-data.adsb.lol/routes.csv.gz`, which
+  republishes the same data. Credit as courtesy: "Route data: VRS standing-data
+  (CC0), via vrs-standing-data.adsb.lol".
+- Retrieved 2026-12-22, 4,578,766 bytes, SHA-256
+  `8d1d7db40bc76a4e0a23da0adaf0945949ba108f53acd6f0c2b12b92d9b3c577`, 632,087 rows
+  (callsign, airline code, flight number, ICAO airport sequence). Upstream HEAD at
+  retrieval was commit `e59d77b2f62b65ff9a1fd4698d57d05900569e49`. The mirror was
+  not diffed against that commit, so the file hash is the only pin.
+- Stored only in `data/reference/vrs/` (gitignored). `airlanelog.reference.routes`
+  refuses any file with another hash, and drops callsigns that carry two different
+  sequences. The table has no validity dates, and callsigns are reused across seasons.
+- Use: consistency-checked **inferred** endpoints only, never observed data, see
+  [METHODOLOGY](METHODOLOGY.md#route-inference-m5b). Status: reference, accepted by the owner
+  on 2026-12-22. Listed in the run manifest by digest.
+
 ## Commercial admission lists
 
 The [m3-2 types and m4-1 operators](../src/airlanelog/seeds/) cover 97 aircraft types and

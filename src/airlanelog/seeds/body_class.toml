@@ -1,0 +1,393 @@
+# Body class by ICAO type designator. Provisional, pending owner review.
+# WIDEBODY: twin-aisle. REGIONAL: turboprops and regional jets of the types.toml role
+# REGIONAL, except the A220 (BCS1, BCS3) which is a mainline narrowbody.
+# NARROWBODY: all other single-aisle airliners and freighters.
+version = "m5b-1"
+
+[[types]]
+code = "A19N"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "A20N"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "A21N"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "A306"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "A310"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "A318"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "A319"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "A320"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "A321"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "A332"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "A333"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "A337"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "A338"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "A339"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "A342"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "A343"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "A345"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "A346"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "A359"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "A35K"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "A388"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "AT43"
+body_class = "REGIONAL"
+
+[[types]]
+code = "AT45"
+body_class = "REGIONAL"
+
+[[types]]
+code = "AT46"
+body_class = "REGIONAL"
+
+[[types]]
+code = "AT72"
+body_class = "REGIONAL"
+
+[[types]]
+code = "AT75"
+body_class = "REGIONAL"
+
+[[types]]
+code = "AT76"
+body_class = "REGIONAL"
+
+[[types]]
+code = "B38M"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B39M"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B461"
+body_class = "REGIONAL"
+
+[[types]]
+code = "B462"
+body_class = "REGIONAL"
+
+[[types]]
+code = "B712"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B721"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B722"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B732"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B733"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B734"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B735"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B736"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B737"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B738"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B739"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B742"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "B744"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "B748"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "B752"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B753"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "B762"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "B763"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "B764"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "B772"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "B773"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "B77L"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "B77W"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "B788"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "B789"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "B78X"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "BCS1"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "BCS3"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "BLCF"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "CRJ1"
+body_class = "REGIONAL"
+
+[[types]]
+code = "CRJ2"
+body_class = "REGIONAL"
+
+[[types]]
+code = "CRJ7"
+body_class = "REGIONAL"
+
+[[types]]
+code = "CRJ9"
+body_class = "REGIONAL"
+
+[[types]]
+code = "CRJX"
+body_class = "REGIONAL"
+
+[[types]]
+code = "DC87"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "DC93"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "DC94"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "DH8A"
+body_class = "REGIONAL"
+
+[[types]]
+code = "DH8B"
+body_class = "REGIONAL"
+
+[[types]]
+code = "DH8C"
+body_class = "REGIONAL"
+
+[[types]]
+code = "DH8D"
+body_class = "REGIONAL"
+
+[[types]]
+code = "DHC7"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "E120"
+body_class = "REGIONAL"
+
+[[types]]
+code = "E135"
+body_class = "REGIONAL"
+
+[[types]]
+code = "E145"
+body_class = "REGIONAL"
+
+[[types]]
+code = "E170"
+body_class = "REGIONAL"
+
+[[types]]
+code = "E190"
+body_class = "REGIONAL"
+
+[[types]]
+code = "E195"
+body_class = "REGIONAL"
+
+[[types]]
+code = "E290"
+body_class = "REGIONAL"
+
+[[types]]
+code = "E295"
+body_class = "REGIONAL"
+
+[[types]]
+code = "E75L"
+body_class = "REGIONAL"
+
+[[types]]
+code = "E75S"
+body_class = "REGIONAL"
+
+[[types]]
+code = "F100"
+body_class = "REGIONAL"
+
+[[types]]
+code = "F50"
+body_class = "REGIONAL"
+
+[[types]]
+code = "F70"
+body_class = "REGIONAL"
+
+[[types]]
+code = "J328"
+body_class = "REGIONAL"
+
+[[types]]
+code = "JS41"
+body_class = "REGIONAL"
+
+[[types]]
+code = "MD11"
+body_class = "WIDEBODY"
+
+[[types]]
+code = "MD82"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "MD83"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "MD88"
+body_class = "NARROWBODY"
+
+[[types]]
+code = "RJ1H"
+body_class = "REGIONAL"
+
+[[types]]
+code = "RJ85"
+body_class = "REGIONAL"
+
+[[types]]
+code = "SB20"
+body_class = "REGIONAL"
+
+[[types]]
+code = "SF34"
+body_class = "REGIONAL"
+
+[[types]]
+code = "SU95"
+body_class = "REGIONAL"

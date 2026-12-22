@@ -265,3 +265,50 @@ ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS d
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS pax_km DOUBLE;
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS intensity_g_per_pkm DOUBLE;
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS is_fallback_distance BOOLEAN DEFAULT FALSE;
+
+-- Why a distance-only leg has no emissions row. EMITTED legs have a reason of NULL.
+CREATE TABLE IF NOT EXISTS silver_star.fact_leg_fallback_status (
+    leg_key UUID NOT NULL, calc_run_id UUID NOT NULL,
+    status VARCHAR NOT NULL CHECK (status IN ('EMITTED','NOT_QUANTIFIED')),
+    reason VARCHAR, PRIMARY KEY (leg_key, calc_run_id),
+    CHECK ((status = 'EMITTED') = (reason IS NULL))
+);
+ALTER TABLE silver_star.dim_run_manifest ADD COLUMN IF NOT EXISTS glec_source_sha256 VARCHAR;
+ALTER TABLE silver_star.dim_aircraft_type ADD COLUMN IF NOT EXISTS body_class VARCHAR;
+-- Stable operator key from the airline designator, identical in every run and database.
+CREATE OR REPLACE MACRO silver_star.operator_key(prefix) AS
+    ('0x' || left(md5('OP|' || prefix), 12))::BIGINT + 1;
+
+-- Route inference (M5b). origin_icao and origin_airport_sk always mean the observed snap.
+-- An inferred airport sits in its own columns and never overwrites an observed one.
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS origin_icao_inferred VARCHAR;
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS dest_icao_inferred VARCHAR;
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS origin_source VARCHAR;
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS dest_source VARCHAR;
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS inference_evidence VARCHAR;
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS route_table_sha256 VARCHAR;
+ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS origin_airport_inferred_sk BIGINT;
+ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS dest_airport_inferred_sk BIGINT;
+ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS origin_source VARCHAR;
+ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS dest_source VARCHAR;
+ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS route_table_sha256 VARCHAR;
+ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS inference_mode VARCHAR;
+ALTER TABLE silver_star.dim_run_manifest ADD COLUMN IF NOT EXISTS route_table_sha256 VARCHAR;
+
+-- Gate 2 regions from a tracked seed (seeds/regions.toml), loaded by reference.load.
+CREATE TABLE IF NOT EXISTS silver_star.dim_region (continent VARCHAR PRIMARY KEY, region VARCHAR NOT NULL);
+CREATE TABLE IF NOT EXISTS control.region_policy (
+    threshold_pct DOUBLE NOT NULL, gate_basis VARCHAR NOT NULL
+        CHECK (gate_basis IN ('OBSERVED','OBSERVED_PLUS_INFERRED')), version VARCHAR NOT NULL
+);
+ALTER TABLE control.region_policy ADD COLUMN IF NOT EXISTS include_neither BOOLEAN DEFAULT TRUE;
+-- Persisted per-region gate 2 results. Publication reads these, never a recomputation.
+CREATE TABLE IF NOT EXISTS silver_star.fact_region_gate (
+    calc_run_id UUID NOT NULL, region VARCHAR NOT NULL, legs BIGINT NOT NULL,
+    unknown_observed BIGINT NOT NULL, unknown_with_inferred BIGINT NOT NULL,
+    pct_observed DOUBLE NOT NULL, pct_with_inferred DOUBLE NOT NULL,
+    unknown_without_neither BIGINT NOT NULL, pct_without_neither DOUBLE NOT NULL,
+    neither_inferred_legs BIGINT NOT NULL, include_neither BOOLEAN NOT NULL,
+    threshold_pct DOUBLE NOT NULL, gate_basis VARCHAR NOT NULL, passed BOOLEAN NOT NULL,
+    PRIMARY KEY (calc_run_id, region)
+);

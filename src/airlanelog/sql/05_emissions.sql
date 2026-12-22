@@ -79,36 +79,67 @@ FROM em_base b, silver_star.dim_factor_set f
 WHERE f.factor_sk = $desnz AND b.fuel_kg IS NOT NULL
   AND f.ttw_co2e_kg_per_unit IS NOT NULL AND f.wtt_co2e_kg_per_unit IS NOT NULL;
 
--- DESNZ distance fallback for freighters without any fuel number. The published
--- tonne.km total already includes route detour, so no uplift is added. UK
--- short-haul and long-haul bands have no verified boundary yet and stay unmapped.
-CREATE TEMP TABLE em_fallback AS
+-- DESNZ distance fallback for legs without any fuel number. The published
+-- per-unit totals already include route detour, so no uplift is added. Freighters
+-- use tonne.km, passenger legs use passenger.km. UK short-haul and long-haul bands
+-- have no verified boundary and stay unmapped. Every DISTANCE leg gets one status
+-- row, so a missing result always has a recorded reason and is never zero.
+CREATE TEMP TABLE em_dist AS
 SELECT b.*, f.factor_sk, f.ttw_co2e_kg_per_unit AS ttw_f, f.wtt_co2e_kg_per_unit AS wtt_f,
-       b.cargo_kg / 1000 * b.gcd_km AS tkm
+       b.flight_purpose = 'DEDICATED_FREIGHTER' AS is_freight,
+       IF(b.flight_purpose = 'DEDICATED_FREIGHTER', b.cargo_kg / 1000 * b.gcd_km,
+          b.pax_carried * b.gcd_km) AS units,
+       CASE WHEN b.origin_country IS NULL OR b.dest_country IS NULL THEN NULL
+            WHEN b.origin_country = 'GB' AND b.dest_country = 'GB' THEN 'Domestic, to/from UK'
+            WHEN 'GB' NOT IN (b.origin_country, b.dest_country) THEN 'International, to/from non-UK' END AS band,
+       (b.origin_country IS NOT NULL AND b.dest_country IS NOT NULL
+        AND 'GB' IN (b.origin_country, b.dest_country)
+        AND NOT (b.origin_country = 'GB' AND b.dest_country = 'GB')) AS uk_unmapped
 FROM em_base b
-JOIN silver_star.dim_factor_set f ON f.basis = 'TKM' AND f.standard_id = $desnz_standard
+LEFT JOIN silver_star.dim_factor_set f ON f.standard_id = $desnz_standard
+ AND f.basis = IF(b.flight_purpose = 'DEDICATED_FREIGHTER', 'TKM', 'PKM')
  AND f.distance_band = CASE WHEN b.origin_country = 'GB' AND b.dest_country = 'GB' THEN 'Domestic, to/from UK'
                             WHEN b.origin_country IS NOT NULL AND b.dest_country IS NOT NULL
                              AND 'GB' NOT IN (b.origin_country, b.dest_country) THEN 'International, to/from non-UK' END
-WHERE b.fuel_kg IS NULL AND b.fuel_model_code = 'DISTANCE' AND b.flight_purpose = 'DEDICATED_FREIGHTER'
-  AND b.cargo_kg IS NOT NULL AND b.gcd_km > 0 AND f.wtt_co2e_kg_per_unit IS NOT NULL;
+WHERE b.fuel_kg IS NULL AND b.fuel_model_code = 'DISTANCE';
+
+CREATE TEMP TABLE em_fallback AS
+SELECT * FROM em_dist
+WHERE factor_sk IS NOT NULL AND wtt_f IS NOT NULL AND units > 0 AND gcd_km > 0
+  AND CASE WHEN is_freight THEN cargo_kg IS NOT NULL ELSE pax_carried IS NOT NULL AND cargo_kg IS NOT NULL END;
+
+INSERT INTO silver_star.fact_leg_fallback_status BY NAME
+SELECT d.leg_key, $run AS calc_run_id, IF(e.leg_key IS NULL, 'NOT_QUANTIFIED', 'EMITTED') AS status,
+       CASE WHEN e.leg_key IS NOT NULL THEN NULL
+            WHEN d.origin_country IS NULL OR d.dest_country IS NULL THEN 'AIRPORT_COUNTRY_UNKNOWN'
+            WHEN d.uk_unmapped THEN 'UK_BAND_BOUNDARY_UNVERIFIED'
+            WHEN d.gcd_km IS NULL OR d.gcd_km <= 0 THEN 'NO_DISTANCE'
+            WHEN d.cargo_kg IS NULL OR (NOT d.is_freight AND d.pax_carried IS NULL) THEN 'NO_LOAD_PRIOR'
+            WHEN d.factor_sk IS NULL OR d.wtt_f IS NULL THEN 'NO_FACTOR_ROW'
+            ELSE 'OTHER' END AS reason
+FROM em_dist d LEFT JOIN em_fallback e USING (leg_key);
 
 INSERT INTO silver_star.fact_leg_emissions_defra_cmp BY NAME
-SELECT leg_key, $run AS calc_run_id, 'TKM' AS basis, (tkm * (ttw_f + wtt_f))::DECIMAL(24,8) AS wtw_no_rf_kg,
+SELECT leg_key, $run AS calc_run_id, IF(is_freight, 'TKM', 'PKM') AS basis,
+       (units * (ttw_f + wtt_f))::DECIMAL(24,8) AS wtw_no_rf_kg,
        factor_sk, gcd_km AS distance_km, fuel_model_code, 'mid' AS fuel_scenario
 FROM em_fallback;
 
 INSERT INTO silver_star.fact_leg_emissions_allocation BY NAME
 SELECT e.leg_key, $run AS calc_run_id, e.factor_sk, r.alloc_rule_sk, e.dep_date_sk // 100 AS dep_month_sk,
-       e.seats AS seats_installed, NULL::INTEGER AS pax_carried, 0 AS disclosure_sk, TRUE AS contains_odbl_derived,
-       'C' AS iso14083_option, FALSE AS is_normative,
-       0::DECIMAL(24,8) AS pax_kg, (e.tkm * (e.ttw_f + e.wtt_f))::DECIMAL(24,8) AS belly_kg,
-       (e.tkm * (e.ttw_f + e.wtt_f))::DECIMAL(24,8) AS total_kg, NULL::DECIMAL(24,8) AS ttw_co2_kg,
-       (e.tkm * e.ttw_f)::DECIMAL(24,8) AS ttw_no_rf_kg, (e.tkm * e.wtt_f)::DECIMAL(24,8) AS wtt_no_rf_kg,
+       e.seats AS seats_installed, IF(e.is_freight, NULL, e.pax_carried) AS pax_carried, 0 AS disclosure_sk,
+       TRUE AS contains_odbl_derived, IF(e.is_freight, 'C', 'C') AS iso14083_option, FALSE AS is_normative,
+       IF(e.is_freight, 0, e.units * (e.ttw_f + e.wtt_f))::DECIMAL(24,8) AS pax_kg,
+       IF(e.is_freight, e.units * (e.ttw_f + e.wtt_f), 0)::DECIMAL(24,8) AS belly_kg,
+       (e.units * (e.ttw_f + e.wtt_f))::DECIMAL(24,8) AS total_kg, NULL::DECIMAL(24,8) AS ttw_co2_kg,
+       (e.units * e.ttw_f)::DECIMAL(24,8) AS ttw_no_rf_kg, (e.units * e.wtt_f)::DECIMAL(24,8) AS wtt_no_rf_kg,
        NULL::DECIMAL(24,8) AS ttw_with_rf_kg, NULL::DECIMAL(24,8) AS wtt_with_rf_kg,
-       (e.ttw_f + e.wtt_f) * 1000 AS intensity_g_per_tkm, e.tkm AS freight_tkm,
+       IF(e.is_freight, (e.ttw_f + e.wtt_f) * 1000, NULL) AS intensity_g_per_tkm,
+       IF(e.is_freight, e.units, NULL) AS freight_tkm,
        e.fuel_model_code, 'mid' AS fuel_scenario, 'FALLBACK' AS fuel_model_class,
        IF(e.is_observed, 'OBSERVED', 'PRIOR') AS load_basis, e.load_prior_ref, e.cargo_kg,
-       e.gcd_km AS distance_km, NULL::DOUBLE AS pax_km, NULL::DOUBLE AS intensity_g_per_pkm,
+       e.gcd_km AS distance_km, IF(e.is_freight, NULL, e.units) AS pax_km,
+       IF(e.is_freight, NULL, (e.ttw_f + e.wtt_f) * 1000) AS intensity_g_per_pkm,
        TRUE AS is_fallback_distance
-FROM em_fallback e JOIN silver_star.dim_allocation_rule r ON r.rule_code = 'FREIGHTER_100';
+FROM em_fallback e
+JOIN silver_star.dim_allocation_rule r ON r.rule_code = IF(e.is_freight, 'FREIGHTER_100', 'IATA_EQUAL_MASS');

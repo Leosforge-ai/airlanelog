@@ -57,6 +57,7 @@ class GlecRow:
     gwp_basis: str | None
     fuel_pathway: str | None
     ttw_co2_kg_per_unit: float | None
+    ttw_co2e_kg_per_unit: float | None
     ttw_ch4_kg_per_unit: float | None
     ttw_n2o_kg_per_unit: float | None
     wtt_co2e_kg_per_unit: float | None
@@ -92,6 +93,7 @@ def rows_from_review(
                 gwp_basis=entry.get("gwp_basis"),
                 fuel_pathway=entry.get("fuel_pathway"),
                 ttw_co2_kg_per_unit=entry.get("ttw_co2_kg_per_unit"),
+                ttw_co2e_kg_per_unit=entry.get("ttw_co2e_kg_per_unit"),
                 ttw_ch4_kg_per_unit=entry.get("ttw_ch4_kg_per_unit"),
                 ttw_n2o_kg_per_unit=entry.get("ttw_n2o_kg_per_unit"),
                 wtt_co2e_kg_per_unit=entry.get("wtt_co2e_kg_per_unit"),

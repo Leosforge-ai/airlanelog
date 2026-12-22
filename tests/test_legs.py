@@ -420,19 +420,22 @@ def test_regional_breakdown_includes_unsnapped_without_inference(tmp_path):
         entries.append(trace(icao=f"{i + 1:06x}", timestamp=start, trace=rows))
     ingest(DAY, parts(tmp_path, pack(entries)), root)
     with duckdb.connect() as db:
-        with pytest.raises(qa.BlockingQAError):
-            legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
-        assert db.execute("""SELECT region,legs,gate2_pct,both_airports_pct
+        # Gate 2 is judged per region: the European leg is open, the unsnapped North
+        # American leg stays closed, so the global 50% no longer blocks the run.
+        legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
+        assert db.execute("""SELECT region,legs,gate2_pct,both_airports_pct,region_open
           FROM control.gate2_by_region ORDER BY region""").fetchall() == [
-            ("EU", 1, 0, 100),
-            ("GLOBAL", 2, 50, 50),
-            ("NA", 1, 100, 0),
+            ("EU", 1, 0, 100, True),
+            ("GLOBAL", 2, 50, 50, None),
+            ("NA", 1, 100, 0, False),
         ]
-        assert db.execute("""SELECT origin_airport_sk,dest_airport_sk FROM silver_star.fact_flight_leg
-          WHERE origin_airport_sk=-1""").fetchall() == [(-1, -1)]
+        assert db.execute("""SELECT origin_airport_sk,dest_airport_sk,origin_source,dest_source
+          FROM silver_star.fact_flight_leg WHERE origin_airport_sk=-1""").fetchall() == [
+            (-1, -1, None, None)
+        ]
         assert db.execute(
             "SELECT measured_value,passed FROM control.fuel_qa WHERE gate_id=2"
-        ).fetchall() == [(50, False)]
+        ).fetchall() == [(0, True)]
 
 
 def test_stale_callsign_and_implausible_chain(tmp_path):

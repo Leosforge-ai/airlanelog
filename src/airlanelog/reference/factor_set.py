@@ -125,3 +125,48 @@ def defra_freight_rows(factors: list[Factor], start_sk: int = 200) -> list[Facto
             )
         )
     return rows
+
+
+def defra_passenger_rows(factors: list[Factor], start_sk: int = 210) -> list[FactorRow]:
+    """Average-passenger Without-RF totals per passenger.km, one per UK band.
+
+    Same rules as freight: an aggregate CO2e total with no gas split, no
+    verification and no RF eligibility. The business-travel flights rows hold
+    the Scope 3 totals and the WTT flights rows hold the upstream part.
+    """
+    cells = {}
+    for f in factors:
+        if (f.column_text, f.uom, f.ghg_unit, f.level4) != (
+            "Without RF",
+            "passenger.km",
+            "kg CO2e",
+            "Average passenger",
+        ):
+            continue
+        if (f.level1, f.level2) not in (
+            ("Business travel- air", "Flights"),
+            ("WTT- business travel- air", "WTT- flights"),
+        ):
+            continue
+        key = (f.level1, f.level3)
+        if key in cells or f.level3 not in _BANDS:
+            raise ValueError("ambiguous passenger band")
+        cells[key] = f
+    rows = []
+    for index, band in enumerate(_BANDS):
+        ttw = cells.get(("Business travel- air", band))
+        if ttw is None:
+            continue
+        wtt = cells.get(("WTT- business travel- air", band))
+        rows.append(
+            FactorRow(
+                factor_sk=start_sk + index,
+                basis="PKM",
+                distance_band=band,
+                source_row_ref=ttw.source_row_ref,
+                ttw_co2e_kg_per_unit=ttw.factor_2026,
+                wtt_co2e_kg_per_unit=wtt.factor_2026 if wtt else None,
+                wtt_source_row_ref=wtt.source_row_ref if wtt else None,
+            )
+        )
+    return rows

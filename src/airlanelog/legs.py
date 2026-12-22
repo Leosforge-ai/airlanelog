@@ -11,7 +11,7 @@ from uuid import uuid4
 
 import polars as pl
 
-from . import fuel, qa, traces, tracks
+from . import fuel, qa, routeinfer, traces, tracks
 from .reference import load, load_types
 from .reference.airlines import _seed
 from .regions import Regions
@@ -94,7 +94,7 @@ def batch(db, frame, day, digest, tmp, pool, regions):
     )
 
 
-def build(db, root: Path, day, airports: Path, *, partial=False, shards=32):
+def build(db, root: Path, day, airports: Path, *, partial=False, shards=32, routes: Path | None = None):
     """Use a fresh workspace per departure day. Partial mode is diagnostic only."""
     qa.apply_schema(db)
     if db.execute(
@@ -138,7 +138,9 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32):
       gcd_km DOUBLE,leg_key UUID,flight_purpose VARCHAR,dep_ts_utc TIMESTAMPTZ,arr_ts_utc TIMESTAMPTZ,
       fuel_model_code VARCHAR,is_fallback BOOLEAN,fallback_reason VARCHAR,trip_fuel_airborne_kg DOUBLE,taxi_lto_fuel_kg DOUBLE,
       fuel_kg_low DOUBLE,fuel_kg_mid DOUBLE,fuel_kg_high DOUBLE,mass0_converged BOOLEAN,is_payload_capped BOOLEAN,gap_interpolated_pct DOUBLE,bad_point_pct DOUBLE,
-      openap_typecode VARCHAR,openap_match_mode VARCHAR,openap_aircraft VARCHAR,openap_drag VARCHAR,openap_wrap VARCHAR)""")
+      openap_typecode VARCHAR,openap_match_mode VARCHAR,openap_aircraft VARCHAR,openap_drag VARCHAR,openap_wrap VARCHAR,
+      origin_icao_inferred VARCHAR,origin_airport_inferred_sk BIGINT,dest_icao_inferred VARCHAR,dest_airport_inferred_sk BIGINT,
+      inference_evidence VARCHAR,route_table_sha256 VARCHAR)""")
     if not sources:
         raise ValueError("no retained points in window")
     with (
@@ -156,6 +158,12 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32):
         for directory in sorted((tmp / "blocks").glob("shard=*")):
             frame = pl.read_parquet(directory / "*.parquet")
             batch(db, frame, day, digest, tmp, pool, regions)
+    if routes:
+        _, route_digest = routeinfer.apply(db, routes)
+        db.execute(
+            "UPDATE silver_star.dim_run_manifest SET route_table_sha256=? WHERE run_id=?",
+            [route_digest, run],
+        )
     params = {
         "run": run,
         "build": build_id,

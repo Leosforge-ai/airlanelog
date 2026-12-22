@@ -214,3 +214,54 @@ emissions (no passenger distance factors, no load priors). The 32,971
 legs with fuel total 1,331.5 kt WTW no-RF on 347.1 kt of fuel. Per-passenger-km and per-tonne-km
 intensities stay NULL until load priors exist. A GLEC-style WTW on the same fuel
 differs by 0.1%. See [the owner checklist](docs/OWNER_CHECKLIST_M5.md).
+
+## M5b follow-ups, route inference and regional gate 2 (18 December window)
+
+Reviewer follow-ups done: a verified primary factor is required in `v_publishable`,
+GLEC rows carry `ttw_co2e` and a factor without both CO2e parts fails closed, the GLEC
+digest is in the run manifest, body class is the tracked seed `body_class.toml`, `operator_sk`
+is a function of the designator, DESNZ average-passenger factors load as PKM and feed a
+passenger distance fallback, and every distance-only leg has a recorded reason in
+`fact_leg_fallback_status`.
+
+Review of M5b (changes requested, now fixed): every leg-level and agent Gold view carries
+`origin_source`, `dest_source` and `fuel_track_coverage`, the aggregates keep full-leg and
+observed-segment-only totals in separate columns, and intensities use full legs only.
+Gate 2 reports the share that rests on the NEITHER_OBSERVED mode and
+`neither_counts_toward_gate` in `seeds/regions.toml` can exclude it.
+
+**Correction of the earlier figures.** The first M5b table (Oceania 12.65% open, Europe
+8.63%, North America 8.37%) and the reviewer's rerun (15.46%, 8.31%, 8.11%) disagreed because of a
+defect in `routeinfer.apply`: it matched inferred airports to `work` rows by the `leg` counter,
+which restarts in every shard, so inferences landed on unrelated legs and the results depended on
+the random aircraft keys that decide shard layout. That inflated the inferred legs (9,388 then)
+and made every run different. Updates now use `leg_key`, a test covers three rows with the same
+`leg`, and two builds from commit `9b643df` give identical results. The hold-out precision was not
+affected. It does not use the update.
+
+Route inference (owner decision, CC0 VRS table, digest `8d1d7db4...`). Hold-out on 21,890 legs with
+both airports observed (20,541 with a route; the callsign alone gives the exact pair on 80.0%):
+precision 98.4% (origin observed), 98.8% (destination observed), 97.9% (neither observed), coverage
+78 to 81% of tested legs. The sample favours complete tracks. The reviewer's leakage test (tracks
+truncated 150 km from the hidden airport) gave 97.7 to 98.9% precision with coverage of 16 to 57%.
+
+Run from the final code (39,821 legs): airports were inferred on 5,316 legs (2,659 origin-observed
+mode, 2,182 destination-observed, 475 neither-observed), 4,561 of which have a fuel number covering
+the observed segment only. Gate 2 unknown share per region:
+
+| Region | Legs | Observed | + inferred | + inferred without NEITHER | Legs on NEITHER | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Europe | 8,183 | 16.75% | 9.79% | 9.85% | 5 | open |
+| North America | 10,034 | 16.05% | 10.14% | 10.24% | 10 | open |
+| Oceania | 498 | 33.13% | 17.27% | 17.27% | 0 | blocked |
+| Interregional | 5,153 | 41.94% | 25.44% | 25.75% | 16 | blocked |
+| Asia | 14,194 | 79.10% | 60.34% | 62.84% | 356 | blocked |
+| South America | 1,495 | 77.99% | 44.68% | 49.16% | 67 | blocked |
+| Africa | 264 | 85.98% | 62.50% | 70.45% | 21 | blocked |
+| Global | 39,821 | 45.02% | 31.67% | 32.86% | 475 | not used |
+
+No region opens only because of the NEITHER mode. The run-level gate 2 measured 9.98% over the open
+regions (WARNING). Gate 3 still blocks the run (no load priors, 125,168 rows MISSING), so Gold is
+empty and the status is `QA_FAILED`. Gates 1, 4 to 6 and 8 to 14 passed, gate 7 0.38%, gate 9 24 hours.
+With loads, Gold would hold Europe 6,379 legs and North America 7,896 legs with fuel and both
+airports (observed plus inferred), against 5,915 and 7,354 observed only.

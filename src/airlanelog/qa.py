@@ -1,5 +1,7 @@
 """Apply the installed package's DuckDB schema and evaluate a staged calculation once."""
 
+import hashlib
+import tomllib
 from importlib.resources import files
 from pathlib import Path
 from uuid import UUID
@@ -14,8 +16,27 @@ class BlockingQAError(RuntimeError):
 
 
 def apply_schema(db: duckdb.DuckDBPyConnection) -> None:
-    for name in ("01_schema.sql", "02_views.sql"):
-        db.execute((SQL / name).read_text())
+    db.execute((SQL / "01_schema.sql").read_text())
+    load_regions(db)
+    db.execute((SQL / "02_views.sql").read_text())
+
+
+def load_regions(db: duckdb.DuckDBPyConnection) -> dict:
+    """Install the tracked region seed. A changed seed replaces the policy for new runs."""
+    raw = files("airlanelog").joinpath("seeds", "regions.toml").read_bytes()
+    data = tomllib.loads(raw.decode())
+    db.execute("DELETE FROM silver_star.dim_region")
+    db.executemany(
+        "INSERT INTO silver_star.dim_region VALUES (?, ?)",
+        [(r["continent"], r["region"]) for r in data["regions"]],
+    )
+    db.execute("DELETE FROM control.region_policy")
+    db.execute(
+        "INSERT INTO control.region_policy (threshold_pct, gate_basis, version, include_neither)"
+        " VALUES (?, ?, ?, ?)",
+        [data["threshold_pct"], data["gate_basis"], data["version"], data["neither_counts_toward_gate"]],
+    )
+    return {"version": data["version"], "sha256": hashlib.sha256(raw).hexdigest()}
 
 
 def load_manifest(db: duckdb.DuckDBPyConnection, path: Path) -> None:
@@ -49,6 +70,14 @@ def run_qa(db: duckdb.DuckDBPyConnection, run_id: UUID | str) -> None:
         db.execute(
             "INSERT INTO silver_star.fact_pipeline_qa "
             + (SQL / "03_gates.sql").read_text(),
+            params,
+        )
+        db.execute(
+            """INSERT INTO silver_star.fact_region_gate
+               SELECT calc_run_id, region, legs, unknown_observed, unknown_with_inferred,
+                      pct_observed, pct_with_inferred, unknown_without_neither, pct_without_neither,
+                      neither_inferred_legs, include_neither, threshold_pct, gate_basis, passed
+               FROM control.region_gate_calc WHERE calc_run_id = $run_id""",
             params,
         )
         results = db.execute(
