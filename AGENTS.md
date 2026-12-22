@@ -18,8 +18,8 @@ Read this file in full before editing code, running queries, or reviewing branch
 ## 2. Local execution and review
 
 - Codex implements complex changes. DeepSeek implements simpler changes with code and synthetic fixtures only. Never give DeepSeek protected information, personal data, credentials or real data.
-- Claude reviews every milestone branch. Require approval of the final revision and passing local tests before merge. No pull requests. Put Implementer, Reviewer and test trailers in the local merge commit as specified in ROSTER.md.
-- Follow the trace allowlist in docs/ARCHITECTURE.md. Never store raw days or read or store `ownOp` or `desc`. Restrict `icao24` and registration to Silver. Keep a stable aircraft key in Gold.
+- Claude reviews every milestone branch. Require approval of the final revision and passing local tests before merge. No pull requests. Put `Implemented-by:`, `Reviewed-by:` and `Deterministic-Tests-Passed:` trailers in the local merge commit as specified in ROSTER.md.
+- Follow the trace allowlist in docs/ARCHITECTURE.md. Never store raw days or read or store `ownOp` or `desc`. Restrict `icao24` and registration to Silver. Use independent `aircraft_sk` and `leg_key` surrogates in Gold and audit exports. Keep natural keys and their hashes in Silver.
 
 ## 3. Technical Coding Standards
 
@@ -40,7 +40,7 @@ Read this file in full before editing code, running queries, or reviewing branch
 When operating as `A-01` (Reporting & QA Narrative Agent):
 - Call only parameterized templates: `route_monthly_summary`, `lineage_for_leg`, `qa_status_for_run`, `defra_variance_top_n`.
 - Return/cite `calc_run_id`, `manifest_sha256`, `factor_set_primary`, and required `ODbL-1.0` / `OGL-UK-3.0` notices.
-- Log `(template_id, params_hash, calc_run_id, manifest_sha256, pseudonymous_user_id)` in `airlanelog-control.agent_query_log`.
+- Log `(template_id, params_hash, calc_run_id, manifest_sha256, pseudonymous_user_id)` in the planned local DuckDB table `agent_query_log`.
 - Label any AI-assisted public text clearly per **EU AI Act Art. 50**.
 
 ---

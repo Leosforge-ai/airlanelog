@@ -17,11 +17,11 @@ Use local milestone branches from main. There are no pull requests. After
 `make test` passes and Claude approves the final revision, the maintainer
 can merge locally with `git merge --no-ff`. Record the actual contributors
 and results in the local merge commit message using these trailers. Repeat
-Implementer if both contributed.
+`Implemented-by:` if both contributed.
 
 ```text
-Implementer: <actual implementer>
-Reviewer: Claude (Anthropic)
+Implemented-by: <actual implementer>
+Reviewed-by: Claude (Anthropic)
 Deterministic-Tests-Passed: <actual test and applicable QA results>
 ```
 
