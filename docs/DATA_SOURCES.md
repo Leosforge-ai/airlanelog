@@ -10,19 +10,18 @@ releases to H-01 for share-alike review.
 
 ## M1 seed lists
 
-[traces.py](../src/airlanelog/traces.py) contains the versioned `seed-1`
+[Packaged TOML files](../src/airlanelog/seeds/) contain the versioned `seed-1`
 lists. Both are manually selected subsets of the local sizing spike
 (`9814452`, `spike/ingest.py`, `TYPES_TEXT` and `OPS_TEXT`). The 23 types
 cover selected Airbus and Boeing airliners and freighter variants plus
 MD11. The 12 airline prefixes cover selected passenger and cargo operators
-named alongside the list. A type alone cannot establish commercial use.
+including cargo operators FedEx and UPS. A type alone cannot establish commercial use.
 
 These seeds were reviewed against the spike code only. No OpenFlights
 extract or official ICAO directory was imported or verified. The original
 upstream provenance of the spike lists remains unverified. Missing entries
 produce deliberate false negatives. M3 must verify the types, operators,
-licensing and attribution before expanding coverage. Change the filter
-version whenever admission rules or lists change.
+licensing and attribution before expanding coverage. Update the source, codes and version in each changed TOML file and restart the process. Each new manifest records both versions and SHA-256 digests of the exact file bytes. The filter version tracks code changes separately.
 
 ## Inputs and references
 

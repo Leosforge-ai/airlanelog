@@ -236,3 +236,15 @@ def test_bad_numeric_member_does_not_poison_batch(tmp_path):
     result = ingest(DAY, parts(tmp_path, data), tmp_path / "out")
     assert result["dropped"] == {"corrupt_json": 2}
     assert result["kept_points"] == 2
+
+
+def test_seed_provenance(tmp_path):
+    from importlib.resources import files
+
+    m = ingest(DAY, parts(tmp_path, pack([trace()])), tmp_path / "out")
+    for name in ("types", "designators"):
+        raw = files("airlanelog").joinpath("seeds", name + ".toml").read_bytes()
+        assert m["seeds"][name] == {
+            "version": "seed-1",
+            "sha256": hashlib.sha256(raw).hexdigest(),
+        }

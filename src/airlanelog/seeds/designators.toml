@@ -1,0 +1,3 @@
+version = "seed-1"
+source = "Manual subset of spike/ingest.py OPS_TEXT at 9814452, pending M3 verification"
+codes = ["AAL", "AFR", "BAW", "DAL", "DLH", "FDX", "KLM", "RYR", "SWA", "UAE", "UAL", "UPS"]

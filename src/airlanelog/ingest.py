@@ -77,6 +77,7 @@ def write_day(stage, silver, parts, day, tag):
         "run_id": run_id,
         "code_version": __version__,
         "pre_bronze_filter_ver": traces.FILTER_VERSION,
+        "seeds": {"types": traces.TYPE_REF, "designators": traces.DESIGNATOR_REF},
         "day": day.isoformat(),
         "release_tag": tag,
         "source_name": "adsb.lol",
