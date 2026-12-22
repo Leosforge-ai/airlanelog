@@ -1,15 +1,11 @@
-"""Insert loaded reference rows into the M2 DuckDB schema.
-
-All inserts are additive and never mutate published run rows. The ``-1``
-sentinel rows created by ``sql/01_schema.sql`` are left untouched. Loading
-twice is safe: dimension rows use ``INSERT ... ON CONFLICT DO NOTHING`` keyed
-on the surrogate, so a rerun does not duplicate.
-"""
+"""Load local DuckDB reference dimensions without touching published run facts."""
 
 from __future__ import annotations
 
+import hashlib
 import os
 import tempfile
+from datetime import date
 from pathlib import Path
 
 import duckdb
@@ -30,36 +26,66 @@ def _parquet_path(frame: pl.DataFrame) -> Path:
     return path
 
 
-def load_airports(db: duckdb.DuckDBPyConnection, source: Path) -> int:
-    """Load OurAirports rows into ``silver_star.dim_airport``.
+OURAIRPORTS_SHA256 = "8de02b2b84e2188775173fc6b12e6efcc0a9f0266101df4171c5a2078d452f96"
 
-    The schema has no UK/EEA flag source here, so both flags stay NULL
-    (unknown) rather than guessed. The geometry point is written with
-    DuckDB's ``ST_Point`` when the spatial extension is available;
-    otherwise the numeric columns are still loaded and the point is NULL.
+
+def load_airports(
+    db: duckdb.DuckDBPyConnection, source: Path, *, downloaded_on: date | None = None
+) -> int:
+    """Match by ICAO and allocate new keys above the existing maximum.
+
+    A caller may supply the acquisition date of another snapshot. Never infer
+    it from the file's modification time or from the database load time.
     """
-    points = airports_mod.load_airports(source)
-    path = _parquet_path(points)
+    raw = source.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest == OURAIRPORTS_SHA256:
+        downloaded_on = downloaded_on or date(2026, 12, 22)
+    points = airports_mod.load_airports(raw)
     try:
         db.execute("LOAD spatial")
-        has_spatial = True
     except duckdb.Error:
-        has_spatial = False
-    point_expr = "ST_Point(longitude_deg, latitude_deg)" if has_spatial else "NULL"
-    db.execute(
-        f"""
-        INSERT INTO silver_star.dim_airport
-            (airport_sk, icao_code, iata_code, country_iso2, is_eu_eea,
-             is_uk_domestic, elev_ft, geom_point)
-        SELECT row_number() OVER (ORDER BY icao_code) AS airport_sk,
-               icao_code, iata_code, country_iso2, NULL, NULL, elev_ft,
-               {point_expr}
-        FROM read_parquet(?)
-        ON CONFLICT DO NOTHING
+        point_expr = "NULL"
+    else:
+        db.execute("SET geometry_always_xy=true")
+        point_expr = "ST_Point(s.longitude_deg, s.latitude_deg)"
+    path = _parquet_path(points)
+    try:
+        db.begin()
+        db.execute(
+            """
+            INSERT INTO silver_star.airport_source (sha256,downloaded_on,byte_size)
+            VALUES (?, ?, ?)
+            ON CONFLICT (sha256) DO UPDATE SET downloaded_on=coalesce(airport_source.downloaded_on, excluded.downloaded_on)
         """,
-        [str(path)],
-    )
-    path.unlink(missing_ok=True)
+            [digest, downloaded_on, len(raw)],
+        )
+        db.execute(
+            f"""
+            MERGE INTO silver_star.dim_airport AS d
+            USING (
+                SELECT p.*, greatest(0, (SELECT max(airport_sk) FROM silver_star.dim_airport))
+                     + row_number() OVER (ORDER BY p.icao_code) AS new_sk
+                FROM read_parquet(?) p
+            ) AS s ON d.icao_code = s.icao_code
+            WHEN MATCHED AND d.source_sha256 IS DISTINCT FROM ? THEN UPDATE SET
+                iata_code = s.iata_code, country_iso2 = s.country_iso2,
+                elev_ft = s.elev_ft, latitude_deg = s.latitude_deg,
+                longitude_deg = s.longitude_deg, geom_point = {point_expr}, source_sha256 = ?
+            WHEN NOT MATCHED THEN INSERT (
+                airport_sk, icao_code, iata_code, country_iso2, elev_ft, latitude_deg,
+                longitude_deg, geom_point, source_sha256
+            ) VALUES (s.new_sk, s.icao_code, s.iata_code, s.country_iso2, s.elev_ft,
+                      s.latitude_deg, s.longitude_deg, {point_expr}, ?)
+        """,
+            [str(path), digest, digest, digest],
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        path.unlink(missing_ok=True)
     return db.execute("SELECT count(*) FROM silver_star.dim_airport").fetchone()[0]
 
 

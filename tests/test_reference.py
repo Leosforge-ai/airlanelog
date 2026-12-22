@@ -324,3 +324,45 @@ def db():
         apply_schema(con)
         con.execute("SET schema='silver_star'")
         yield con
+
+
+def test_airport_keys_survive_new_sort_order_and_refresh(db, tmp_path):
+    from datetime import date
+
+    source = FIXTURES / "airports_excerpt.csv"
+    lines = source.read_bytes().splitlines(keepends=True)
+    subset = tmp_path / "subset.csv"
+    subset.write_bytes(
+        lines[0] + b"".join(reversed(lines[2:])).replace(b",83,EU,GB", b",80,EU,GB")
+    )
+    load.load_airports(db, subset)
+    old = dict(db.execute("SELECT icao_code,airport_sk FROM dim_airport").fetchall())
+    assert "CYYZ" not in old
+    assert db.execute(
+        "SELECT elev_ft FROM dim_airport WHERE icao_code='EGLL'"
+    ).fetchone() == (80,)
+    load.load_airports(db, source, downloaded_on=date(2026, 12, 22))
+    new = dict(db.execute("SELECT icao_code,airport_sk FROM dim_airport").fetchall())
+    assert new["CYYZ"] > max(old.values())
+    assert old.items() <= new.items()
+    assert db.execute("""
+        SELECT elev_ft,sha256,downloaded_on FROM dim_airport a
+        JOIN airport_source s ON a.source_sha256=s.sha256 WHERE icao_code='EGLL'
+    """).fetchone() == (
+        83,
+        airports.reference_for(source)["sha256"],
+        date(2026, 12, 22),
+    )
+
+
+@pytest.mark.skipif(
+    not (REFERENCE / "airports.csv").exists(), reason="optional OurAirports download"
+)
+def test_full_airports_provenance(db):
+    from datetime import date
+
+    source = REFERENCE / "airports.csv"
+    assert load.load_airports(db, source) == 10794
+    assert db.execute(
+        "SELECT sha256,downloaded_on,byte_size FROM airport_source"
+    ).fetchone() == (load.OURAIRPORTS_SHA256, date(2026, 12, 22), source.stat().st_size)

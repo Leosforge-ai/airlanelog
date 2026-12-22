@@ -36,6 +36,14 @@ CREATE TABLE IF NOT EXISTS silver_star.dim_airport (
     airport_sk BIGINT PRIMARY KEY, icao_code VARCHAR, iata_code VARCHAR, country_iso2 VARCHAR,
     is_eu_eea BOOLEAN, is_uk_domestic BOOLEAN, elev_ft DOUBLE, geom_point GEOMETRY
 );
+CREATE UNIQUE INDEX IF NOT EXISTS airport_icao ON silver_star.dim_airport (icao_code);
+ALTER TABLE silver_star.dim_airport ADD COLUMN IF NOT EXISTS latitude_deg DOUBLE;
+ALTER TABLE silver_star.dim_airport ADD COLUMN IF NOT EXISTS longitude_deg DOUBLE;
+ALTER TABLE silver_star.dim_airport ADD COLUMN IF NOT EXISTS source_sha256 VARCHAR;
+CREATE TABLE IF NOT EXISTS silver_star.airport_source (
+    sha256 VARCHAR PRIMARY KEY, downloaded_on DATE, byte_size UBIGINT NOT NULL,
+    loaded_at TIMESTAMPTZ NOT NULL DEFAULT current_timestamp
+);
 CREATE TABLE IF NOT EXISTS silver_star.dim_aircraft_type (
     doc8643_typecode VARCHAR PRIMARY KEY, seat_prior INTEGER, mtow_prior_kg DOUBLE,
     seat_source VARCHAR, mtow_source VARCHAR,
@@ -64,13 +72,17 @@ CREATE TABLE IF NOT EXISTS silver_star.dim_factor_set (
     basis VARCHAR NOT NULL CHECK (basis IN ('FUEL','TKM','PKM')),
     distance_band VARCHAR, gwp_basis VARCHAR, fuel_pathway VARCHAR, lhv_mj_per_kg DOUBLE,
     ttw_co2_kg_per_unit DOUBLE, ttw_ch4_kg_per_unit DOUBLE, ttw_n2o_kg_per_unit DOUBLE,
-    ttw_co2e_kg_per_unit DOUBLE, ttw_ch4_co2e_kg_per_unit DOUBLE, ttw_n2o_co2e_kg_per_unit DOUBLE,
-    wtt_source_row_ref VARCHAR, wtt_co2e_kg_per_unit DOUBLE, co2_biogenic_kg_per_unit DOUBLE,
+    wtt_co2e_kg_per_unit DOUBLE, co2_biogenic_kg_per_unit DOUBLE,
     rf_co2_multiplier DECIMAL(8,4) DEFAULT 1.7,
     is_disaggregation_verified BOOLEAN NOT NULL DEFAULT FALSE,
     rfi_co2_basis VARCHAR NOT NULL DEFAULT 'UNAVAILABLE',
     source_doc_id VARCHAR, source_row_ref VARCHAR, effective_from DATE, effective_to DATE
 );
+-- Preserve M2 databases while separating gas mass from published CO2 equivalents.
+ALTER TABLE silver_star.dim_factor_set ADD COLUMN IF NOT EXISTS ttw_co2e_kg_per_unit DOUBLE;
+ALTER TABLE silver_star.dim_factor_set ADD COLUMN IF NOT EXISTS ttw_ch4_co2e_kg_per_unit DOUBLE;
+ALTER TABLE silver_star.dim_factor_set ADD COLUMN IF NOT EXISTS ttw_n2o_co2e_kg_per_unit DOUBLE;
+ALTER TABLE silver_star.dim_factor_set ADD COLUMN IF NOT EXISTS wtt_source_row_ref VARCHAR;
 CREATE TABLE IF NOT EXISTS silver_star.dim_disclosure (
     disclosure_sk BIGINT PRIMARY KEY, disclosure_code VARCHAR NOT NULL,
     disclosure_value VARCHAR, locale VARCHAR, legal_basis VARCHAR, is_normative_scope BOOLEAN,

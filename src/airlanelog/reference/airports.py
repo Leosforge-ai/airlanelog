@@ -33,10 +33,7 @@ REQUIRED = (
 
 
 def _read_csv(source: bytes | Path) -> pl.DataFrame:
-    if isinstance(source, Path):
-        scan = pl.scan_csv(source, infer_schema_length=0)
-    else:
-        scan = pl.scan_csv(source, infer_schema_length=0)
+    scan = pl.scan_csv(source, infer_schema_length=0)
     frame = scan.select(REQUIRED).collect()
     missing = [c for c in REQUIRED if c not in frame.columns]
     if missing:
@@ -57,10 +54,15 @@ def load_airports(source: bytes | Path) -> pl.DataFrame:
         .with_columns(
             pl.col("icao_code").str.to_uppercase().str.strip_chars().alias("icao_code"),
             pl.col("iata_code").str.to_uppercase().str.strip_chars().alias("iata_code"),
-            pl.col("iso_country").str.to_uppercase().str.strip_chars().alias("country_iso2"),
+            pl.col("iso_country")
+            .str.to_uppercase()
+            .str.strip_chars()
+            .alias("country_iso2"),
             pl.col("elevation_ft").cast(pl.Float64, strict=False).alias("elev_ft"),
             pl.col("latitude_deg").cast(pl.Float64, strict=False).alias("latitude_deg"),
-            pl.col("longitude_deg").cast(pl.Float64, strict=False).alias("longitude_deg"),
+            pl.col("longitude_deg")
+            .cast(pl.Float64, strict=False)
+            .alias("longitude_deg"),
         )
         .filter(pl.col("icao_code").str.contains(r"^[A-Z0-9]{4}$"))
         .unique(subset=["icao_code"], keep="first", maintain_order=True)
@@ -80,26 +82,3 @@ def reference_for(path: Path) -> dict:
     """SHA-256 and size record for the downloaded file bytes."""
     blob = path.read_bytes()
     return {"sha256": hashlib.sha256(blob).hexdigest(), "byte_size": len(blob)}
-
-
-def rows_for_dimension(points: pl.DataFrame, start_sk: int = 1):
-    """Yield ``(airport_sk, icao, iata, country, is_eu_eea, is_uk, elev, geom)``.
-
-    ``is_eu_eea`` and ``is_uk_domestic`` are left ``None`` (unknown) here:
-    the EEA/UK membership list is an owner decision recorded in the M3
-    data-source register, not inferred from ISO codes inside this loader.
-    """
-    sk = start_sk
-    for row in points.iter_rows(named=True):
-        yield (
-            sk,
-            row["icao_code"],
-            row["iata_code"] or None,
-            row["country_iso2"] or None,
-            None,
-            None,
-            row["elev_ft"],
-            row["latitude_deg"],
-            row["longitude_deg"],
-        )
-        sk += 1
