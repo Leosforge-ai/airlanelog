@@ -1,11 +1,12 @@
-"""Apply the checkout's DuckDB schema and evaluate a staged calculation once."""
+"""Apply the installed package's DuckDB schema and evaluate a staged calculation once."""
 
+from importlib.resources import files
 from pathlib import Path
 from uuid import UUID
 
 import duckdb
 
-SQL = Path(__file__).resolve().parents[2] / "sql"
+SQL = files("airlanelog").joinpath("sql")
 
 
 class BlockingQAError(RuntimeError):

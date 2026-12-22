@@ -8,6 +8,7 @@ from typing import Annotated
 import msgspec
 import polars as pl
 
+from ._unique import unique
 from .reference import load_types
 from .reference.airlines import load_allowlist
 
@@ -65,6 +66,11 @@ def decode(payload: bytes | str) -> Trace:
     if isinstance(payload, str):
         payload = payload.encode()
     result = _decode(payload)
+    valid = unique(payload)
+    if valid is True:
+        return result
+    if valid is False:
+        raise msgspec.DecodeError("duplicate JSON key")
     objects: list[set[str]] = []
     for token in _TOKEN.finditer(payload):
         if token[2] is not None:
