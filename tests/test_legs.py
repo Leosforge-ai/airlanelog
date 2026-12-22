@@ -484,3 +484,26 @@ def test_long_haul_fixed_point_converges():
             ).result()
             assert np.isfinite(mid[0]) and mid[0] > 0
             assert converged[0] and not capped[0]
+
+
+def test_low_turnaround_and_stale_call(tmp_path):
+    start = trace()["timestamp"] - 10000
+    rows = []
+    for t, lon, z, vs, call in [
+        (0, 8.55835, 1000, 500, "DLH123"),
+        (360, 8.7, 3000, -500, "DLH124"),
+        (480, 8.6, 1650, -500, "DLH124"),
+        (2580, 8.55, 2325, 500, "DLH124"),
+        (2940, 8.6, 3100, 500, "DLH125"),
+        (3060, 8.55, 3500, 500, "DLH125"),
+    ]:
+        rows.append(
+            [t, 50.026706, lon, z, 220, 90, 0, vs, {"flight": call}, "adsb_icao"]
+        )
+    root = tmp_path / "local"
+    ingest(DAY, parts(tmp_path, pack([trace(timestamp=start, trace=rows)])), root)
+    with duckdb.connect() as db:
+        legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
+        assert db.execute(
+            "SELECT flight,split_reason FROM work ORDER BY departure"
+        ).fetchall() == [("DLH124", "WINDOW_START"), ("DLH125", "SHORT_TURNAROUND")]
