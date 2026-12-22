@@ -11,6 +11,9 @@ def test_import_keeps_dataframe_dependencies_unloaded():
             "-c",
             (
                 "import sys, airlanelog\n"
+                "assert 'pandas' not in sys.modules and 'pyarrow' not in sys.modules\n"
+                "from airlanelog import ingest, qa\n"
+                "qa.apply_schema(qa.duckdb.connect())\n"
                 "assert 'pandas' not in sys.modules\n"
                 "assert 'pyarrow' not in sys.modules"
             ),

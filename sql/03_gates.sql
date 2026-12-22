@@ -18,8 +18,9 @@ WITH run AS (
 ), parity AS (
     SELECT (d.wtw_no_rf_kg - c.wtw_no_rf_kg) * 100 / nullif(c.wtw_no_rf_kg, 0) AS delta_pct
     FROM candidates c
-    JOIN silver_star.fact_leg_emissions_defra_cmp d USING (leg_key, calc_run_id)
-    WHERE c.is_primary AND c.is_default_rule AND c.basis = 'FUEL' AND d.basis = 'FUEL'
+    LEFT JOIN silver_star.fact_leg_emissions_defra_cmp d
+      ON d.leg_key = c.leg_key AND d.calc_run_id = c.calc_run_id AND d.basis = 'FUEL'
+    WHERE c.is_primary AND c.is_default_rule AND c.basis = 'FUEL'
 ), unknowns AS (
     SELECT coalesce(100.0 * count(*) FILTER (
         WHERE aircraft_sk = -1 OR origin_airport_sk = -1 OR dest_airport_sk = -1

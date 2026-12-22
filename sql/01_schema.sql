@@ -110,7 +110,8 @@ CREATE TABLE IF NOT EXISTS silver_star.fact_leg_fuel_estimate (
     tas_source VARCHAR, fallback_reason VARCHAR, input_payload_hash VARCHAR
 );
 CREATE TABLE IF NOT EXISTS silver_star.fact_leg_emissions_allocation (
-    leg_key UUID NOT NULL, calc_run_id UUID NOT NULL, factor_sk BIGINT NOT NULL,
+    leg_key UUID NOT NULL, calc_run_id UUID NOT NULL,
+    factor_sk BIGINT NOT NULL REFERENCES silver_star.dim_factor_set,
     alloc_rule_sk BIGINT NOT NULL REFERENCES silver_star.dim_allocation_rule,
     dep_month_sk INTEGER NOT NULL, seats_installed INTEGER, pax_carried INTEGER,
     disclosure_sk BIGINT DEFAULT 0, contains_odbl_derived BOOLEAN DEFAULT TRUE,

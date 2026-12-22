@@ -283,3 +283,16 @@ def test_distinct_approval_factor_method_and_run(db, staged):
     ]
     with pytest.raises(ValueError, match="staged"):
         run_qa(db, staged)
+
+
+def test_partial_fuel_comparison_cannot_hide_missing_leg(db, staged):
+    db.execute("""
+        CREATE TEMP TABLE extra AS SELECT uuid() AS id;
+        INSERT INTO fact_flight_leg SELECT * REPLACE ((SELECT id FROM extra) AS leg_key)
+            FROM fact_flight_leg;
+        INSERT INTO fact_leg_emissions_allocation SELECT * REPLACE ((SELECT id FROM extra) AS leg_key)
+            FROM fact_leg_emissions_allocation;
+    """)
+    with pytest.raises(BlockingQAError, match="GLEC_VS_DESNZ_PARITY"):
+        run_qa(db, staged)
+    assert [r[0] for r in results(db, staged) if not r[-1]] == [6]
