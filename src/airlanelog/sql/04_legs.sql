@@ -9,7 +9,7 @@ INSERT INTO silver_star.dim_aircraft_scd2 BY NAME SELECT * FROM versions;
 
 INSERT INTO silver_stg.flight_legs_stitched BY NAME
 SELECT leg_key,$build AS leg_build_run_id,w.aircraft_sk,$date AS dep_date_utc,dep_ts_utc,arr_ts_utc,
-       origin_icao,dest_icao,origin_snap_dist_km,dest_snap_dist_km,track_dist_km,gcd_km,gap_count,max_gap_s,
+       origin_icao,dest_icao,origin_region,dest_region,origin_snap_dist_km,dest_snap_dist_km,track_dist_km,gcd_km,gap_count,max_gap_s,
        flight_purpose,struct_pack(icao24:=v.icao24,origin_icao:=origin_icao,dest_icao:=dest_icao,bucket:=departure//900000) AS match_key_15m,
        list_filter([IF(gap_count>0,'GAP_BRIDGED',NULL),
                     IF($partial AND NOT ground_start AND departure-epoch_ms($date::TIMESTAMP)<=2700000,'OPEN_START',NULL),

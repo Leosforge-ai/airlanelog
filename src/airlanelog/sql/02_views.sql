@@ -99,3 +99,24 @@ SELECT view_name, sql FROM duckdb_views()
 WHERE database_name=current_database() AND schema_name='gold' AND view_name IN
 ('v_agent_iata_current','v_agent_icao_cmp','mart_leg_emissions_current','mart_route_intensity_monthly',
  'mart_iso14083_disclosure','mart_defra_reconciliation','mart_audit_lineage_export');
+
+-- Disjoint regional diagnostics, plus a global total. No regional gate overrides.
+CREATE OR REPLACE VIEW control.gate2_by_region AS
+WITH scope AS (
+    SELECT r.run_id AS calc_run_id,
+           CASE WHEN s.origin_region IS NULL OR s.dest_region IS NULL
+                  OR 'UNKNOWN' IN (s.origin_region,s.dest_region) THEN 'UNKNOWN'
+                WHEN s.origin_region = s.dest_region THEN s.origin_region
+                ELSE 'INTERREGIONAL' END AS region,
+           (a.aircraft_sk=-1 OR l.origin_airport_sk=-1 OR l.dest_airport_sk=-1) AS unknown_key,
+           (l.origin_airport_sk<>-1 AND l.dest_airport_sk<>-1) AS both_known
+    FROM silver_star.dim_run_manifest r
+    JOIN silver_star.fact_flight_leg l USING(leg_build_run_id)
+    LEFT JOIN silver_star.dim_aircraft_scd2 a USING(aircraft_version_sk)
+    LEFT JOIN silver_stg.flight_legs_stitched s USING(leg_build_run_id,leg_key)
+    WHERE l.is_commercial AND NOT l.is_surface
+)
+SELECT calc_run_id,coalesce(region,'GLOBAL') AS region,count(*) AS legs,
+       countif(unknown_key) AS unknown_legs,100.0*countif(unknown_key)/count(*) AS gate2_pct,
+       100.0*countif(both_known)/count(*) AS both_airports_pct
+FROM scope GROUP BY GROUPING SETS ((calc_run_id,region),(calc_run_id));

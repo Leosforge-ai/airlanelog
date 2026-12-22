@@ -400,3 +400,30 @@ def test_bad_points_and_inclusive_five_percent(tmp_path):
             and result[4][1] is None
             and result[4][3] == "INCOMPLETE_TRACK"
         )
+
+
+def test_regional_breakdown_includes_unsnapped_without_inference(tmp_path):
+    root = tmp_path / "local"
+    start = trace()["timestamp"] - 7200
+    entries = []
+    for i, (lat, lon) in enumerate([(50.026706, 8.55835), (44.5, -79.629421)]):
+        rows = [
+            [n * 60, lat, lon, 15000, 300, 90, 0, 0, {"flight": "DLH123"}, "adsb_icao"]
+            for n in range(3)
+        ]
+        entries.append(trace(icao=f"{i + 1:06x}", timestamp=start, trace=rows))
+    ingest(DAY, parts(tmp_path, pack(entries)), root)
+    with duckdb.connect() as db:
+        with pytest.raises(qa.BlockingQAError):
+            legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
+        assert db.execute("""SELECT region,legs,gate2_pct,both_airports_pct
+          FROM control.gate2_by_region ORDER BY region""").fetchall() == [
+            ("EU", 1, 0, 100),
+            ("GLOBAL", 2, 50, 50),
+            ("NA", 1, 100, 0),
+        ]
+        assert db.execute("""SELECT origin_airport_sk,dest_airport_sk FROM silver_star.fact_flight_leg
+          WHERE origin_airport_sk=-1""").fetchall() == [(-1, -1)]
+        assert db.execute(
+            "SELECT measured_value,passed FROM control.fuel_qa WHERE gate_id=2"
+        ).fetchall() == [(50, False)]

@@ -238,6 +238,8 @@ def summarize(df, day):
             expr
             for side, method in [("origin", "first"), ("dest", "last")]
             for name, field in [
+                ("lat", "lat"),
+                ("lon", "lon"),
                 ("airport_sk", "airport_sk"),
                 ("icao", "icao_code"),
                 ("snap_dist_km", "km"),

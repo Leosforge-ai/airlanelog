@@ -13,10 +13,11 @@ import polars as pl
 
 from . import fuel, qa, traces, tracks
 from .reference import load, load_types
+from .regions import Regions
 from .reference.airlines import _seed
 
 
-def batch(db, frame, day, digest, tmp, pool):
+def batch(db, frame, day, digest, tmp, pool, regions):
     c = pl.col
     frame = tracks.split(tracks.clean(frame), db, digest, tmp / "snap.parquet")
     frame = tracks.fill_short_holes(frame)
@@ -57,6 +58,13 @@ def batch(db, frame, day, digest, tmp, pool):
         .dt.replace_time_zone("UTC")
         .alias("arr_ts_utc"),
     )
+    for side in ("origin", "dest"):
+        lat, lon = legs.drop_in_place(side + "_lat"), legs.drop_in_place(side + "_lon")
+        legs = legs.with_columns(
+            pl.Series(
+                side + "_region", regions.classify(lat.to_numpy(), lon.to_numpy())
+            )
+        )
     legs.write_parquet(tmp / "legs.parquet")
     db.execute(
         "INSERT INTO work BY NAME SELECT * FROM read_parquet(?)",
@@ -95,6 +103,7 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32):
         raise ValueError("build requires a fresh workspace")
     db.execute("LOAD spatial; SET geometry_always_xy=true; SET TimeZone='UTC'")
     load.load_airports(db, airports)
+    regions = Regions.from_airports(airports)
     digest = hashlib.sha256(airports.read_bytes()).hexdigest()
     run = uuid4()
     build_id = uuid4()
@@ -123,7 +132,7 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32):
     )
     db.execute("""CREATE TEMP TABLE work(leg BIGINT,aircraft_sk BIGINT,type VARCHAR,flight VARCHAR,
       departure BIGINT,arrival BIGINT,track_dist_km DOUBLE,max_gap_s DOUBLE,gap_count INTEGER,x DOUBLE,y DOUBLE,u DOUBLE,v DOUBLE,
-      tas_source VARCHAR,origin_airport_sk BIGINT,dest_airport_sk BIGINT,origin_icao VARCHAR,dest_icao VARCHAR,
+      origin_region VARCHAR,dest_region VARCHAR,tas_source VARCHAR,origin_airport_sk BIGINT,dest_airport_sk BIGINT,origin_icao VARCHAR,dest_icao VARCHAR,
       origin_snap_dist_km DOUBLE,dest_snap_dist_km DOUBLE,first_ping BIGINT,last_ping BIGINT,ground_start BOOLEAN,ground_end BOOLEAN,taxi_s DOUBLE,
       gcd_km DOUBLE,leg_key UUID,flight_purpose VARCHAR,dep_ts_utc TIMESTAMPTZ,arr_ts_utc TIMESTAMPTZ,
       fuel_model_code VARCHAR,is_fallback BOOLEAN,fallback_reason VARCHAR,trip_fuel_airborne_kg DOUBLE,taxi_lto_fuel_kg DOUBLE,
@@ -145,7 +154,7 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32):
         )
         for directory in sorted((tmp / "blocks").glob("shard=*")):
             frame = pl.read_parquet(directory / "*.parquet")
-            batch(db, frame, day, digest, tmp, pool)
+            batch(db, frame, day, digest, tmp, pool, regions)
     params = {
         "run": run,
         "build": build_id,
