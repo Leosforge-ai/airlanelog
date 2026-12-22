@@ -1,0 +1,188 @@
+"""Run one departure day end to end: ingest D-1, D, D+1, build, emissions, QA, publish.
+
+Idempotent and resumable. Progress lives in ``work/<day>/state.json``. A finished step is
+skipped on the next call, an interrupted build starts over in a fresh workspace, and a
+published day returns its existing result unless ``restate`` asks for a new run, which
+adds a run beside the old one and never overwrites it. Publishing needs a human
+``approval_ref`` and a run that passed every blocking gate. A partial run is never published.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from uuid import UUID
+
+import duckdb
+
+from . import emissions, ingest, legs, publish, qa, retention
+from .errors import SafeError
+from .qa import BlockingQAError
+from .reference import factors as factors_mod
+from .reference import load
+from .reference.factor_set import STANDARD_ID_DESNZ
+from .reference.iso14083 import STANDARD_ID_ISO
+
+STEPS = ("ingest", "build", "emissions", "qa", "publish")
+
+
+def release_tag(day: date) -> str:
+    return f"v{day:%Y.%m.%d}-planes-readsb-prod-0"
+
+
+class DayState:
+    """Small JSON progress record. Written atomically after every step."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.data = json.loads(path.read_text()) if path.exists() else {}
+
+    def save(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.data, indent=1, sort_keys=True) + "\n")
+        tmp.rename(self.path)
+
+    def done(self, step):
+        return self.data.get("steps", {}).get(step, {}).get("status") == "done"
+
+    def mark(self, step, **detail):
+        self.data.setdefault("steps", {})[step] = {"status": "done", "at": datetime.now(UTC).isoformat(), **detail}
+        self.save()
+
+
+def _connect(path: Path):
+    return duckdb.connect(str(path), config={"threads": 3, "memory_limit": "4GB", "temp_directory": str(path.parent / "spill")})
+
+
+def run_day(
+    day: date,
+    root: Path,
+    *,
+    airports: Path,
+    desnz: Path,
+    routes: Path | None = None,
+    local_parts: dict[date, tuple[Path, Path]] | None = None,
+    approval_ref: str | None = None,
+    restate: bool = False,
+    partial: bool = False,
+    shards: int = 32,
+    references: dict | None = None,
+) -> dict:
+    if partial and approval_ref:
+        raise SafeError("a partial (single-day) run is diagnostic and cannot be published")
+    root = Path(root)
+    work = root / "work" / day.isoformat()
+    state = DayState(work / "state.json")
+    if restate and state.data.get("published"):
+        # Keep the old attempt's record, start a new one. Published files stay untouched.
+        old = state.data
+        (work / f"state-{old['run_id']}.json").write_text(json.dumps(old, indent=1, sort_keys=True) + "\n")
+        for f in work.glob("workspace.duckdb*"):
+            f.unlink()
+        state = DayState(work / "state.json")
+        state.data = {"restated_from": old["run_id"]}
+        state.save()
+    elif state.data.get("published") and not restate:
+        return {**state.data, "note": "already published; use restate to add a new run"}
+    state.data.setdefault("day", day.isoformat())
+    started = time.monotonic()
+
+    # 1. ingest (streamed, never stored raw). The ingest itself is idempotent per day.
+    if not state.done("ingest"):
+        days = [day - timedelta(days=1), day, day + timedelta(days=1)] if not partial else [day]
+        manifests = []
+        for d in days:
+            if local_parts and d in local_parts:
+                m = ingest.ingest(d, list(local_parts[d]), root, "local")
+            else:
+                tag = release_tag(d)
+                m = ingest.ingest(d, ingest.release_parts(tag)[1], root, tag)
+            manifests.append({"day": m["day"], "release_tag": m["release_tag"], "file_sha256": m["file_sha256"], "run_id": m["run_id"]})
+        state.mark("ingest", days=manifests)
+
+    # 2. build: Silver legs, route inference, fuel. A fresh workspace unless a finished one exists.
+    db_path = work / "workspace.duckdb"
+    if not state.done("build"):
+        for f in work.glob("workspace.duckdb*"):
+            f.unlink()
+        with _connect(db_path) as db:
+            qa.apply_schema(db)
+            load.load_factor_set(db, factors_mod.parse(desnz))
+            load.load_allocation_rules(db)
+            load.load_aircraft_types(db)
+            iso_sk = load.load_iso_factor(db)
+            try:
+                run = legs.build(db, root, day, airports, partial=partial, shards=shards, routes=routes)
+                outcome = "STAGED"
+            except BlockingQAError:
+                run = db.execute("SELECT run_id FROM silver_star.dim_run_manifest").fetchone()[0]
+                outcome = "QA_FAILED"
+            # The cleaned positions now live in dated Silver partitions with their own 90-day
+            # life. Drop them from the workspace and rewrite the file so no copy stays on disk.
+            db.execute("DELETE FROM silver_stg.track_points_clean")
+            db.execute("CHECKPOINT")
+        retention.compact_database(db_path)
+        state.data["run_id"] = str(run)
+        state.data["iso_factor_sk"] = iso_sk
+        state.mark("build", run_id=str(run), outcome=outcome)
+    run = UUID(state.data["run_id"])
+    if state.data["steps"]["build"]["outcome"] == "QA_FAILED":
+        return _finish(state, root, db_path, run, "QA_FAILED", started)
+
+    with _connect(db_path) as db:
+        # 3. emissions
+        if not state.done("emissions"):
+            (desnz_sk,) = db.execute(
+                "SELECT factor_sk FROM silver_star.dim_factor_set WHERE standard_id=? AND basis='FUEL'", [STANDARD_ID_DESNZ]
+            ).fetchone()
+            (iso_sk,) = db.execute(
+                "SELECT factor_sk FROM silver_star.dim_factor_set WHERE standard_id=?", [STANDARD_ID_ISO]
+            ).fetchone()
+            state.mark("emissions", rows=list(emissions.calculate(db, run, iso_sk, desnz_sk)))
+        # 4. all 14 gates
+        if not state.done("qa"):
+            try:
+                qa.run_qa(db, run)
+            except BlockingQAError as error:
+                state.mark("qa", outcome="QA_FAILED", blocked=str(error))
+            else:
+                state.mark("qa", outcome="QA_PASSED")
+        outcome = state.data["steps"]["qa"]["outcome"]
+        # 5. publish only what the gates open, and only with a human approval reference
+        if outcome == "QA_PASSED" and approval_ref and not state.done("publish"):
+            supersedes = state.data.get("restated_from")
+            publish.approve(db, run, approval_ref)
+            exported = publish.export_gold(db, root, run)
+            static = publish.build_static(db, root, run)
+            publish.build_audit(db, root, run, exported, {"airports": airports, "desnz": desnz, **(references or {})})
+            release = publish.write_release(db, root, run, exported, static, supersedes)
+            state.data["published"] = True
+            state.mark("publish", release=str(release.relative_to(root)))
+            status = "PUBLISHED"
+        elif outcome == "QA_PASSED":
+            status = "AWAITING_APPROVAL" if not state.data.get("published") else "PUBLISHED"
+        else:
+            status = "QA_FAILED"
+        if status == "QA_FAILED":
+            publish.build_audit(db, root, run, {"day": day.isoformat(), "files": []}, {"airports": airports, "desnz": desnz, **(references or {})})
+    return _finish(state, root, db_path, run, status, started)
+
+
+def _finish(state: DayState, root: Path, db_path: Path, run: UUID, status: str, started: float) -> dict:
+    state.data["status"] = status
+    state.data["elapsed_s"] = round(time.monotonic() - started, 1)
+    state.save()
+    manifest = root / "runs" / str(run) / "pipeline_manifest.json"
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    manifest.write_text(json.dumps(state.data, indent=1, sort_keys=True) + "\n")
+    gates = []
+    if db_path.exists():
+        with duckdb.connect(str(db_path), read_only=True) as db:
+            gates = db.execute(
+                "SELECT gate_id, check_name, severity, measured_value, passed FROM silver_star.fact_pipeline_qa WHERE calc_run_id=? ORDER BY 1",
+                [run],
+            ).fetchall()
+    return {**state.data, "run_id": str(run), "gates": [list(g) for g in gates]}

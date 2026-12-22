@@ -17,9 +17,9 @@ from .reference.airlines import _seed
 from .regions import Regions
 
 
-def batch(db, frame, day, digest, tmp, pool, regions):
+def batch(db, frame, day, digest, tmp, pool, regions, cadence=None):
     c = pl.col
-    frame = tracks.split(tracks.clean(frame), db, digest, tmp / "snap.parquet")
+    frame = tracks.split(tracks.clean(frame, cadence), db, digest, tmp / "snap.parquet")
     frame = tracks.fill_short_holes(frame)
     legs = tracks.summarize(frame, day)
     if not legs.height:
@@ -94,7 +94,7 @@ def batch(db, frame, day, digest, tmp, pool, regions):
     )
 
 
-def build(db, root: Path, day, airports: Path, *, partial=False, shards=32, routes: Path | None = None):
+def build(db, root: Path, day, airports: Path, *, partial=False, shards=32, routes: Path | None = None, cadence=None):
     """Use a fresh workspace per departure day. Partial mode is diagnostic only."""
     qa.apply_schema(db)
     if db.execute(
@@ -157,7 +157,7 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32, rout
         )
         for directory in sorted((tmp / "blocks").glob("shard=*")):
             frame = pl.read_parquet(directory / "*.parquet")
-            batch(db, frame, day, digest, tmp, pool, regions)
+            batch(db, frame, day, digest, tmp, pool, regions, cadence)
     if routes:
         _, route_digest = routeinfer.apply(db, routes)
         db.execute(
@@ -179,14 +179,17 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32, rout
         raise ValueError("missing or ambiguous Silver airframe mapping")
     dest = root / "runs" / str(run)
     dest.mkdir(parents=True)
-    for table, key in (
-        ("silver_stg.track_points_clean", "flight_date"),
-        ("silver_star.fact_flight_leg", "dep_date_sk"),
-        ("silver_star.fact_leg_fuel_estimate", "dep_date_sk"),
+    # Cleaned positions are Silver personal-data-adjacent state with a hard 90-day life, so
+    # they live in their own date partitions where the purge job finds them.
+    for table, key, target, name in (
+        ("silver_stg.track_points_clean", "flight_date", root / "silver" / "positions", f"run-{run}-{{i}}"),
+        ("silver_star.fact_flight_leg", "dep_date_sk", dest / "fact_flight_leg", "data_{i}"),
+        ("silver_star.fact_leg_fuel_estimate", "dep_date_sk", dest / "fact_leg_fuel_estimate", "data_{i}"),
     ):
+        target.mkdir(parents=True, exist_ok=True)
         db.execute(
-            f"COPY {table} TO ? (FORMAT parquet,COMPRESSION zstd,PARTITION_BY({key}))",
-            [str(dest / table.split(".")[1])],
+            f"COPY {table} TO ? (FORMAT parquet,COMPRESSION zstd,PARTITION_BY({key}),FILENAME_PATTERN '{name}',OVERWRITE_OR_IGNORE)",
+            [str(target)],
         )
     qa.fuel_qa(db, run)
     return run

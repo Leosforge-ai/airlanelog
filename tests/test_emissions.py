@@ -476,3 +476,172 @@ def test_neither_mode_can_be_excluded_from_the_gate_basis(db, world):
             [run],
         ).fetchone()
         assert row == (0.0, 100.0, 1, expected)
+
+
+# --- M7: approval, export, static files and audit bundle ---------------------------------
+
+
+def approved_world(db, world, tmp_path):
+    from airlanelog import publish
+
+    run, build = world
+    eu = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
+    na = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, origin=2, dest=-1, mode="SYNONYM")
+    asia = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, origin=-1, dest=-1)
+    for key, region in ((eu, "EU"), (na, "NA"), (asia, "AS")):
+        stitch(db, build, key, region, region)
+    db.execute(
+        "UPDATE silver_star.fact_flight_leg SET dest_airport_inferred_sk=1, dest_source='CALLSIGN_ROUTE_TABLE',"
+        " inference_mode='ORIGIN_OBSERVED' WHERE leg_key=?",
+        [na],
+    )
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    run_qa(db, run)
+    return publish, run, (eu, na, asia)
+
+
+def test_approval_needs_a_passed_run_and_a_reference(db, world, tmp_path):
+    publish, run, _ = approved_world(db, world, tmp_path)
+    with pytest.raises(ValueError, match="approval_ref"):
+        publish.approve(db, run, "  ")
+    publish.approve(db, run, "TICKET-1")
+    assert db.execute("SELECT run_status FROM silver_star.dim_run_manifest").fetchone() == ("APPROVED",)
+    assert db.execute("SELECT calc_run_id FROM silver_star.current_release").fetchone() == (run,)
+    publish.approve(db, run, "TICKET-1")  # repeating the same approval after a crash is fine
+    with pytest.raises(ValueError, match="another reference"):
+        publish.approve(db, run, "TICKET-OTHER")
+    assert db.execute("SELECT count(*) FROM silver_star.run_approval").fetchone() == (1,)
+
+
+def test_failed_or_unapproved_runs_cannot_be_exported(db, world, tmp_path):
+    publish, run, _ = approved_world(db, world, tmp_path)
+    with pytest.raises(ValueError, match="approved current release"):
+        publish.export_gold(db, tmp_path, run)
+    assert not (tmp_path / "gold").exists()
+
+
+def test_gold_export_layout_zstd_immutable_and_separate(db, world, tmp_path):
+    publish, run, (eu, na, _asia) = approved_world(db, world, tmp_path)
+    publish.approve(db, run, "TICKET-1")
+    first = publish.export_gold(db, tmp_path, run)
+    assert first["day"] == "2000-01-01" and len(first["files"]) == len(publish.GOLD_VIEWS)
+    for f in first["files"]:
+        assert f["path"].startswith("gold/") and f"dep_date=2000-01-01/run-{run}.parquet" in f["path"]
+    legs_file = tmp_path / "gold/mart_leg_emissions_current/dep_date=2000-01-01" / f"run-{run}.parquet"
+    codec = db.execute("SELECT DISTINCT compression FROM parquet_metadata(?)", [str(legs_file)]).fetchone()
+    assert codec == ("ZSTD",)
+    assert {r[0] for r in db.execute("SELECT leg_key FROM read_parquet(?)", [str(legs_file)]).fetchall()} == {eu, na}
+    # Nothing leaks into Bronze or Silver trees, and a second export changes nothing.
+    assert {p.name for p in tmp_path.iterdir()} == {"gold"}
+    assert publish.export_gold(db, tmp_path, run) == first
+
+
+def test_static_files_are_built_from_open_regions_with_flags(db, world, tmp_path):
+    import json as js
+
+    publish, run, _ = approved_world(db, world, tmp_path)
+    publish.approve(db, run, "TICKET-1")
+    info = publish.build_static(db, tmp_path, run)
+    out = tmp_path / "static/dt=2000-01-01" / f"run-{run}"
+    summary = js.loads((out / "summary.json").read_text())
+    assert summary["totals"]["legs"] == 2  # the closed Asian region is absent
+    assert summary["totals"]["legs_observed_segment_only"] == 1
+    assert summary["totals"]["wtw_full_leg_kg"] == pytest.approx(17500)
+    assert summary["totals"]["wtw_observed_segment_only_kg"] == pytest.approx(17500)
+    assert {r["region"]: r["open"] for r in summary["regions"]} == {"AS": False, "EU": True, "NA": True}
+    assert summary["factors"][0]["is_factor_verified"] is True
+    assert {a["id"] for a in summary["attribution"]} >= {"adsb.lol", "OurAirports", "OpenFlights", "DESNZ"}
+    assert "VRS" not in {a["id"] for a in summary["attribution"]}  # no route table in this run
+    routes = js.loads((out / "routes.json").read_text())
+    assert routes["rows"][0]["pct_endpoint_inferred"] in (0.0, 100.0) and routes["total"] == len(routes["rows"])
+    assert info["bytes"] < publish.STATIC_LIMIT_BYTES
+    for name in ("operators.json", "types.json", "routes.json", "summary.json"):
+        text = (out / name).read_text()
+        assert "icao24" not in text and "registration" not in text
+    publish.build_static(db, tmp_path, run)  # identical rebuild is accepted
+    (out / "summary.json").write_text("{}")
+    with pytest.raises(FileExistsError):
+        publish.build_static(db, tmp_path, run)
+
+
+def test_static_route_list_is_capped_and_says_so(db, world, tmp_path, monkeypatch):
+    import json as js
+
+    publish, run, _ = approved_world(db, world, tmp_path)
+    publish.approve(db, run, "TICKET-1")
+    monkeypatch.setattr(publish, "STATIC_ROUTE_LIMIT", 1)
+    publish.build_static(db, tmp_path, run)
+    routes = js.loads((tmp_path / "static/dt=2000-01-01" / f"run-{run}" / "routes.json").read_text())
+    summary = js.loads((tmp_path / "static/dt=2000-01-01" / f"run-{run}" / "summary.json").read_text())
+    assert len(routes["rows"]) == 1 and routes["total"] == 2
+    assert (summary["routes_listed"], summary["routes_total"]) == (1, 2)
+
+
+def test_audit_bundle_and_release_record(db, world, tmp_path):
+    import hashlib as h
+    import json as js
+
+    publish, run, _ = approved_world(db, world, tmp_path)
+    publish.approve(db, run, "TICKET-1")
+    exported = publish.export_gold(db, tmp_path, run)
+    static = publish.build_static(db, tmp_path, run)
+    ref = tmp_path / "ref.csv"
+    ref.write_text("synthetic reference")
+    publish.build_audit(db, tmp_path, run, exported, {"airports": ref})
+    out = tmp_path / "audit" / str(run)
+    bundle = js.loads((out / "audit_bundle.json").read_text())
+    assert bundle["status"] == "APPROVED" and bundle["approval"][0]["approval_ref"] == "TICKET-1"
+    assert bundle["code"]["airlanelog"] and "commit" in bundle["code"]
+    assert bundle["inputs"]["reference_files"]["airports"] == h.sha256(b"synthetic reference").hexdigest()
+    assert {"types.toml", "route_inference.toml", "regions.toml", "iso14083_corsia.toml"} <= set(bundle["inputs"]["seed_digests"])
+    assert len(bundle["gates"]) == 14 and all(g["passed"] or g["severity"] == "WARNING" for g in bundle["gates"])
+    assert {r["region"]: r["passed"] for r in bundle["region_gate"]} == {"AS": False, "EU": True, "NA": True}
+    assert bundle["row_counts"]["fact_flight_leg"] == 3 and bundle["row_counts"]["fact_leg_fuel_estimate"] == 3
+    assert bundle["inputs"]["bronze_manifests"][0]["day"] == "2000-01-01"
+    assert bundle["exports"] == exported["files"]
+    assert "adsb.lol" in (out / "ATTRIBUTION.md").read_text()
+    for line in (out / "SHA256SUMS").read_text().splitlines():
+        digest, name = line.split("  ")
+        assert h.sha256((out / name).read_bytes()).hexdigest() == digest
+    release = publish.write_release(db, tmp_path, run, exported, static, None)
+    record = js.loads(release.read_text())
+    assert record["run_id"] == str(run) and record["approval_ref"] == "TICKET-1"
+    assert record["audit_bundle_sha256"] == h.sha256((out / "audit_bundle.json").read_bytes()).hexdigest()
+    # An existing bundle is never rewritten, even by a later code revision.
+    before = (out / "audit_bundle.json").read_text()
+    publish.build_audit(db, tmp_path, run, exported, {})
+    assert (out / "audit_bundle.json").read_text() == before
+
+
+def test_restatement_adds_a_run_and_never_overwrites(db, world, tmp_path):
+    publish, run, _ = approved_world(db, world, tmp_path)
+    publish.approve(db, run, "TICKET-1")
+    first = publish.export_gold(db, tmp_path, run)
+    publish.build_audit(db, tmp_path, run, first, {})
+    publish.write_release(db, tmp_path, run, first, publish.build_static(db, tmp_path, run), None)
+    old_hashes = {f["path"]: f["sha256"] for f in first["files"]}
+    # A second calculation of the same day in a new build.
+    run2, build2 = uuid4(), uuid4()
+    db.execute(
+        "INSERT INTO silver_star.dim_run_manifest (run_id, ingestion_id, leg_build_run_id, primary_factor_sk, supersedes_run_id)"
+        " SELECT ?, ingestion_id, ?, -1, ? FROM silver_star.dim_run_manifest WHERE run_id=?",
+        [run2, build2, run, run],
+    )
+    k = leg(db, run2, build2, 1, "SCHEDULED_PAX_BELLY", fuel=4000.0)
+    stitch(db, build2, k, "EU", "EU")
+    emissions.calculate(db, run2, PRIMARY, DESNZ)
+    run_qa(db, run2)
+    publish.approve(db, run2, "TICKET-2")
+    assert db.execute("SELECT calc_run_id FROM silver_star.current_release").fetchone() == (run2,)
+    second = publish.export_gold(db, tmp_path, run2)
+    publish.build_audit(db, tmp_path, run2, second, {})
+    publish.write_release(db, tmp_path, run2, second, publish.build_static(db, tmp_path, run2), str(run))
+    assert {f["path"]: f["sha256"] for f in first["files"]} == old_hashes
+    for f in first["files"]:
+        assert (tmp_path / f["path"]).exists()
+        assert (tmp_path / f["path"].replace(str(run), str(run2))).exists()
+    assert len(list((tmp_path / "gold/mart_leg_emissions_current/dep_date=2000-01-01").glob("run-*.parquet"))) == 2
+    assert publish.previous_release(tmp_path, "2000-01-01", str(run2)) == str(run)
+    # The first run is no longer exportable once it stopped being the current release.
+    with pytest.raises(ValueError, match="approved current release"):
+        publish.export_gold(db, tmp_path, run)

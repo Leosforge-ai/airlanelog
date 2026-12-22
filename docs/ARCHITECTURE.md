@@ -62,7 +62,7 @@ before relying on these periods.
 
 | Data | Sealanelog evidence at that revision | AirLaneLog setting |
 | --- | --- | --- |
-| Filtered Bronze positions | `docs/DATA_MODEL.md:13`, `backend/app/config.py:58-59`, `backend/app/db/lake_flusher.py:205-214,382-387` | 30 days. Eligible partition dates are strictly before UTC today minus 30 days. Raw source archives are never stored. |
+| Filtered Bronze positions | `docs/DATA_MODEL.md:13`, `backend/app/config.py:58-59`, `backend/app/db/lake_flusher.py:205-214,382-387` | 30 days. A partition dated on or before UTC today minus 30 days is deleted (it holds points from 00:00 of its date). Raw source archives are never stored. |
 | Optional hot buffer | `README.md:47,136`, `backend/app/db/lake_flusher.py:316-324,360-376` | 48 hours after observation, only after recorded export. AirLaneLog has no hot buffer today. |
 | Silver cleaned positions | `docs/SILVER_GOLD_RUNBOOK.md:8,19,73`, `backend/app/config.py:62`, `backend/app/db/writer.py:207-227` | 90 days, a hard delete. AirLaneLog does not copy the sibling's snapshot guard: a missing covering Gold snapshot never defers deletion. |
 | Gold records and snapshots | `README.md:49-50`, `backend/app/config.py:62-63`, `backend/app/db/gold.py:812-820`, `backend/app/db/removal.py:176-190` | No fixed end (`NULL`), subject to justified removal. Seven days is the snapshot interval. |
@@ -262,3 +262,59 @@ persists the result in `silver_star.fact_region_gate` (bound into the run digest
 primary factor is required for Gold, `operator_sk` comes from `silver_star.operator_key`,
 `dim_aircraft_type.body_class` comes from `seeds/body_class.toml`, distance-only legs have a row in
 `fact_leg_fallback_status`, and the run manifest records `glec_source_sha256` and `route_table_sha256`.
+
+
+### M7 outputs, CLI and retention
+
+**Entry point.** `airlanelog run --day D` (or `python -m airlanelog.cli run`) drives one day:
+ingest D-1, D and D+1 (streamed, never stored, idempotent per day), the day workspace
+(`work/<D>/workspace.duckdb`: reference loads, legs, route inference, fuel), emissions, all 14
+gates, and publishing. Progress is in `work/<D>/state.json`, so a crashed run resumes after its last
+finished step and a finished day does no work. A run that passed QA stops at `AWAITING_APPROVAL`.
+It publishes only when called again with `--approval-ref`, which a human supplies (H-01). A run that
+failed a blocking gate stays `QA_FAILED`, with an audit bundle and no Gold. `--restate` adds a new
+run beside a published one, with `supersedes_run_id` in its release record, and overwrites nothing.
+
+**Data directory layout** (mirrorable to R2 unchanged, each tree separate):
+
+| Path | Content | Life |
+| --- | --- | --- |
+| `bronze/dt=D/` | filtered positions and manifest | 30 days |
+| `silver/positions/flight_date=D/run-<id>-*.parquet` | cleaned positions | hard delete at 90 days |
+| `silver/aircraft/*.parquet` | `icao24` and registration to `aircraft_sk` | as long as Gold exists |
+| `runs/<run>/` | Silver leg and fuel facts, `pipeline_manifest.json` | kept |
+| `gold/<mart>/dep_date=D/run-<id>.parquet` | approved Gold, ZSTD | no fixed end |
+| `gold/_releases/dep_date=D/release-<id>.json` | append-only release record | no fixed end |
+| `static/dt=D/run-<id>/*.json` | website files, open regions only | no fixed end |
+| `audit/<run>/` | `audit_bundle.json`, `ATTRIBUTION.md`, `SHA256SUMS` | kept |
+
+The run id is in file names, never a partition key. A reader finds the current run of a day from
+the newest release record, which names its files. Existing files are verified, never replaced.
+
+**Static files.** `summary.json`, `operators.json`, `types.json` and `routes.json` (top 500 routes)
+come from the Gold views only, so only open regions appear. They stay under 5 MB a day, keep full-leg
+and observed-segment-only totals in separate fields, carry the inferred and load flags and the credit
+text of every source used, and need no per-visitor database.
+
+**Audit bundle.** Per run: code version and revision, Python, DuckDB and Polars versions, the digests
+of the adsb.lol release and manifest of every input day, airport snapshot, route table and GLEC source,
+the digest of every seed, the run manifest, all 14 gate results, the gate 2 result of every region, row
+counts, the exported files with digests, the approval, and the attribution text.
+
+**Retention.** `airlanelog purge` enforces "never older than 30 days" (Bronze) and "never older than 90 days"
+(Silver positions) by partition date. A partition named for a UTC date holds points from 00:00 of that date,
+so at a purge on day T the partition dated T-N is already N days old and is deleted: `d <= T - N`. What
+remains is younger than N days when the purge finishes, and a point can pass N days only in the gap before
+the next run, so the purge must run at least daily. Gold snapshots never defer deletion. The command is a dry
+run unless `--execute`, safe to repeat, logs to `retention_log.jsonl`, and refuses a configured period above 90
+(Silver) or 30 days (Bronze). A partition name with an invalid date, or a workspace that is in use, is skipped,
+listed under `skipped` and makes the command exit non-zero, while everything else is still purged. It never
+touches `silver/aircraft` (kept while Gold exists, deleted by a blocklist request through its own process) or Gold.
+
+**Day workspaces.** `work/<D>/workspace.duckdb` holds Silver legs, aircraft versions (with `icao24` and the
+match key) and the run's tables. Cleaned positions are removed from it, and the file is rewritten (a DELETE
+alone leaves the bytes in free blocks), as soon as the Parquet copy exists, so a run that waits for approval
+holds no positions. As a safety net `purge` deletes the workspace file once its departure day is 90 days old
+(the small `state.json` stays) and rewrites any younger workspace that still holds an expired position.
+This 90-day life for workspaces is an interim rule pending owner confirmation (OWNER_CHECKLIST_M5). `runs/<run>/`
+keeps the leg and fuel facts, which carry surrogate keys only.

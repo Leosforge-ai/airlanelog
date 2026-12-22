@@ -1,0 +1,51 @@
+# Credit text per source, copied from docs/DATA_SOURCES.md. `always` sources appear in every
+# run's audit bundle. `when` names a condition checked against the run (see audit.py).
+version = "m7-1"
+
+[[sources]]
+id = "adsb.lol"
+always = true
+licence = "ODbL-1.0"
+text = "Flight tracks derived from adsb.lol, licensed under ODbL-1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Published per-leg data derived from adsb.lol stays under ODbL-1.0, separately from the AirLaneLog code licence."
+
+[[sources]]
+id = "OurAirports"
+always = true
+licence = "public domain"
+text = "Airport data from OurAirports (public domain)."
+
+[[sources]]
+id = "OpenFlights"
+always = true
+licence = "ODbL-1.0"
+text = "Airline designators from OpenFlights, licensed under ODbL-1.0."
+
+[[sources]]
+id = "OpenAP"
+always = true
+licence = "LGPL-3.0 (code), GPL-3.0 (data, not copied into this repository)"
+text = "Fuel flow modelled with OpenAP 2.6.2. Upstream copyright and licence notices apply."
+
+[[sources]]
+id = "DESNZ"
+always = true
+licence = "OGL-UK-3.0"
+text = "Contains public sector information licensed under the Open Government Licence v3.0 (UK DESNZ/DEFRA GHG Conversion Factors for Company Reporting 2026)."
+
+[[sources]]
+id = "ISO14083_CORSIA"
+always = true
+licence = "reference constants, unverified"
+text = "Primary fuel constants follow ISO 14083 and ICAO CORSIA references. They are not yet verified by the project owner."
+
+[[sources]]
+id = "VRS"
+when = "route_table"
+licence = "CC0-1.0"
+text = "Route data: VRS standing-data (CC0), via vrs-standing-data.adsb.lol. Airports taken from this table are inferred and flagged."
+
+[[sources]]
+id = "GLEC"
+when = "glec"
+licence = "Smart Freight Centre copyright"
+text = "Smart Freight Centre, Global Logistics Emissions Council Framework v3.3 (October 2026). Not used for any published number unless a verified GLEC factor row is listed in this run's manifest. Commercial use needs written permission from Smart Freight Centre."

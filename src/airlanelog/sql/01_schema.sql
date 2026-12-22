@@ -312,3 +312,10 @@ CREATE TABLE IF NOT EXISTS silver_star.fact_region_gate (
     threshold_pct DOUBLE NOT NULL, gate_basis VARCHAR NOT NULL, passed BOOLEAN NOT NULL,
     PRIMARY KEY (calc_run_id, region)
 );
+
+-- Human approval of a run that passed QA. Kept outside the run manifest, so approving does not
+-- change the digest that QA bound.
+CREATE TABLE IF NOT EXISTS silver_star.run_approval (
+    calc_run_id UUID PRIMARY KEY, approval_ref VARCHAR NOT NULL CHECK (length(trim(approval_ref)) > 0),
+    approved_by VARCHAR NOT NULL, approved_at TIMESTAMPTZ NOT NULL
+);

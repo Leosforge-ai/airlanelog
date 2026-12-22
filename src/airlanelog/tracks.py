@@ -18,7 +18,13 @@ def distance(lat, lon, b_lat, b_lon):
     return 12742 * np.arcsin(np.sqrt(np.clip(h, 0, 1)))
 
 
-def clean(frame):
+# Resampling cadence in milliseconds. The default is the reviewed behaviour. Variants exist only
+# to measure the storage and fuel effect of thinning (docs, PROGRESS.md) and are never the default.
+DEFAULT_CADENCE = {"cruise_ms": 30000, "other_ms": 5000, "low_cruise_ms": None, "low_alt_ft": 10000}
+
+
+def clean(frame, cadence=None):
+    cadence = {**DEFAULT_CADENCE, **(cadence or {})}
     rank = (
         c("src_type")
         .fill_null("")
@@ -82,11 +88,20 @@ def clean(frame):
         .otherwise(pl.lit("GS_RAW"))
         .alias("tas_source"),
     )
-    cadence = pl.when(c("flight_phase") == "CRZ").then(30000).otherwise(5000)
+    low = cadence["low_cruise_ms"] or cadence["cruise_ms"]
+    step = (
+        pl.when(c("flight_phase") == "CRZ")
+        .then(
+            pl.when(c("alt_baro_ft") >= cadence["low_alt_ft"])
+            .then(cadence["cruise_ms"])
+            .otherwise(low)
+        )
+        .otherwise(cadence["other_ms"])
+    )
     change = (c("flight_phase") != c("flight_phase").shift()).fill_null(True) | (
         c(KEY) != c(KEY).shift()
     ).fill_null(True)
-    bucket = c(T) // cadence
+    bucket = c(T) // step
     return df.filter(
         change | change.shift(-1, fill_value=True) | (bucket != bucket.shift())
     ).with_columns((c(T).diff().over(KEY) / 1000).alias("dt_s"))
