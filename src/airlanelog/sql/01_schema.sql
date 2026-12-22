@@ -211,3 +211,18 @@ CREATE TABLE IF NOT EXISTS silver_star.dim_load_prior (
         AND isfinite(payload_high_kg) AND reserve_fuel_kg>=0 AND isfinite(reserve_fuel_kg))
 );
 ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS load_prior_ref VARCHAR;
+
+-- No default substitutes. A reviewed mapping never overrides a built-in model.
+CREATE TABLE IF NOT EXISTS silver_star.openap_surrogate (
+    doc8643_typecode VARCHAR PRIMARY KEY REFERENCES silver_star.dim_aircraft_type,
+    model_typecode VARCHAR NOT NULL REFERENCES silver_star.dim_aircraft_type,
+    review_ref VARCHAR NOT NULL CHECK (length(trim(review_ref))>0),
+    rationale VARCHAR NOT NULL CHECK (length(trim(rationale))>0),
+    CHECK (doc8643_typecode<>model_typecode)
+);
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS openap_match_mode VARCHAR;
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS openap_typecode VARCHAR;
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS openap_aircraft VARCHAR;
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS openap_drag VARCHAR;
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS openap_wrap VARCHAR;
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS surrogate_review_ref VARCHAR;

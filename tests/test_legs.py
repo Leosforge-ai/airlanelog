@@ -22,7 +22,7 @@ def test_midnight_and_unknown_model(tmp_path, calibrated):
     start = trace()["timestamp"] - 1799
     for offset in (-1, 0, 1):
         entries = []
-        for i, typ in enumerate(("A320", "AT72")):
+        for i, typ in enumerate(("A320", "A339")):
             rows = []
             for n in range(31):
                 if (n >= 15) != bool(offset):
@@ -52,7 +52,7 @@ def test_midnight_and_unknown_model(tmp_path, calibrated):
                 "INSERT INTO silver_star.dim_load_prior VALUES ('A320','SYNTHETIC',5000,7000,9000,1000)"
             )
             db.execute(
-                "INSERT INTO silver_star.fuel_surrogate VALUES ('EDDF','EGLL','AT72','SYNTHETIC',400,500,600,25)"
+                "INSERT INTO silver_star.fuel_surrogate VALUES ('EDDF','EGLL','A339','SYNTHETIC',400,500,600,25)"
             )
         legs.build(db, root, DAY, AIRPORTS, shards=1)
         assert (
@@ -128,7 +128,7 @@ def test_burn_and_convergence_in_worker():
         assert (low <= mid).all() and (mid <= high).all()
         assert 0 < mid[0] < mid[1] and taxi[0] == 0 < taxi[1]
         assert converged.all() and not capped.any()
-        assert pool.submit(fuel.solve, "AT72", a, np.zeros(2)).result() is None
+        assert pool.submit(fuel.solve, "A339", a, np.zeros(2)).result() is None
 
 
 def test_gap_interpolation_and_antimeridian():
@@ -296,3 +296,59 @@ def test_airborne_continuity(typ, flight, alt, hours, degrees, expected):
         }
     )
     assert frame.select(tracks.continuous_airborne(frame)).item(1, 0) == expected
+
+
+def test_component_lineage_and_reviewed_substitute(tmp_path):
+    root = tmp_path / "local"
+    codes = ["A320", "A20N", "A21N", "B38M", "A359", "E75L", "AT72", "A339", "A35K"]
+    start = trace()["timestamp"] - 7200
+    rows = [
+        [
+            n * 120,
+            50.026706 + (51.470748 - 50.026706) * n / 30,
+            8.55835 + (-0.459909 - 8.55835) * n / 30,
+            30000,
+            380,
+            270,
+            0,
+            0,
+            {"flight": "DLH123", "tas": 410},
+            "adsb_icao",
+        ]
+        for n in range(31)
+    ]
+    entries = [
+        trace(icao=f"{i + 1:06x}", t=typ, timestamp=start, trace=rows)
+        for i, typ in enumerate(codes)
+    ]
+    ingest(DAY, parts(tmp_path, pack(entries)), root)
+    with duckdb.connect() as db:
+        qa.apply_schema(db)
+        load.load_aircraft_types(db)
+        db.execute("""INSERT INTO silver_star.openap_surrogate VALUES
+          ('A339','A333','SYNTHETIC','fixture only'),('A20N','A320','SYNTHETIC','must not override built-in')""")
+        legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
+        result = {
+            code: cols
+            for code, *cols in db.execute("""SELECT a.doc8643_typecode,
+            f.openap_match_mode,f.openap_typecode,f.openap_aircraft,f.openap_drag,f.openap_wrap,
+            f.fuel_kg_mid,f.is_fallback,f.surrogate_review_ref
+            FROM silver_star.fact_leg_fuel_estimate f
+            JOIN silver_star.fact_flight_leg USING(leg_key)
+            JOIN silver_star.dim_aircraft_scd2 a USING(aircraft_version_sk)""").fetchall()
+        }
+        assert result["A320"][:5] == ["EXACT", "A320", "A320", "A320", "A320"]
+        for code in codes[1:7]:
+            mode, selected, *_, kg, fallback, ref = result[code]
+            assert (
+                mode == "SYNONYM"
+                and selected == code
+                and kg > 0
+                and not fallback
+                and ref is None
+            )
+        assert result["A21N"][2:5] == ["A21N", "A20N", "A320"]
+        assert result["AT72"][2:5] == ["E145", "E75L", "E190"]
+        assert result["A339"][:2] == ["SURROGATE", "A333"]
+        assert result["A339"][-2:] == [True, "SYNTHETIC"]
+        assert result["A35K"][0] == "UNSUPPORTED" and result["A35K"][5] is None

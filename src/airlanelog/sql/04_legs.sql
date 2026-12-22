@@ -1,8 +1,7 @@
 CREATE TEMP TABLE versions AS
 SELECT row_number() OVER (ORDER BY w.aircraft_sk) AS aircraft_version_sk,
        w.aircraft_sk,i.icao24,i.registration,w.type AS doc8643_typecode,
-       CASE WHEN bool_or(w.fuel_model_code='OPENAP') THEN w.type END AS openap_typecode,
-       CASE WHEN bool_or(w.fuel_model_code='OPENAP') THEN 'EXACT' WHEN bool_or(w.fallback_reason='NO_NATIVE_MODEL') THEN 'UNSUPPORTED' END AS openap_match_mode,
+       max(w.openap_typecode) AS openap_typecode, max(w.openap_match_mode) AS openap_match_mode,
        min(dep_ts_utc) AS valid_from_utc,TRUE AS is_current
 FROM work w JOIN read_parquet($identities) i USING(aircraft_sk)
 GROUP BY w.aircraft_sk,i.icao24,i.registration,w.type;
@@ -29,7 +28,9 @@ INSERT INTO silver_star.fact_leg_fuel_estimate BY NAME
 SELECT leg_key,$run AS calc_run_id,strftime($date,'%Y%m%d')::INT AS dep_date_sk,
        IF(s.calibration_ref IS NULL,w.fuel_model_code,'OD_TYPE_MEDIAN') AS fuel_model_code,
        w.is_fallback,w.fallback_reason,s.calibration_ref,
-       IF(w.is_fallback,NULL,coalesce(p.source_ref,'OPENAP_DIAGNOSTIC')) AS load_prior_ref,
+       w.openap_match_mode,w.openap_typecode,w.openap_aircraft,w.openap_drag,w.openap_wrap,
+       r.review_ref AS surrogate_review_ref,
+       IF(w.fuel_model_code='DISTANCE',NULL,coalesce(p.source_ref,'OPENAP_DIAGNOSTIC')) AS load_prior_ref,
        coalesce(s.trip_p50,w.trip_fuel_airborne_kg) AS trip_fuel_airborne_kg,
        coalesce(s.taxi_kg,w.taxi_lto_fuel_kg) AS taxi_lto_fuel_kg,
        coalesce(s.trip_p10+s.taxi_kg,w.fuel_kg_low) AS fuel_kg_low,
@@ -37,6 +38,7 @@ SELECT leg_key,$run AS calc_run_id,strftime($date,'%Y%m%d')::INT AS dep_date_sk,
        coalesce(s.trip_p90+s.taxi_kg,w.fuel_kg_high) AS fuel_kg_high,
        mass0_converged,is_payload_capped,gap_interpolated_pct,tas_source
 FROM work w LEFT JOIN silver_star.dim_load_prior p ON p.doc8643_typecode=w.type
+LEFT JOIN silver_star.openap_surrogate r ON r.doc8643_typecode=w.type AND w.openap_match_mode='SURROGATE'
 LEFT JOIN silver_star.fuel_surrogate s
-  ON w.is_fallback AND w.origin_icao=s.origin_icao AND w.dest_icao=s.dest_icao
+  ON w.fuel_model_code='DISTANCE'  AND w.origin_icao=s.origin_icao AND w.dest_icao=s.dest_icao
   AND w.type=s.doc8643_typecode;

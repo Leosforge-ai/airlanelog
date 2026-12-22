@@ -1,5 +1,7 @@
 """Numerical OpenAP worker. Only the child process imports the model package."""
 
+import re
+import warnings
 from functools import lru_cache
 
 import numpy as np
@@ -7,16 +9,53 @@ import numpy as np
 
 @lru_cache
 def model(code):
-    from openap import FuelFlow, prop
+    """Resolve the actual components in the pinned OpenAP 2.6.2 API.
 
-    if code.lower() not in prop.available_aircraft():
-        return None
-    try:
-        return FuelFlow(code, use_synonym=False)
-    except ValueError as exc:
-        if "not available" not in str(exc):
-            raise
-        return None
+    WRAP exposes its resolved code. Aircraft and drag expose their
+    substitutions in constructor warnings, not in their public ac fields.
+    """
+    from openap import FuelFlow
+
+    with warnings.catch_warnings(record=True) as messages:
+        warnings.simplefilter("always", UserWarning)
+        try:
+            flow = FuelFlow(code, use_synonym=True)
+        except ValueError as exc:
+            if "not available" not in str(exc):
+                raise
+            return None
+    target = {"Aircraft": code, "Drag polar": code}
+    for item in messages:
+        text = str(item.message)
+        if "synonym" in text:
+            match = re.fullmatch(
+                r"(Aircraft|Drag polar): using synonym (\w+) for (\w+)", text
+            )
+            if not match or match[3].upper() != code:
+                raise RuntimeError("unrecognised OpenAP synonym notice")
+            target[match[1]] = match[2].upper()
+    return flow, target["Aircraft"], target["Drag polar"], flow.wrap.ac.upper()
+
+
+def solve_with_lineage(code, substitute, values, taxi, payload, reserve):
+    """Use a reviewed substitute only after OpenAP's own resolution fails."""
+    selected = code
+    resolved = model(code)
+    if resolved is None and substitute:
+        selected = substitute
+        resolved = model(selected)
+        if resolved is None:
+            raise ValueError("reviewed OpenAP substitute unavailable")
+    if resolved is None:
+        return ("UNSUPPORTED", None, None, None, None), None
+    _, properties, drag, wrap = resolved
+    mode = "EXACT" if properties == drag == wrap == code else "SYNONYM"
+    if selected != code:
+        mode = "SURROGATE"
+    result = (
+        solve(selected, values, taxi, payload, reserve) if values.shape[1] else None
+    )
+    return (mode, selected, properties, drag, wrap), result
 
 
 def integrate(flow, starts, seconds, tas, alt, vs, base):
@@ -52,9 +91,10 @@ def integrate(flow, starts, seconds, tas, alt, vs, base):
 
 def solve(code, intervals, taxi_seconds, payload=None, reserve=0.0):
     """Arrays sorted by leg then time. Optional payload is a 3 x legs kg matrix."""
-    flow = model(code)
-    if flow is None:
+    resolved = model(code)
+    if resolved is None:
         return None
+    flow = resolved[0]
     group, dt, tas, alt, vs = intervals
     starts = np.r_[0, np.flatnonzero(np.diff(group)) + 1]
     ac = flow.aircraft
@@ -116,7 +156,7 @@ def intervals(points):
     )
 
 
-def estimate(frame, legs, pool, priors):
+def estimate(frame, legs, pool, priors, substitutes):
     """Keep fallback quantities missing pending calibrated or M5 distance inputs."""
     import polars as pl
 
@@ -156,25 +196,25 @@ def estimate(frame, legs, pool, priors):
         bad = np.logical_or.reduceat(invalid, starts)
         valid = (~bad).repeat(np.diff(np.r_[starts, len(seconds)]))
         result = None
-        if valid.any():
-            payload = None
-            reserve = 0.0
-            if code in priors:
-                *weights, reserve = priors[code]
-                payload = np.broadcast_to(
-                    np.array(weights)[:, None], (3, int((~bad).sum()))
-                )
-            solved = pool.submit(
-                solve,
-                code,
-                values[:, valid],
-                meta["taxi_s"].to_numpy()[~bad],
-                payload,
-                reserve,
-            ).result()
-            if solved is not None:
-                result = np.full((6, len(groups)), np.nan)
-                result[:, ~bad] = solved
+        payload = None
+        reserve = 0.0
+        if code in priors:
+            *weights, reserve = priors[code]
+            payload = np.broadcast_to(
+                np.array(weights)[:, None], (3, int((~bad).sum()))
+            )
+        lineage, solved = pool.submit(
+            solve_with_lineage,
+            code,
+            substitutes.get(code),
+            values[:, valid],
+            meta["taxi_s"].to_numpy()[~bad],
+            payload,
+            reserve,
+        ).result()
+        if solved is not None:
+            result = np.full((6, len(groups)), np.nan)
+            result[:, ~bad] = solved
         for j, g in enumerate(groups):
             reason = None
             if bad[j]:
@@ -198,6 +238,7 @@ def estimate(frame, legs, pool, priors):
                         None,
                         None,
                         float(share[j]),
+                        *lineage,
                     )
                 )
             else:
@@ -206,7 +247,7 @@ def estimate(frame, legs, pool, priors):
                     (
                         g,
                         "OPENAP",
-                        False,
+                        lineage[0] == "SURROGATE",
                         None,
                         mid,
                         taxi,
@@ -216,6 +257,7 @@ def estimate(frame, legs, pool, priors):
                         bool(conv),
                         bool(cap),
                         float(share[j]),
+                        *lineage,
                     )
                 )
     return pl.DataFrame(
@@ -233,6 +275,11 @@ def estimate(frame, legs, pool, priors):
             "mass0_converged": pl.Boolean,
             "is_payload_capped": pl.Boolean,
             "gap_interpolated_pct": pl.Float64,
+            "openap_match_mode": pl.String,
+            "openap_typecode": pl.String,
+            "openap_aircraft": pl.String,
+            "openap_drag": pl.String,
+            "openap_wrap": pl.String,
         },
         orient="row",
     )

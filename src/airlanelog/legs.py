@@ -33,7 +33,12 @@ def batch(db, frame, day, digest, tmp, pool):
         for code, *weights in db.execute("""SELECT doc8643_typecode,
         payload_low_kg,payload_mid_kg,payload_high_kg,reserve_fuel_kg FROM silver_star.dim_load_prior""").fetchall()
     }
-    estimates = fuel.estimate(frame, legs, pool, priors)
+    substitutes = dict(
+        db.execute(
+            "SELECT doc8643_typecode,model_typecode FROM silver_star.openap_surrogate"
+        ).fetchall()
+    )
+    estimates = fuel.estimate(frame, legs, pool, priors, substitutes)
     if estimates.height != legs.height:
         raise ValueError("incomplete fuel coverage")
     legs = legs.join(estimates, on="leg", validate="1:1").with_columns(
@@ -122,7 +127,8 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32):
       origin_snap_dist_km DOUBLE,dest_snap_dist_km DOUBLE,first_ping BIGINT,last_ping BIGINT,ground_start BOOLEAN,ground_end BOOLEAN,taxi_s DOUBLE,
       gcd_km DOUBLE,leg_key UUID,flight_purpose VARCHAR,dep_ts_utc TIMESTAMPTZ,arr_ts_utc TIMESTAMPTZ,
       fuel_model_code VARCHAR,is_fallback BOOLEAN,fallback_reason VARCHAR,trip_fuel_airborne_kg DOUBLE,taxi_lto_fuel_kg DOUBLE,
-      fuel_kg_low DOUBLE,fuel_kg_mid DOUBLE,fuel_kg_high DOUBLE,mass0_converged BOOLEAN,is_payload_capped BOOLEAN,gap_interpolated_pct DOUBLE)""")
+      fuel_kg_low DOUBLE,fuel_kg_mid DOUBLE,fuel_kg_high DOUBLE,mass0_converged BOOLEAN,is_payload_capped BOOLEAN,gap_interpolated_pct DOUBLE,
+      openap_typecode VARCHAR,openap_match_mode VARCHAR,openap_aircraft VARCHAR,openap_drag VARCHAR,openap_wrap VARCHAR)""")
     if not sources:
         raise ValueError("no retained points in window")
     with (
