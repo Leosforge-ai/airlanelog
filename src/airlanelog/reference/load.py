@@ -36,6 +36,8 @@ def load_airports(
 
     A caller may supply the acquisition date of another snapshot. Never infer
     it from the file's modification time or from the database load time.
+    Once referenced by a leg, a dimension row is frozen. Use airport_snapshot
+    with the selected source digest for subsequent airport snapping.
     """
     raw = source.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
@@ -64,11 +66,18 @@ def load_airports(
             f"""
             MERGE INTO silver_star.dim_airport AS d
             USING (
-                SELECT p.*, greatest(0, (SELECT max(airport_sk) FROM silver_star.dim_airport))
-                     + row_number() OVER (ORDER BY p.icao_code) AS new_sk
+                WITH used AS (
+                    SELECT origin_airport_sk AS sk FROM silver_star.fact_flight_leg
+                    UNION SELECT dest_airport_sk FROM silver_star.fact_flight_leg
+                )
+                SELECT p.*, used.sk IS NOT NULL AS frozen,
+                       greatest(0, (SELECT max(airport_sk) FROM silver_star.dim_airport))
+                       + row_number() OVER (ORDER BY p.icao_code) AS new_sk
                 FROM read_parquet(?) p
+                LEFT JOIN silver_star.dim_airport a USING (icao_code)
+                LEFT JOIN used ON used.sk = a.airport_sk
             ) AS s ON d.icao_code = s.icao_code
-            WHEN MATCHED AND d.source_sha256 IS DISTINCT FROM ? THEN UPDATE SET
+            WHEN MATCHED AND NOT s.frozen AND d.source_sha256 IS DISTINCT FROM ? THEN UPDATE SET
                 iata_code = s.iata_code, country_iso2 = s.country_iso2,
                 elev_ft = s.elev_ft, latitude_deg = s.latitude_deg,
                 longitude_deg = s.longitude_deg, geom_point = {point_expr}, source_sha256 = ?
@@ -79,6 +88,17 @@ def load_airports(
                       s.latitude_deg, s.longitude_deg, {point_expr}, ?)
         """,
             [str(path), digest, digest, digest],
+        )
+        db.execute(
+            f"""
+            INSERT INTO silver_star.airport_snapshot
+            SELECT ?, d.airport_sk, s.icao_code, s.iata_code, s.country_iso2,
+                   s.elev_ft, s.latitude_deg, s.longitude_deg, {point_expr}
+            FROM read_parquet(?) s
+            JOIN silver_star.dim_airport d USING (icao_code)
+            ON CONFLICT DO NOTHING
+            """,
+            [digest, str(path)],
         )
         db.commit()
     except Exception:

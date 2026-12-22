@@ -377,3 +377,29 @@ def test_stale_factor_set_cannot_silently_survive(db):
     )
     with pytest.raises(ValueError, match="factor key conflict"):
         load.load_factor_set(db, parsed)
+
+
+def test_airport_refresh_keeps_referenced_geometry_and_exposes_new_snapshot(
+    db, tmp_path
+):
+    original = FIXTURES / "airports_excerpt.csv"
+    load.load_airports(db, original)
+    db.execute("""
+        INSERT INTO fact_flight_leg (leg_key,leg_build_run_id,dep_date_sk,dep_ts_utc,
+            origin_airport_sk,flight_purpose,is_commercial,is_surface)
+        SELECT uuid(),uuid(),20000101,TIMESTAMPTZ '2000-01-01 01:00+00',airport_sk,
+               'SCHEDULED_PAX_BELLY',TRUE,FALSE FROM dim_airport WHERE icao_code='EGLL'
+    """)
+    updated = tmp_path / "updated.csv"
+    updated.write_bytes(original.read_bytes().replace(b"51.470748,", b"51.47,"))
+    for _ in range(2):
+        load.load_airports(db, updated)
+    assert db.execute(
+        """
+        SELECT d.latitude_deg,s.latitude_deg FROM fact_flight_leg l
+        JOIN dim_airport d ON d.airport_sk=l.origin_airport_sk
+        JOIN airport_snapshot s USING(airport_sk)
+        WHERE s.source_sha256=? AND d.icao_code=s.icao_code
+    """,
+        [airports.reference_for(updated)["sha256"]],
+    ).fetchall() == [(51.470748, 51.47)]

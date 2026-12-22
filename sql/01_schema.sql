@@ -44,6 +44,12 @@ CREATE TABLE IF NOT EXISTS silver_star.airport_source (
     sha256 VARCHAR PRIMARY KEY, downloaded_on DATE, byte_size UBIGINT NOT NULL,
     loaded_at TIMESTAMPTZ NOT NULL DEFAULT current_timestamp
 );
+CREATE TABLE IF NOT EXISTS silver_star.airport_snapshot (
+    source_sha256 VARCHAR NOT NULL REFERENCES silver_star.airport_source,
+    airport_sk BIGINT NOT NULL, icao_code VARCHAR NOT NULL, iata_code VARCHAR,
+    country_iso2 VARCHAR, elev_ft DOUBLE, latitude_deg DOUBLE, longitude_deg DOUBLE,
+    geom_point GEOMETRY, PRIMARY KEY (source_sha256, airport_sk)
+);
 CREATE TABLE IF NOT EXISTS silver_star.dim_aircraft_type (
     doc8643_typecode VARCHAR PRIMARY KEY, seat_prior INTEGER, mtow_prior_kg DOUBLE,
     seat_source VARCHAR, mtow_source VARCHAR,
