@@ -140,6 +140,27 @@ def split(df, db, digest, path, oceanic=None):
     return df.with_columns(cut.cum_sum().alias("leg"))
 
 
+def fill_short_holes(df):
+    """Bracket missing TAS with observations in the same airborne segment only."""
+    t = c(T)
+    speed = c("tas_est_kts")
+    observed = pl.when((speed > 0) & speed.is_finite() & ~c("is_on_ground")).then(t)
+    keys = ["leg", "block"]
+    left = observed.forward_fill().over(keys)
+    right = observed.backward_fill().over(keys)
+    fill = (~c("is_on_ground")) & speed.is_null() & ((right - left) <= 120000)
+    return df.with_columns(
+        pl.when(fill)
+        .then(speed.interpolate_by(t).over(keys))
+        .otherwise(speed)
+        .alias("tas_est_kts"),
+        pl.when(fill)
+        .then(pl.lit("INTERPOLATED"))
+        .otherwise(c("tas_source"))
+        .alias("tas_source"),
+    )
+
+
 def summarize(df, day):
     """Use first/last airborne observations for departure and arrival."""
     air = ~c("is_on_ground")
@@ -192,6 +213,7 @@ def summarize(df, day):
         .then(c("dt_s").clip(0, 120))
         .otherwise(0)
         .sum()
+        .clip(0, 1200)
         .alias("taxi_s"),
     )
     return legs.join(ends, on="leg", maintain_order="left").with_columns(

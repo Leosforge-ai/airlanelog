@@ -12,23 +12,31 @@ from uuid import uuid4
 import polars as pl
 
 from . import fuel, qa, traces, tracks
-from .reference import load
+from .reference import load, load_types
 from .reference.airlines import _seed
 
 
 def batch(db, frame, day, digest, tmp, pool, oceanic):
     c = pl.col
     frame = tracks.split(tracks.clean(frame), db, digest, tmp / "snap.parquet", oceanic)
+    frame = tracks.fill_short_holes(frame)
     legs = tracks.summarize(frame, day)
     if not legs.height:
         return
     cargo = [r["code"] for r in _seed("cargo_operators")["airlines"]] + [
         r["code"] for r in _seed("supplement")["airlines"] if r["role"] == "cargo"
     ]
+    freighters = [r["code"] for r in load_types()[1] if r["role"] == "FREIGHTER"]
+    convertible = [r["code"] for r in load_types()[1] if r["role"] == "PAX_FREIGHTER"]
     estimates = fuel.estimate(frame, legs, pool)
+    if estimates.height != legs.height:
+        raise ValueError("incomplete fuel coverage")
     legs = legs.join(estimates, on="leg", validate="1:1").with_columns(
         pl.Series("leg_key", [str(uuid4()) for _ in range(legs.height)]),
-        pl.when(c("flight").str.slice(0, 3).is_in(cargo))
+        pl.when(
+            c("type").is_in(freighters)
+            | (c("type").is_in(convertible) & c("flight").str.slice(0, 3).is_in(cargo))
+        )
         .then(pl.lit("DEDICATED_FREIGHTER"))
         .otherwise(pl.lit("SCHEDULED_PAX_BELLY"))
         .alias("flight_purpose"),
@@ -71,7 +79,12 @@ def batch(db, frame, day, digest, tmp, pool, oceanic):
 def build(
     db, root: Path, day, airports: Path, *, partial=False, shards=32, oceanic=None
 ):
+    """Use a fresh workspace per departure day. Partial mode is diagnostic only."""
     qa.apply_schema(db)
+    if db.execute(
+        "SELECT EXISTS (FROM silver_star.dim_run_manifest) OR EXISTS (FROM bronze.ingestion_manifest)"
+    ).fetchone()[0]:
+        raise ValueError("build requires a fresh workspace")
     db.execute("LOAD spatial; SET geometry_always_xy=true; SET TimeZone='UTC'")
     load.load_airports(db, airports)
     digest = hashlib.sha256(airports.read_bytes()).hexdigest()
@@ -91,7 +104,8 @@ def build(
         ):
             raise ValueError("unexpected Bronze day or admission rules")
         qa.load_manifest(db, path)
-        sources.append(str(part / "*.parquet"))
+        if m["kept_points"]:
+            sources.append(str(part / "*.parquet"))
         if offset == 0:
             source = m["run_id"]
     db.execute(
@@ -106,6 +120,8 @@ def build(
       gcd_km DOUBLE,leg_key UUID,flight_purpose VARCHAR,dep_ts_utc TIMESTAMPTZ,arr_ts_utc TIMESTAMPTZ,
       fuel_model_code VARCHAR,is_fallback BOOLEAN,fallback_reason VARCHAR,trip_fuel_airborne_kg DOUBLE,taxi_lto_fuel_kg DOUBLE,
       fuel_kg_low DOUBLE,fuel_kg_mid DOUBLE,fuel_kg_high DOUBLE,mass0_converged BOOLEAN,is_payload_capped BOOLEAN,gap_interpolated_pct DOUBLE)""")
+    if not sources:
+        raise ValueError("no retained points in window")
     with (
         TemporaryDirectory(dir=root) as scratch,
         ProcessPoolExecutor(1, mp_context=get_context("spawn")) as pool,
@@ -130,6 +146,10 @@ def build(
     }
     for statement in db.extract_statements((qa.SQL / "04_legs.sql").read_text()):
         db.execute(statement, {k: params[k] for k in statement.named_parameters})
+    if db.execute(
+        "SELECT (SELECT count(*) FROM work) != (SELECT count(*) FROM silver_star.fact_flight_leg)"
+    ).fetchone()[0]:
+        raise ValueError("missing or ambiguous Silver airframe mapping")
     dest = root / "runs" / str(run)
     dest.mkdir(parents=True)
     for table, key in (

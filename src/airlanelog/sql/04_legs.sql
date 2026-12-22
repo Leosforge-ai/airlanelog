@@ -2,7 +2,7 @@ CREATE TEMP TABLE versions AS
 SELECT row_number() OVER (ORDER BY w.aircraft_sk) AS aircraft_version_sk,
        w.aircraft_sk,i.icao24,i.registration,w.type AS doc8643_typecode,
        CASE WHEN bool_or(w.fuel_model_code='OPENAP') THEN w.type END AS openap_typecode,
-       IF(bool_or(w.fuel_model_code='OPENAP'),'EXACT','UNSUPPORTED') AS openap_match_mode,
+       CASE WHEN bool_or(w.fuel_model_code='OPENAP') THEN 'EXACT' WHEN bool_or(w.fallback_reason='NO_NATIVE_MODEL') THEN 'UNSUPPORTED' END AS openap_match_mode,
        min(dep_ts_utc) AS valid_from_utc,TRUE AS is_current
 FROM work w JOIN read_parquet($identities) i USING(aircraft_sk)
 GROUP BY w.aircraft_sk,i.icao24,i.registration,w.type;
@@ -14,6 +14,7 @@ SELECT leg_key,$build AS leg_build_run_id,w.aircraft_sk,$date AS dep_date_utc,de
        flight_purpose,struct_pack(icao24:=v.icao24,origin_icao:=origin_icao,dest_icao:=dest_icao,bucket:=departure//900000) AS match_key_15m,
        list_filter([IF($partial AND NOT ground_start AND departure-epoch_ms($date::TIMESTAMP)<=2700000,'OPEN_START',NULL),
                     IF($partial AND NOT ground_end AND epoch_ms($date::TIMESTAMP)+86400000-arrival<=2700000,'OPEN_END',NULL),
+                    IF(count(*) OVER (PARTITION BY v.icao24,origin_icao,dest_icao,departure//900000)>1,'AMBIGUOUS_MATCH',NULL),
                     IF(origin_icao IS NULL OR dest_icao IS NULL,'UNKNOWN_AIRPORT',NULL)],lambda s: s IS NOT NULL) AS quality_flags
 FROM work w JOIN versions v ON w.aircraft_sk=v.aircraft_sk AND w.type=v.doc8643_typecode;
 

@@ -190,3 +190,44 @@ def test_nonfinite_leg_does_not_invalidate_next():
     x = np.ones(2)
     trip, _, _ = fuel.integrate(Unstable(), np.array([0, 1]), x, x, x, x, 200 * x)
     assert np.isnan(trip[0]) and np.isfinite(trip[1])
+
+
+def test_tas_holes_do_not_cross_legs_or_long_gaps():
+    a = pl.DataFrame(
+        {
+            "leg": [1, 1, 1, 1, 1, 1, 2],
+            "block": [1] * 7,
+            "ts_epoch_ms": [0, 60000, 120000, 180000, 241000, 250000, 260000],
+            "tas_est_kts": [300, None, 400, None, 400, None, 410],
+            "tas_source": ["GS_RAW"] * 7,
+            "is_on_ground": [False] * 7,
+        }
+    )
+    df = tracks.fill_short_holes(a)
+    assert df["tas_est_kts"].to_list() == [300, 350, 400, None, 400, None, 410]
+    assert df["tas_source"][1] == "INTERPOLATED"
+
+
+def test_ground_dwell_split_at_more_than_ten_minutes(tmp_path):
+    with duckdb.connect() as db:
+        qa.apply_schema(db)
+        load.load_airports(db, AIRPORTS)
+        df = pl.DataFrame(
+            {
+                "type": ["A320"] * 6,
+                "aircraft_sk": [1] * 6,
+                "lat": [0.0] * 6,
+                "lon": [0.0] * 6,
+                "ts_epoch_ms": [0, 600000, 601000, 602000, 1202001, 1203000],
+                "dt_s": [None, 600.0, 1.0, 1.0, 600.001, 0.999],
+                "is_on_ground": [True, True, False, True, True, False],
+                "alt_baro_ft": [None, None, 10000, None, None, 11000],
+            }
+        )
+        out = tracks.split(
+            df,
+            db,
+            load.airports_mod.reference_for(AIRPORTS)["sha256"],
+            tmp_path / "p.parquet",
+        )
+        assert out["leg"].to_list() == [1, 1, 1, 1, 2, 2]
