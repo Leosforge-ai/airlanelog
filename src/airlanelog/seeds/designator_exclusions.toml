@@ -265,17 +265,8 @@ code = "GSS"
 reason = "Incorrect, defunct or reassigned cargo identity"
 source = "OpenFlights airlines.dat, ICAO GSS. AirLaneLog M3 exclusion review 2026-12-22."
 
-[[exclusions]]
-code = "MSC"
-reason = "Not verified as a current cargo operator for this list"
-source = "OpenFlights airlines.dat, ICAO MSC. AirLaneLog M3 exclusion review 2026-12-22."
 
 [[exclusions]]
 code = "TDR"
 reason = "Not verified as a current cargo operator for this list"
 source = "OpenFlights airlines.dat, ICAO TDR. AirLaneLog M3 exclusion review 2026-12-22."
-
-[[exclusions]]
-code = "SQC"
-reason = "Not verified as a current cargo operator for this list"
-source = "OpenFlights airlines.dat, ICAO SQC. AirLaneLog M3 exclusion review 2026-12-22."

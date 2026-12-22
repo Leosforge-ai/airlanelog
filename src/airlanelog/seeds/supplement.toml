@@ -1,0 +1,212 @@
+version = "m4-1"
+checked = "2026-12-22"
+
+[[airlines]]
+code = "CSH"
+name = "SHANGHAI AIRLINES"
+country = "CHINA"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "SDM"
+name = "ROSSIYA AIRLINES, JOINT STOCK COMPANY"
+country = "RUSSIAN FEDERATION"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "CUA"
+name = "CHINA UNITED AIRLINES CO.,LTD."
+country = "CHINA"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "GCR"
+name = "TIANJIN AIRLINES CO., LTD"
+country = "CHINA"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "KNE"
+name = "FLYNAS COMPANY CLOSED JOINT STOCK COMPANY"
+country = "SAUDI ARABIA"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "TGW"
+name = "SCOOT PTE. LTD."
+country = "SINGAPORE"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "PDT"
+name = "PIEDMONT AIRLINES, INC. D/B/A HENSON AVIATION - USAIR FLORIDA SHUTTLE - USAIR EXPRESS (SALISBURY, MD)"
+country = "UNITED STATES"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "ANE"
+name = "AIR NOSTRUM LINEAS AEREAS DEL MEDITERRANEO, S.A."
+country = "SPAIN"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "WIF"
+name = "WIDEROE'S FLYVESELSKAP A/S"
+country = "NORWAY"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "PBD"
+name = "POBEDA AIRLINES, LLC"
+country = "RUSSIAN FEDERATION"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "ASH"
+name = "MESA AVIATION SERVICES, INC. (FARMINGTON, NM)"
+country = "UNITED STATES"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "TOM"
+name = "TUI AIRWAYS LIMITED"
+country = "UNITED KINGDOM"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "HBH"
+name = "HEBEI AIRLINES CO., LTD"
+country = "CHINA"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "CHB"
+name = "CHINA WEST AIR CO., LTD"
+country = "CHINA"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "KZR"
+name = "AIR ASTANA"
+country = "KAZAKHSTAN"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "VOE"
+name = "VOLOTEA, S.L."
+country = "SPAIN"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "CQN"
+name = "CHONG QING AIRLINES CO., LTD"
+country = "CHINA"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "TWB"
+name = "T'WAY AIR CO., LTD"
+country = "REPUBLIC OF KOREA"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "EDW"
+name = "EDELWEISS AIR AG"
+country = "SWITZERLAND"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "TUI"
+name = "TUIFLY GMBH, LANGENHAGEN"
+country = "GERMANY"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "JZR"
+name = "JAZEERA AIRWAYS"
+country = "KUWAIT"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "MSC"
+name = "AIR CAIRO"
+country = "EGYPT"
+role = "passenger"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "BCS"
+name = "EUROPEAN AIR TRANSPORT, LEIPZIG"
+country = "GERMANY"
+role = "cargo"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "CKS"
+name = "KALITTA AIR, LLC (YPSILANTI, MI)"
+country = "UNITED STATES"
+role = "cargo"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "CYZ"
+name = "CHINA POSTAL AIRLINES LTD"
+country = "CHINA"
+role = "cargo"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "CAO"
+name = "AIR CHINA CARGO CO., LTD"
+country = "CHINA"
+role = "cargo"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "CKK"
+name = "CHINA CARGO AIRLINES LTD"
+country = "CHINA"
+role = "cargo"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "SRR"
+name = "MAERSK AIR CARGO A/S"
+country = "DENMARK"
+role = "cargo"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "ABR"
+name = "ASL AIRLINES (IRELAND) LIMITED"
+country = "IRELAND"
+role = "cargo"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "SQC"
+name = "Singapore Airlines Cargo"
+country = "Singapore"
+role = "cargo"
+source = "https://www.imda.gov.sg/-/media/imda/files/inner/archive/news-and-events/news_and_events_level2/20110524144938/annexb.pdf"

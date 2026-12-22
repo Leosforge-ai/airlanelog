@@ -148,7 +148,7 @@ def test_deny_list_applies_after_merging():
     )
     codes, ref = airlines.load_allowlist()
     assert not set(codes) & denied
-    assert len(codes) == 144
+    assert len(codes) == 174
     assert ref["version"] == airlines.SEED_VERSION
 
 
@@ -156,7 +156,7 @@ def test_build_from_excerpt():
     result = airlines.build_openflights_list(FIXTURES / "airlines_excerpt.dat")
     data = tomllib.loads(result["blob"].decode())
     assert {"BAW", "DLH", "GEC", "FDX"} <= set(data["codes"])
-    assert "SQC" not in data["codes"]
+    assert "SQC" in data["codes"]
 
 
 @pytest.mark.skipif(

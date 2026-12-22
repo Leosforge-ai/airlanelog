@@ -1,7 +1,7 @@
-version = "m3-2"
+version = "m4-1"
 source = "OpenFlights (ODbL-1.0), passenger and cargo selections minus exclusions. Owner review pending."
 openflights_sha256 = "39be1a432e8b04ebc12860c29281c974a9cb52169c82b2456a835d66ab1548a1"
-codes = ["AAL", "AAY", "ABL", "ABY", "ACA", "AEA", "AEE", "AFL", "AFR", "AIC", "AIQ", "AMX", "ANA", "ANZ", "ARG", "ASA", "AUA", "AVA", "AXB", "AXM", "AZU", "BAW", "BOX", "BTI", "BWA", "CAL", "CCA", "CDG", "CEB", "CES", "CFE", "CFG", "CHH", "CLX", "CMP", "CPA", "CQH", "CSC", "CSN", "CSZ", "CXA", "DAH", "DAL", "DHK", "DKH", "DLH", "DTA", "DTR", "EIN", "ELY", "ENY", "ETD", "ETH", "EVA", "EWG", "EXS", "EZY", "FDB", "FDX", "FFT", "FIN", "GEC", "GFA", "GIA", "GJS", "GLO", "GTI", "HKE", "HVN", "IAW", "IBE", "IBS", "ICE", "ICV", "IGO", "JAL", "JBU", "JJA", "JJP", "JNA", "JST", "JZA", "KAC", "KAL", "KLC", "KLM", "KQA", "LAN", "LGL", "LNI", "LOT", "LPE", "LRC", "MAS", "MEA", "MGL", "MSR", "NAX", "OMA", "PAL", "PGT", "PIA", "POE", "QFA", "QTR", "QXE", "RAM", "RBA", "RJA", "ROT", "RPA", "RYR", "SAA", "SAS", "SBI", "SCX", "SEJ", "SIA", "SKW", "SKY", "SVA", "SVR", "SWA", "SWR", "SXS", "TAM", "TAP", "TAR", "TAY", "THA", "THY", "TRA", "TSC", "TVF", "UAE", "UAL", "UPS", "VIR", "VJC", "VLG", "VOI", "VOZ", "WJA", "WZZ"]
+codes = ["AAL", "AAY", "ABL", "ABR", "ABY", "ACA", "AEA", "AEE", "AFL", "AFR", "AIC", "AIQ", "AMX", "ANA", "ANE", "ANZ", "ARG", "ASA", "ASH", "AUA", "AVA", "AXB", "AXM", "AZU", "BAW", "BCS", "BOX", "BTI", "BWA", "CAL", "CAO", "CCA", "CDG", "CEB", "CES", "CFE", "CFG", "CHB", "CHH", "CKK", "CKS", "CLX", "CMP", "CPA", "CQH", "CQN", "CSC", "CSH", "CSN", "CSZ", "CUA", "CXA", "CYZ", "DAH", "DAL", "DHK", "DKH", "DLH", "DTA", "DTR", "EDW", "EIN", "ELY", "ENY", "ETD", "ETH", "EVA", "EWG", "EXS", "EZY", "FDB", "FDX", "FFT", "FIN", "GCR", "GEC", "GFA", "GIA", "GJS", "GLO", "GTI", "HBH", "HKE", "HVN", "IAW", "IBE", "IBS", "ICE", "ICV", "IGO", "JAL", "JBU", "JJA", "JJP", "JNA", "JST", "JZA", "JZR", "KAC", "KAL", "KLC", "KLM", "KNE", "KQA", "KZR", "LAN", "LGL", "LNI", "LOT", "LPE", "LRC", "MAS", "MEA", "MGL", "MSC", "MSR", "NAX", "OMA", "PAL", "PBD", "PDT", "PGT", "PIA", "POE", "QFA", "QTR", "QXE", "RAM", "RBA", "RJA", "ROT", "RPA", "RYR", "SAA", "SAS", "SBI", "SCX", "SDM", "SEJ", "SIA", "SKW", "SKY", "SQC", "SRR", "SVA", "SVR", "SWA", "SWR", "SXS", "TAM", "TAP", "TAR", "TAY", "TGW", "THA", "THY", "TOM", "TRA", "TSC", "TUI", "TVF", "TWB", "UAE", "UAL", "UPS", "VIR", "VJC", "VLG", "VOE", "VOI", "VOZ", "WIF", "WJA", "WZZ"]
 
 [[airlines]]
 code = "AAL"
@@ -20,6 +20,12 @@ code = "ABL"
 name = "Air Busan"
 country = "Republic of Korea"
 source = "OpenFlights / passenger_operators.toml"
+
+[[airlines]]
+code = "ABR"
+name = "ASL AIRLINES (IRELAND) LIMITED"
+country = "IRELAND"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "ABY"
@@ -82,6 +88,12 @@ country = "Japan"
 source = "OpenFlights / passenger_operators.toml"
 
 [[airlines]]
+code = "ANE"
+name = "AIR NOSTRUM LINEAS AEREAS DEL MEDITERRANEO, S.A."
+country = "SPAIN"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
 code = "ANZ"
 name = "Air New Zealand"
 country = "New Zealand"
@@ -98,6 +110,12 @@ code = "ASA"
 name = "Alaska Airlines"
 country = "ALASKA"
 source = "OpenFlights / passenger_operators.toml"
+
+[[airlines]]
+code = "ASH"
+name = "MESA AVIATION SERVICES, INC. (FARMINGTON, NM)"
+country = "UNITED STATES"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "AUA"
@@ -136,6 +154,12 @@ country = "United Kingdom"
 source = "OpenFlights / passenger_operators.toml"
 
 [[airlines]]
+code = "BCS"
+name = "EUROPEAN AIR TRANSPORT, LEIPZIG"
+country = "GERMANY"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
 code = "BOX"
 name = "AeroLogic"
 country = "Germany"
@@ -158,6 +182,12 @@ code = "CAL"
 name = "China Airlines"
 country = "Taiwan"
 source = "OpenFlights / passenger_operators.toml"
+
+[[airlines]]
+code = "CAO"
+name = "AIR CHINA CARGO CO., LTD"
+country = "CHINA"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "CCA"
@@ -196,10 +226,28 @@ country = "Germany"
 source = "OpenFlights / passenger_operators.toml"
 
 [[airlines]]
+code = "CHB"
+name = "CHINA WEST AIR CO., LTD"
+country = "CHINA"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
 code = "CHH"
 name = "Hainan Airlines"
 country = "China"
 source = "OpenFlights / passenger_operators.toml"
+
+[[airlines]]
+code = "CKK"
+name = "CHINA CARGO AIRLINES LTD"
+country = "CHINA"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "CKS"
+name = "KALITTA AIR, LLC (YPSILANTI, MI)"
+country = "UNITED STATES"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "CLX"
@@ -226,10 +274,22 @@ country = "China"
 source = "OpenFlights / passenger_operators.toml"
 
 [[airlines]]
+code = "CQN"
+name = "CHONG QING AIRLINES CO., LTD"
+country = "CHINA"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
 code = "CSC"
 name = "Sichuan Airlines"
 country = "China"
 source = "OpenFlights / passenger_operators.toml"
+
+[[airlines]]
+code = "CSH"
+name = "SHANGHAI AIRLINES"
+country = "CHINA"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "CSN"
@@ -244,10 +304,22 @@ country = "China"
 source = "OpenFlights / passenger_operators.toml"
 
 [[airlines]]
+code = "CUA"
+name = "CHINA UNITED AIRLINES CO.,LTD."
+country = "CHINA"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
 code = "CXA"
 name = "Xiamen Airlines"
 country = "China"
 source = "OpenFlights / passenger_operators.toml"
+
+[[airlines]]
+code = "CYZ"
+name = "CHINA POSTAL AIRLINES LTD"
+country = "CHINA"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "DAH"
@@ -290,6 +362,12 @@ code = "DTR"
 name = "DAT Danish Air Transport"
 country = "Denmark"
 source = "OpenFlights / passenger_operators.toml"
+
+[[airlines]]
+code = "EDW"
+name = "EDELWEISS AIR AG"
+country = "SWITZERLAND"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "EIN"
@@ -370,6 +448,12 @@ country = "Finland"
 source = "OpenFlights / passenger_operators.toml"
 
 [[airlines]]
+code = "GCR"
+name = "TIANJIN AIRLINES CO., LTD"
+country = "CHINA"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
 code = "GEC"
 name = "Lufthansa Cargo"
 country = "Germany"
@@ -404,6 +488,12 @@ code = "GTI"
 name = "Atlas Air"
 country = "United States"
 source = "cargo_operators.toml"
+
+[[airlines]]
+code = "HBH"
+name = "HEBEI AIRLINES CO., LTD"
+country = "CHINA"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "HKE"
@@ -496,6 +586,12 @@ country = "Canada"
 source = "OpenFlights / passenger_operators.toml"
 
 [[airlines]]
+code = "JZR"
+name = "JAZEERA AIRWAYS"
+country = "KUWAIT"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
 code = "KAC"
 name = "Kuwait Airways"
 country = "Kuwait"
@@ -520,10 +616,22 @@ country = "Netherlands"
 source = "OpenFlights / passenger_operators.toml"
 
 [[airlines]]
+code = "KNE"
+name = "FLYNAS COMPANY CLOSED JOINT STOCK COMPANY"
+country = "SAUDI ARABIA"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
 code = "KQA"
 name = "Kenya Airways"
 country = "Kenya"
 source = "OpenFlights / passenger_operators.toml"
+
+[[airlines]]
+code = "KZR"
+name = "AIR ASTANA"
+country = "KAZAKHSTAN"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "LAN"
@@ -580,6 +688,12 @@ country = "Mongolia"
 source = "OpenFlights / passenger_operators.toml"
 
 [[airlines]]
+code = "MSC"
+name = "AIR CAIRO"
+country = "EGYPT"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
 code = "MSR"
 name = "Egyptair"
 country = "Egypt"
@@ -602,6 +716,18 @@ code = "PAL"
 name = "Philippine Airlines"
 country = "Philippines"
 source = "OpenFlights / passenger_operators.toml"
+
+[[airlines]]
+code = "PBD"
+name = "POBEDA AIRLINES, LLC"
+country = "RUSSIAN FEDERATION"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
+code = "PDT"
+name = "PIEDMONT AIRLINES, INC. D/B/A HENSON AVIATION - USAIR FLORIDA SHUTTLE - USAIR EXPRESS (SALISBURY, MD)"
+country = "UNITED STATES"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "PGT"
@@ -700,6 +826,12 @@ country = "United States"
 source = "OpenFlights / passenger_operators.toml"
 
 [[airlines]]
+code = "SDM"
+name = "ROSSIYA AIRLINES, JOINT STOCK COMPANY"
+country = "RUSSIAN FEDERATION"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
 code = "SEJ"
 name = "Spicejet"
 country = "India"
@@ -722,6 +854,18 @@ code = "SKY"
 name = "Skymark Airlines"
 country = "Japan"
 source = "OpenFlights / passenger_operators.toml"
+
+[[airlines]]
+code = "SQC"
+name = "Singapore Airlines Cargo"
+country = "Singapore"
+source = "https://www.imda.gov.sg/-/media/imda/files/inner/archive/news-and-events/news_and_events_level2/20110524144938/annexb.pdf"
+
+[[airlines]]
+code = "SRR"
+name = "MAERSK AIR CARGO A/S"
+country = "DENMARK"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "SVA"
@@ -778,6 +922,12 @@ country = "Belgium"
 source = "cargo_operators.toml"
 
 [[airlines]]
+code = "TGW"
+name = "SCOOT PTE. LTD."
+country = "SINGAPORE"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
 code = "THA"
 name = "Thai Airways International"
 country = "Thailand"
@@ -788,6 +938,12 @@ code = "THY"
 name = "Turkish Airlines"
 country = "Turkey"
 source = "OpenFlights / passenger_operators.toml"
+
+[[airlines]]
+code = "TOM"
+name = "TUI AIRWAYS LIMITED"
+country = "UNITED KINGDOM"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "TRA"
@@ -802,10 +958,22 @@ country = "Canada"
 source = "OpenFlights / passenger_operators.toml"
 
 [[airlines]]
+code = "TUI"
+name = "TUIFLY GMBH, LANGENHAGEN"
+country = "GERMANY"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
 code = "TVF"
 name = "Transavia France"
 country = "France"
 source = "OpenFlights / passenger_operators.toml"
+
+[[airlines]]
+code = "TWB"
+name = "T'WAY AIR CO., LTD"
+country = "REPUBLIC OF KOREA"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "UAE"
@@ -844,6 +1012,12 @@ country = "Spain"
 source = "OpenFlights / passenger_operators.toml"
 
 [[airlines]]
+code = "VOE"
+name = "VOLOTEA, S.L."
+country = "SPAIN"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+
+[[airlines]]
 code = "VOI"
 name = "Volaris"
 country = "Mexico"
@@ -854,6 +1028,12 @@ code = "VOZ"
 name = "Virgin Australia"
 country = "Australia"
 source = "OpenFlights / passenger_operators.toml"
+
+[[airlines]]
+code = "WIF"
+name = "WIDEROE'S FLYVESELSKAP A/S"
+country = "NORWAY"
+source = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
 
 [[airlines]]
 code = "WJA"

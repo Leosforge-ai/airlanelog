@@ -444,7 +444,6 @@ def test_business_state_and_non_airline_traces_never_pass(tmp_path):
         "CWC",
         "TNT",
         "DHL",
-        "MSC",
         "SIL",
         "TDR",
     ]
@@ -467,3 +466,14 @@ def test_obsolete_allowlist_day_is_not_reused(tmp_path, monkeypatch):
     monkeypatch.setattr(traces, "TYPE_REF", {"version": "replacement"})
     with pytest.raises(ValueError, match="different admission rules"):
         ingest(DAY, files, root)
+
+
+def test_restored_operator_identities(tmp_path):
+    entries = []
+    for code in "CSH SDM CUA GCR KNE TGW PDT ANE WIF PBD ASH TOM HBH CHB KZR VOE CQN TWB EDW TUI JZR MSC BCS CKS CYZ CAO CKK SRR ABR SQC".split():
+        a = trace()
+        a["trace"][0][8]["flight"] = code + "123"
+        entries.append(a)
+    assert ingest(DAY, parts(tmp_path, pack(entries)), tmp_path / "out")[
+        "bronze_written_records"
+    ] == len(entries)
