@@ -174,3 +174,14 @@ SELECT 30::INTEGER AS bronze_partition_days,
        NULL::INTEGER AS gold_retention_days, -- no fixed end
        7::INTEGER AS gold_snapshot_interval_days,
        'monthly' AS blocklist_purge_schedule;
+
+-- M4 lineage. Allocation amounts are WTW no-RF kg CO2e, including total_kg.
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS is_fallback BOOLEAN DEFAULT false;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS fuel_model_code VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS fuel_scenario VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_defra_cmp ADD COLUMN IF NOT EXISTS factor_sk BIGINT;
+ALTER TABLE silver_star.fact_leg_emissions_defra_cmp ADD COLUMN IF NOT EXISTS distance_km DOUBLE;
+ALTER TABLE silver_star.fact_leg_emissions_defra_cmp ADD COLUMN IF NOT EXISTS fuel_model_code VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_defra_cmp ADD COLUMN IF NOT EXISTS fuel_scenario VARCHAR;
+CREATE TABLE IF NOT EXISTS control.qa_binding(calc_run_id UUID PRIMARY KEY, digest VARCHAR NOT NULL);
+CREATE TABLE IF NOT EXISTS control.gold_contract(view_name VARCHAR PRIMARY KEY, definition VARCHAR NOT NULL);

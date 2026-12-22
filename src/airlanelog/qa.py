@@ -63,6 +63,11 @@ def run_qa(db: duckdb.DuckDBPyConnection, run_id: UUID | str) -> None:
                WHERE run_id = $run_id AND run_status = 'STAGED'""",
             {**params, "status": "QA_FAILED" if blocked else "QA_PASSED"},
         )
+        if not blocked:
+            db.execute(
+                "INSERT INTO control.qa_binding SELECT * FROM control.run_digest WHERE calc_run_id=$run_id",
+                params,
+            )
         db.commit()
     except Exception:
         db.rollback()

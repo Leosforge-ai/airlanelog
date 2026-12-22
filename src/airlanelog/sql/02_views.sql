@@ -21,11 +21,31 @@ LEFT JOIN silver_star.dim_allocation_rule r USING (alloc_rule_sk)
 LEFT JOIN silver_star.dim_factor_set f USING (factor_sk)
 LEFT JOIN silver_star.dim_disclosure d USING (disclosure_sk);
 
+-- Hash typed rows independently, preserving multiplicity regardless of scan order.
+CREATE OR REPLACE VIEW control.run_digest AS
+WITH records AS (
+    SELECT r.run_id, 'manifest' AS kind, sha256(to_json(r)) AS digest
+    FROM (SELECT * EXCLUDE(run_status) FROM silver_star.dim_run_manifest) r
+    UNION ALL SELECT r.run_id,'source',sha256(to_json(b)) FROM silver_star.dim_run_manifest r
+        JOIN bronze.ingestion_manifest b ON b.run_id=r.ingestion_id
+    UNION ALL SELECT r.run_id,'leg',sha256(to_json(l)||coalesce(to_json(a),''))
+        FROM silver_star.dim_run_manifest r JOIN silver_star.fact_flight_leg l USING(leg_build_run_id)
+        LEFT JOIN silver_star.dim_aircraft_scd2 a USING(aircraft_version_sk)
+    UNION ALL SELECT calc_run_id,'allocation',sha256(to_json(c))
+        FROM (SELECT * EXCLUDE(run_status) FROM silver_star.v_candidate) c
+    UNION ALL SELECT calc_run_id,'fuel',sha256(to_json(f)) FROM silver_star.fact_leg_fuel_estimate f
+    UNION ALL SELECT calc_run_id,'comparison',sha256(to_json(d)) FROM silver_star.fact_leg_emissions_defra_cmp d
+    UNION ALL SELECT calc_run_id,'qa',sha256(to_json(q)) FROM silver_star.fact_pipeline_qa q
+)
+SELECT run_id AS calc_run_id, sha256(string_agg(kind||digest,'' ORDER BY kind,digest)) AS digest
+FROM records GROUP BY run_id;
+
 CREATE OR REPLACE VIEW silver_star.v_publishable AS
 SELECT c.leg_key, c.aircraft_sk, c.calc_run_id, c.dep_ts_utc,
        c.origin_airport_sk, c.dest_airport_sk, c.wtw_no_rf_kg,
        c.disclosure_value, c.rule_code, c.is_default_rule, c.freight_tkm, c.belly_kg
 FROM silver_star.v_candidate c
+JOIN (SELECT calc_run_id FROM control.qa_binding JOIN control.run_digest USING(calc_run_id,digest)) bound USING(calc_run_id)
 JOIN silver_star.current_release USING (dep_date_sk, calc_run_id)
 JOIN (
     SELECT calc_run_id FROM silver_star.fact_pipeline_qa
@@ -72,3 +92,10 @@ WHERE d.basis = 'FUEL';
 CREATE OR REPLACE VIEW gold.mart_audit_lineage_export AS
 SELECT leg_key, aircraft_sk, calc_run_id
 FROM gold.mart_leg_emissions_current;
+
+-- Capture only packaged definitions immediately after installing them.
+INSERT OR REPLACE INTO control.gold_contract
+SELECT view_name, sql FROM duckdb_views()
+WHERE database_name=current_database() AND schema_name='gold' AND view_name IN
+('v_agent_iata_current','v_agent_icao_cmp','mart_leg_emissions_current','mart_route_intensity_monthly',
+ 'mart_iso14083_disclosure','mart_defra_reconciliation','mart_audit_lineage_export');
