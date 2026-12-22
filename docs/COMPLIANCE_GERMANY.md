@@ -6,22 +6,19 @@
 
 ## 1. GDPR & German BDSG (Pre-Bronze Zero-PII Architecture)
 
-### In-RAM Pre-Bronze Exclusion Gate (`ingest_adsb.py`)
-Private/GA tails tied to identifiable owners can constitute personal data under GDPR + BDSG. AirLaneLog eliminates them **in-RAM before writing Bronze Parquet**:
-1. **Hard Deny:** Drop `hex` starting with `~`; drop `(dbFlags & 15) != 0` (`1` military, `2` interesting/state/police, `4` PIA, `8` LADD); drop emitter categories `A1`, `A6`, `A7`, `B0–B7`, `C0–C3`.
-2. **Default-Deny Commercial Allowlist:** Keep only rows matching the verified commercial airliner/freighter `icao24` registry OR verified 3-letter ICAO commercial operator prefix + commercial type.
-3. **Zero-PII Audit Trail:** Record **aggregate integer drop counts only** (`dropped_mil_state_count`, `dropped_pia_ladd_count`, `dropped_surface_ga_count`, `dropped_unmatched_allowlist_count`, `dropped_non_icao_count`, `dropped_corrupt_json_count`) in `bronze.ingestion_manifest`, reconciled against `raw_stream_records_total` (QA Gate #14).
+### Planned pre-Bronze controls
 
-### Residency & Processor Controls
-| Component | EU Residency Rule | Required Setup |
-|---|---|---|
-| **Cloudflare R2** | `--jurisdiction eu` supported (immutable at creation) | Use `--jurisdiction eu` for `airlanelog-private` (any future EU manifests/PII). |
-| **Cloudflare D1** | `--jurisdiction=eu` supported (immutable at creation) | Create `airlanelog-control` with `--jurisdiction=eu`. |
-| **Cloudflare Basin Catalog** | **No `eu` jurisdiction yet** | Keep strictly **zero-PII commercial telemetry**. |
-| **Modal** | Async & `> 2 MiB` sync payloads spill to US storage | Pin `eu-west`; **synchronous calls only**; pass tiny R2 URIs + `run_id` (`< 2 MiB`); never log personal fields. |
-| **DPAs & Art. 30** | Required for IP logs, accounts, future manifests | List **Cloudflare Customer DPA v6.4** (EU-US DPF + SCCs) and **Modal DPA** (EU SCCs) in the Art. 30 Processing Record (*Verzeichnis von Verarbeitungstätigkeiten*). Appoint a DPO (**§ 38 BDSG**) once **20+ people** continuously process personal data automatically. |
+Follow the [trace filter and identity rules](ARCHITECTURE.md#1-local-execution).
+Reject uncertain records in memory. Retain only aggregate drop counts for
+rejected traffic and reconcile them at gate 14. Restrict Silver access and
+review linkability of stable Gold aircraft keys before publication.
 
----
+### Residency and processor review
+
+Local storage comes first. Before adopting R2 or any optional service, review
+EU residency, processor agreements, retention, access and the Art. 30 record.
+Check DPO requirements with counsel. The legal references below are planning
+notes pending verification against current official texts.
 
 ## 2. Blank-by-Default `dim_disclosure` Policy
 
@@ -46,18 +43,14 @@ Private/GA tails tied to identifiable owners can constitute personal data under 
 
 ---
 
-## 4. Data & Software License Guardrails
+## 4. Data and software licences
 
-- **adsb.lol (`ODbL-1.0`):** Commercial use allowed; keep isolated in `r2://airlanelog-bronze-odbl/` and propagate `contains_odbl_derived`. Check attribution + share-alike obligations before exposing public Derivative Databases.
-- **DESNZ / DEFRA 2026 (`OGL-UK-3.0`):** Commercial reuse allowed with required attribution (*"Contains public sector information licensed under the Open Government Licence v3.0."*) and no implied endorsement.
-- **OpenAP (`LGPL v3` library; datasets noted as `GPL`):** Check legal obligations before bundling/redistributing inside shipped client software.
-- **OpenSky free REST API / `adsb.fi`:** Non-commercial only — excluded from commercial pipelines.
-
----
+Follow [DATA_SOURCES.md](DATA_SOURCES.md). Preserve `contains_odbl_derived`
+and obtain a share-alike review before any public database release.
 
 ## 5. Free Standards Verification (Germany Normen-Infopoint Checklist)
 
-You do **not** need to buy `DIN EN ISO 14083:2024-06` (EUR 248.22 net / EUR 265.60 incl. VAT at DIN Media) to build Milestones 1–5. Build from free **GLEC v3.3**, **UBA/DSLV Leitfaden zur ISO 14083**, and **CLECAT Guide**. Before external launch, visit a German **DIN Normen-Infopoint** (university/technical library, free read-only kiosk) to verify:
+Before external launch, visit a German **DIN Normen-Infopoint** (university/technical library, free read-only kiosk) to verify:
 1. Air freight TOC/TCE definitions & hub/ground-handling boundary clauses.
 2. Equal-mass passenger/belly allocation vs. furnishings wording.
 3. Exact mandatory disclosure items & Clause 7.2 Option A/B/C/D labeling.

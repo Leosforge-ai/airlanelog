@@ -1,60 +1,41 @@
-# AirLaneLog — Technical Architecture
+# AirLaneLog — Technical architecture
 
-## 1. End-to-End Execution DAG (Two Waves + One Writer)
+This is a plan for M1 onward. M0 provides only the package and test harness.
 
-Splitting parallel day processing into **Wave A** and **Wave B** separated by **Barrier A** removes cross-midnight backfill race conditions; funneling all Basin Catalog Iceberg commits through **Phase C (single writer)** removes optimistic-concurrency write conflicts.
+## 1. Local execution
 
-```text
-[Phase 0: Lock & Plan] (Coordinator | CONTROL_RW)
-  |-- UUIDv7 run_id, lock (date_set, stage, git_sha), check PREFERRED_RELEASES.txt
-  |-- Fast Path (--recalc-only) -------------------------------+
-  v                                                            |
-[Wave A: Stream Ingest & Polars Clean] (Parallel/day | R2_STAGE_ONLY)
-  |-- Stream .tar.aa/.tar.ab -> in-RAM Pre-Bronze GDPR filter -> Zstd Parquet
-  |-- Polars clean, 'ground' cast, Mode-S/ERA5 TAS, phase tags, 5s/30s resample
-  v                                                            |
-[Barrier A: Neighbor Check] (Coordinator | R2_READ + CONTROL_RW)
-  |-- Verify clean/dt=D-1, dt=D, dt=D+1 exist (else DEFERRED_MISSING_NEIGHBOR)
-  v                                                            |
-[Wave B: Stitch Legs & OpenAP Physics] (Parallel/day | R2_STAGE_ONLY)
-  |-- DuckDB [D-1, D, D+1] stitch, airport snap, flight_purpose, leg_key, match_key_15m
-  |-- OpenAP 2.6.2 flat NumPy fixed-point mass solver + LTO/taxi -> staged Parquet
-  v                                                            v
-[Phase C: Single-Writer Commit & QA] (ONE Coordinator | BASIN_COMMIT_WRITER + CONTROL_RW)
-  |-- Step 2: SCD2 ref refresh (if SHA-256 changed)
-  |-- Step 6: GLEC v3.3 primary SQL + isolated DESNZ 2026 v1.2 cmp/fallback SQL
-  |-- Step 7: Sequential append-only Iceberg commits (1 table at a time)
-  |-- Step 8: 14 QA checks -> APPROVED (or QA_FAILED hold) + restatement diff + snapshot_id
-  v
-[Gold Single-Grain Views] (BASIN_AGENT_RO)    [Phase D: Weekly Hygiene] (BASIN_MAINT)
-  |-- v_agent_iata_current, v_agent_icao_cmp    |-- Compact to 256 MB Parquet
-  |-- Parameterized templates -> agent_query_log |-- Expire unpinned silver_stg snapshots
-                                                 |-- Retain pinned gold closes (10 yrs)
-```
+1. Lock the target dates and record the run ID, code revision and preferred releases.
+2. Stream adsb.lol split archives in memory. Never store raw days, including temporary files, logs or dead letters. Skip heatmaps. Project only needed fields and never read or store `ownOp` or `desc`.
+3. Apply the commercial allowlist before any write. Require all trace checks below, reject missing or ambiguous evidence and count each rejection once. Exclude private, GA, military, state and police traffic. Never consult an aircraft registry.
+   - Valid ICAO hex without a leading `~`.
+   - `(dbFlags & 15) == 0`.
+   - Category outside `A1`, `A6`, `A7`, `B*` and `C*`.
+   - ICAO type on a curated commercial type list.
+   - Callsign prefixed by a verified OpenFlights airline designator.
+4. Write filtered Bronze points and aggregate counters. Keep `icao24` and registration only in Silver for accepted aircraft. Link points via an opaque key. Maintain a stable `aircraft_key` across runs and SCD2 versions for per-aircraft aggregation. Gold leg outputs retain this key and omit both identifiers and composite keys containing them.
+5. Clean and resample with streaming Polars. Wait for D−1, D and D+1 partitions before DuckDB stitching. Keep departures on D, then estimate fuel with NumPy and OpenAP. Restatements can reuse approved fuel when only factors change.
+6. A single writer refreshes dimensions, computes allocations and runs the 14 checks. Publish only approved runs through DuckDB views over immutable files. Record checksums and paths in a run manifest. Keep failed runs isolated.
 
----
+## 2. Storage
 
-## 2. Storage & Jurisdiction Isolation (Cloudflare R2 + Basin Catalog + D1)
+Use local DuckDB and Hive-partitioned ZSTD Parquet, for example
+`bronze/dt=YYYY-MM-DD/`. Separate staging, licensed inputs, Silver and
+approved Gold exports. Keep reference versions and checksums where permitted,
+including OurAirports (public domain) and OpenFlights (ODbL). See
+[the source register](DATA_SOURCES.md) for verification status.
 
-| Prefix / Resource | Contents | License / PII Class | Jurisdiction / Retention |
-|---|---|---|---|
-| `r2://airlanelog-bronze-odbl/dt=YYYY-MM-DD/` | Parsed commercial-only `adsb.lol` Zstd Parquet (skip `heatmap/`) | `ODbL-1.0`, **zero-PII** | Standard R2; **30–60 day lifecycle expiry** after `silver_stg` passes QA (ahead of Jan 1, 2027 `$0.0185/GB-mo` R2 Standard rate for new accounts / Mar 15, 2027 PAYG) |
-| `r2://airlanelog-ref-public/{source}/dt=YYYY-MM-DD/` | OpenSky CSV, OurAirports CSV, DESNZ 2026 v1.2 XLSX, GLEC v3.3 PDF/crosswalk, `PREFERRED_RELEASES.txt` + `.sha256` | `OGL-UK-3.0` / Public ref, **zero-PII** | Immutable versioned snapshots |
-| `r2://airlanelog-stage/run_id=<id>/...` | Wave A & Wave B immutable staged Parquet partitions | Temporary stage, **zero-PII** | Short lifecycle expiry (e.g., 7–14 days) after commit |
-| `r2://airlanelog-private/` | Reserved for future Option A carrier/shipper manifests | Confidential, **potential PII** | **MUST use `--jurisdiction eu`** (`.eu.` S3 endpoint) at creation time |
-| `r2://airlanelog-gold-archive/close=FYXXXX-QX/` | Detached quarterly/annual audit bundles (`MANIFEST.sha256`, Parquet marts, `snapshot_id` list, attribution notices) | Approved audit record | **10-year retention** (GoBD § 147(3) AO alignment) |
-| **Cloudflare Basin Catalog** | Apache Iceberg REST (`bronze`, `silver_stg`, `silver_star`, `gold`) | **Zero-PII strictly** | No `eu` jurisdiction yet; compact to **256 MB** files (64–512 MB range); Iceberg v2 initially |
-| **Cloudflare D1** `airlanelog-control` | Locks, `pipeline_runs`, QA summaries, `agent_query_log`, `roster_execution_log` | Operational metadata (pseudonymous user IDs) | **MUST use `--jurisdiction=eu`** at creation time; 10 GB max, 30-day Time Travel |
+Cloudflare R2 is a later storage target. Iceberg/Basin Catalog, D1 and Modal
+are deferred options. No cloud account is required for local work.
 
-*Note:* Direct external R2 egress (e.g., to local DuckDB or Modal) is `$0`, which is why dropping Cloudflare Containers (which bill Container-to-R2 egress and cap disk at 20 GB) keeps architecture simpler and cheaper.
-
----
+The measured one-day **lower bound** is 0.50 GiB Bronze, 0.36 GiB Silver
+points and about 6 MB for legs plus Gold combined per day. Allow additional
+space for staging, spill, reference data and retained run versions.
 
 ## 3. Medallion + Star Schema Data Model
 
 ### Layer A — `bronze` (Immutable)
 - **`bronze.ingestion_manifest`**: `ingestion_id`, `run_id`, `source_name`, `source_uri`, `release_tag` (e.g., `v2026.12.12-planes-readsb-prod-0`), `file_sha256`, `byte_size`, `coverage_hours_present`, `license_id`, `pre_bronze_filter_ver`, `raw_stream_records_total`, `bronze_written_records`, `dropped_non_icao_count`, `dropped_mil_state_count`, `dropped_pia_ladd_count`, `dropped_surface_ga_count`, `dropped_unmatched_allowlist_count`, `dropped_corrupt_json_count`, `fetched_at_utc`.
-- **`bronze.dead_letter_records`**: Corrupt commercial JSON records only (zero excluded private/military/PIA/LADD tail numbers or coordinates).
+- Count corrupt records without retaining their payloads.
 
 ### Layer B — `silver_stg` (Physics-Ready, Zero Carbon Math)
 - **`silver_stg.track_points_clean`** (partitioned by `flight_date`): `icao24`, `ts_epoch_ms`, `lat`, `lon`, `is_on_ground`, `alt_baro_ft`, `alt_geom_ft`, `gs_kts`, `track_deg`, `vert_rate_fpm`, `tas_est_kts`, `tas_source` (`MODE_S_TAS`|`MODE_S_MACH`|`GS_ERA5_WIND`|`GS_RAW`), `wind_u_mps`, `wind_v_mps`, `flight_phase` (`TAXI_OUT`|`TAKEOFF`|`CLB`|`CRZ`|`DES`|`TAXI_IN`), `dt_s`, `src_type` (`adsb`|`mlat`|`tisb`), `nic`, `nac_p`, `sil`, `rc`, `rssi`.
@@ -69,14 +50,14 @@ Splitting parallel day processing into **Wave A** and **Wave B** separated by **
 **Dimensions:**
 - `dim_date` (`date_sk` INT `YYYYMMDD`, `season_iata`, `is_reporting_period_closed`).
 - `dim_airport` (`airport_sk`, `-1` unknown sentinel, `icao_code`, `iata_code`, `country_iso2`, `is_eu_eea`, `is_uk_domestic`, `elev_ft`, `geom_point`).
-- `dim_aircraft_scd2` (`aircraft_sk`, `-1` unknown sentinel, `icao24`, `registration`, `doc8643_typecode`, `openap_typecode`, `openap_match_mode` [`EXACT`|`SURROGATE`|`UNSUPPORTED`], `airframe_role`, `is_p2f_conversion`, `seats_installed`, `mtow_kg`, `valid_from_utc`, `valid_to_utc`, `is_current`, `classifier_rule_ver`). Joined `as-of dep_ts_utc`.
+- `dim_aircraft_scd2` (`aircraft_key`, `aircraft_sk`, `-1` unknown sentinel, `icao24`, `registration`, `doc8643_typecode`, `openap_typecode`, `openap_match_mode` [`EXACT`|`SURROGATE`|`UNSUPPORTED`], `airframe_role`, `is_p2f_conversion`, `seats_installed`, `mtow_kg`, `valid_from_utc`, `valid_to_utc`, `is_current`, `classifier_rule_ver`). Joined `as-of dep_ts_utc`.
 - `dim_operator_scd2` (`operator_sk`, `-1` unknown sentinel, `icao_airline_code`, `operator_name`, `callsign_prefixes`, `is_cargo_only_carrier`, `valid_from_utc`, `valid_to_utc`).
 - `dim_factor_set` (`factor_sk`, `standard_id`, `version`, `basis` [`FUEL`|`TKM`|`PKM`], `distance_band`, `gwp_basis` [`AR5_100`|`AR6_100`], `fuel_pathway` [`JET_A1_FOSSIL`|`SAF_HEFA`], `lhv_mj_per_kg`, `ttw_co2_kg_per_unit`, `ttw_ch4_kg_per_unit`, `ttw_n2o_kg_per_unit`, `wtt_co2e_kg_per_unit`, `co2_biogenic_kg_per_unit`, `rf_co2_multiplier`, `is_disaggregation_verified`, `rfi_co2_basis` [`SOURCE_EXACT`|`STOICH_3_16_REF`|`UNAVAILABLE`], `source_doc_id`, `source_row_ref`, `effective_from`, `effective_to`).
 - `dim_allocation_rule` (`alloc_rule_sk`, `rule_code` [`IATA_EQUAL_MASS`|`ICAO_PLUS_50KG_SEAT`|`FREIGHTER_100`], `pax_mass_kg`, `seat_struct_mass_kg`, `excludes_uld_tare = TRUE`).
 - `dim_cabin_class_multiplier` (Economy / Premium Economy / Business / First seat-area ratios; `cabin_mix_source`).
 - `dim_load_prior` (`load_prior_sk`, `region_pair`, `airframe_role`, `season`, `pax_load_factor_est`, `belly_cargo_tonnes_est`, `freighter_load_factor_est`, `iso14083_option`).
 - `dim_source_license` (`license_sk`, `license_id`, `share_alike_required`, `attribution_text`).
-- `dim_run_manifest` (`run_id`, `supersedes_run_id`, `git_commit_sha`, `openap_ver`, `factor_set_primary`, `approved_disclosure_sk DEFAULT 0`, `iceberg_snapshot_id`, `run_status`, `is_current_release`, `assumptions_json`).
+- `dim_run_manifest` (`run_id`, `supersedes_run_id`, `git_commit_sha`, `openap_ver`, `factor_set_primary`, `approved_disclosure_sk DEFAULT 0`, `manifest_sha256`, `run_status`, `is_current_release`, `assumptions_json`).
 - **`dim_disclosure`** (append-only; **`disclosure_sk = 0 -> disclosure_value = NULL`**, `disclosure_code = 'INTENTIONALLY_BLANK'`; future legal updates append `1, 2, 3...` with `locale`, `legal_basis`, `is_normative_scope`, `effective_from_utc`, `approved_by`, `approval_ref`).
 
 **Atomic Facts:**
@@ -93,7 +74,7 @@ Splitting parallel day processing into **Wave A** and **Wave B** separated by **
 
 ---
 
-## 4. All 14 Automated QA Gates (`sql/05_qa_gates.sql`)
+## 4. 14 planned QA gates
 
 | # | Check Name | Severity | Rule / Threshold |
 |---|---|---|---|
@@ -114,8 +95,7 @@ Splitting parallel day processing into **Wave A** and **Wave B** separated by **
 
 ---
 
-## 5. DuckDB Safe Connection & `dim_disclosure` Seed Reference
+## 5. DuckDB connections
 
-- **Memory/Security rules in `catalog.py`:** Escape tokens with `val.replace("'", "''")`, never log SQL containing credentials, set `geometry_always_xy = true`, cap `memory_limit` and `threads`, set `temp_directory` for spill safety.
-- **Iceberg mutation rule:** Never `DELETE` on partitioned Basin Catalog Iceberg tables; avoid DuckDB `2.0.1` `MERGE` / `UPDATE ... FROM` regression patterns. Use strictly append-only partitions + `run_id` promotion via `gold.v_agent_*`.
-- **Modal safety:** Strict `eu-west` pinning, synchronous `.remote()`/`.map()`, `< 2 MiB` URI-only payloads.
+Cap memory and threads, configure a local spill directory and set
+`geometry_always_xy = true`. Never log SQL containing credentials.
