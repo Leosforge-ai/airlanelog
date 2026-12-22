@@ -9,7 +9,7 @@ Mark a milestone done only after its checks pass and Claude approves the final b
 | M2 Schema and 14 QA gates | Done | Exercise all [14 gates](docs/ARCHITECTURE.md) on valid and corrupted fixtures. Verify sentinels, blank disclosure and Gold identity boundaries. |
 | M3 Reference data loaders | Review pending | Verify source terms, versions, hashes, commercial type and designator lists, airport data and official factor references. |
 | M4 Legs and fuel | Review pending, real gate 2 blocked | Stitch across midnight without duplicates. Test airspeed, convergence, gap handling and separate taxi fuel. |
-| M5 Emissions and allocation | Planned | Verify mass balance, isolated DESNZ comparison and fallback, and combustion-only RFI. |
+| M5 Emissions and allocation | In progress on `m5/emissions`; moved from Codex to Claude Sonnet by the owner's decision on 2026-12-22 | Verify mass balance, isolated DESNZ comparison and fallback, and combustion-only RFI. |
 | M6 Three-day real run | Planned | Stream three consecutive days locally, verify the central departure day with both neighbours and pass blocking QA. |
 | M7 Outputs, CLI and audit bundle | Planned | Reproduce an approved run from versioned inputs, manifests, code revision and credits. Test restatement without overwrites. |
 | M8 Cloud and public site | Planned | Validate R2 access isolation, publication rights, brand availability, privacy and legal review before launch. |
@@ -51,13 +51,14 @@ local tests. Never reuse output admitted by superseded rules.
 
 ## Retention follow-up for M7 and M8
 
-M2 records the [Sealanelog policy](docs/ARCHITECTURE.md#retention-policy)
-in `control.retention_policy`. Filtered Bronze partitions have a 30-day
-period, cleaned Silver points 90 days, and Gold no fixed end subject to
-removal. The optional hot buffer threshold is 48 hours. Gold snapshots
-are weekly and the blocklist purge is monthly. No job runs yet. Before
-enforcement the owner must resolve the Silver snapshot guard versus the
-privacy notice's hard cap and define non-position Silver lifetimes.
+`control.retention_policy` holds the [policy](docs/ARCHITECTURE.md#retention-policy)
+with the owner decisions of 2026-12-22. Filtered Bronze partitions have a
+30-day period. Silver positions are hard-deleted after 90 days with no
+exception for a missing Gold snapshot. The Silver identity mapping is kept
+while Gold exists and blocklist removal still deletes it on request. Gold has
+no fixed end. The optional hot buffer threshold is 48 hours, Gold snapshots
+are weekly and the blocklist purge is monthly. No job runs yet. Lifetimes of
+other non-position Silver state remain to be defined before enforcement.
 
 ## M1 stream check
 

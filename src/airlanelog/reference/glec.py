@@ -15,9 +15,36 @@ than guessing values.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
+from pathlib import Path
 
 GLEC_STANDARD_ID = "GLEC_FRAMEWORK_V3_3"
+# Pinned owner-supplied copies, received 2026-12-22 (docs/DATA_SOURCES.md).
+GLEC_PDF_SHA256 = "1127a4db7c5820e3cda6ae2360c8ca5e426e7358594dcae54b90d9695ab483af"
+# Version evidence only. The crosswalk contains no factor values.
+GLEC_CROSSWALK_SHA256 = (
+    "bbaf7e768646136dbffbb38d8e1ad9587cfcd55f720295610ba9f515222b54f4"
+)
+GLEC_DEFAULT_PATH = Path("data/reference/glec/glec-framework-2026.pdf")
+
+
+def verify_glec_source(path: Path | str = GLEC_DEFAULT_PATH) -> str:
+    """Hash the owner's Framework PDF. Raise if it is missing or differs."""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"GLEC Framework PDF not found: {path}")
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    if digest.hexdigest() != GLEC_PDF_SHA256:
+        raise ValueError("GLEC Framework PDF does not match the pinned SHA-256")
+    return digest.hexdigest()
+
+
+def source_doc_id(digest: str) -> str:
+    return f"GLEC_Framework_v3.3@sha256:{digest}"
 
 
 @dataclass(frozen=True)
@@ -40,12 +67,16 @@ class GlecRow:
     source_row_ref: str
 
 
-def rows_from_review(reviewed: list[dict], start_sk: int = 1000) -> list[GlecRow]:
+def rows_from_review(
+    reviewed: list[dict], start_sk: int = 1000, source: Path | str = GLEC_DEFAULT_PATH
+) -> list[GlecRow]:
     """Force every supplied GLEC row to unverified and structured.
 
+    The pinned PDF is verified first, so no row exists without its source.
     Each input dict must supply ``source_row_ref`` and ``basis``; a missing
     or malformed entry raises, so a partial paste cannot silently load.
     """
+    digest = verify_glec_source(source)
     out: list[GlecRow] = []
     sk = start_sk
     for entry in reviewed:
@@ -68,7 +99,7 @@ def rows_from_review(reviewed: list[dict], start_sk: int = 1000) -> list[GlecRow
                 # Deliberately hard-coded: never verified on load.
                 is_disaggregation_verified=False,
                 rfi_co2_basis=entry.get("rfi_co2_basis", "UNAVAILABLE"),
-                source_doc_id=entry.get("source_doc_id", "GLEC_Framework_v3.3"),
+                source_doc_id=source_doc_id(digest),
                 source_row_ref=entry["source_row_ref"],
             )
         )

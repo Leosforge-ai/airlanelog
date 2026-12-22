@@ -3,6 +3,7 @@
 | Role | Responsibility |
 | --- | --- |
 | Codex (OpenAI) | Implement complex work including privacy, schema, physics, calculations and QA. |
+| Claude Sonnet (Anthropic) | Implements M5 only, after the owner moved it from Codex on 2026-12-22 because Codex hit its usage limit. A separate Claude reviewer still reviews and merges it. |
 | DeepSeek | Implement simpler, isolated changes using only code and synthetic fixtures. |
 | Claude (Anthropic) | Independently review every milestone branch, including fixes, before merge. |
 | H-01, maintainer | Resolve escalations, approve factors, disclosures and releases, and authorise local merges. |
@@ -14,7 +15,7 @@ logs, local files and history containing protected material. If isolation is
 unavailable, assign the work to Codex.
 
 Use local milestone branches from main. There are no pull requests. After
-`make test` passes and Claude approves the final revision, the maintainer
+`make test` passes and the reviewing Claude approves the final revision, the maintainer
 can merge locally with `git merge --no-ff`. Record the actual contributors
 and results in the local merge commit message using these trailers. Repeat
 `Implemented-by:` if both contributed.

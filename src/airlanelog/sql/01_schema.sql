@@ -162,15 +162,18 @@ CREATE TABLE IF NOT EXISTS silver_star.fact_pipeline_qa (
 );
 
 -- Policy only. No deletion, scheduling or mutation of published data in M2.
--- The Silver guard and the public hard-cap wording need owner reconciliation.
+-- Owner decisions of 2026-12-22: Silver positions hard-delete at 90 days with
+-- no exception for a missing Gold snapshot; the identity mapping lives as long
+-- as Gold exists (blocklist removal still deletes a mapping on request).
 CREATE SCHEMA IF NOT EXISTS control;
 CREATE OR REPLACE VIEW control.retention_policy AS
 SELECT 30::INTEGER AS bronze_partition_days,
        48::INTEGER AS hot_buffer_hours_if_enabled,
        90::INTEGER AS silver_position_days,
-       TRUE AS silver_snapshot_guard_in_sealanelog,
-       'OWNER_DECISION_PENDING' AS silver_hard_cap_policy,
-       'OWNER_DECISION_PENDING' AS silver_non_position_policy,
+       FALSE AS silver_snapshot_guard,
+       'HARD_90_DAYS' AS silver_hard_cap_policy,
+       'WHILE_GOLD_EXISTS' AS silver_identity_mapping_policy,
+       TRUE AS blocklist_removal_deletes_mapping,
        NULL::INTEGER AS gold_retention_days, -- no fixed end
        7::INTEGER AS gold_snapshot_interval_days,
        'monthly' AS blocklist_purge_schedule;

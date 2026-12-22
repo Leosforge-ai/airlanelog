@@ -1,6 +1,6 @@
 # AirLaneLog — Emissions & Physics Methodology
 
-Proposed methodology. All source values, versions and interpretations remain unverified. Target alignment with **GLEC Framework v3.3** (published Oct 27, 2026) and **DIN EN ISO 14083:2024-06**, using **UK DESNZ / DEFRA 2026 v1.2** strictly in an isolated comparison/fallback table.
+Proposed methodology. All source values, versions and interpretations remain unverified. Target alignment with **GLEC Framework v3.3** (October 2026) and **DIN EN ISO 14083:2024-06**, using **UK DESNZ / DEFRA 2026 v1.2** strictly in an isolated comparison/fallback table.
 
 ---
 
@@ -48,6 +48,8 @@ CORSIA constants against official publications and DESNZ comparison rows
 against the revised workbook. Record units, provenance and gas boundaries.
 Keep `is_disaggregation_verified = FALSE` until visual verification.
 Apply the analytical 1.7 multiplier only to verified combustion CO2.
+GLEC v3.3 gives no RF multiplier (pages 35 to 36), so the 1.7 is a project
+choice with no GLEC source, never labelled as GLEC.
 Leave CH4, N2O and WTT unchanged and keep normative results separate.
 The revised DESNZ workbook supplies aggregate CO2e and separate gas
 contributions in CO2e units. Use only its fuel combustion CO2 cell for RF.

@@ -303,22 +303,12 @@ def test_retention_settings_are_explicit_and_idempotent(db):
     apply_schema(db)
     assert db.execute("""
         SELECT bronze_partition_days, hot_buffer_hours_if_enabled, silver_position_days,
-               silver_snapshot_guard_in_sealanelog, silver_hard_cap_policy,
-               silver_non_position_policy, gold_retention_days,
-               gold_snapshot_interval_days, blocklist_purge_schedule
+               silver_snapshot_guard, silver_hard_cap_policy,
+               silver_identity_mapping_policy, blocklist_removal_deletes_mapping,
+               gold_retention_days, gold_snapshot_interval_days, blocklist_purge_schedule
         FROM control.retention_policy
     """).fetchall() == [
-        (
-            30,
-            48,
-            90,
-            True,
-            "OWNER_DECISION_PENDING",
-            "OWNER_DECISION_PENDING",
-            None,
-            7,
-            "monthly",
-        )
+        (30, 48, 90, False, "HARD_90_DAYS", "WHILE_GOLD_EXISTS", True, None, 7, "monthly")
     ]
 
 

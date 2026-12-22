@@ -292,7 +292,20 @@ def test_official_layout_no_rf_only(db):
 # --- GLEC isolation -------------------------------------------------------
 
 
-def test_glec_rows_are_always_unverified():
+@pytest.fixture
+def glec_source(tmp_path, monkeypatch):
+    """A synthetic stand-in for the pinned PDF. The real file is never read."""
+    path = tmp_path / "synthetic.pdf"
+    path.write_bytes(b"synthetic glec stand-in")
+    import hashlib
+
+    monkeypatch.setattr(
+        glec, "GLEC_PDF_SHA256", hashlib.sha256(path.read_bytes()).hexdigest()
+    )
+    return path
+
+
+def test_glec_rows_are_always_unverified(glec_source):
     reviewed = [
         {
             "source_row_ref": "GLEC-v3.3-tableX-row1",
@@ -301,18 +314,33 @@ def test_glec_rows_are_always_unverified():
             "rfi_co2_basis": "SOURCE_EXACT",
         }
     ]
-    rows = glec.rows_from_review(reviewed)
+    rows = glec.rows_from_review(reviewed, source=glec_source)
     assert rows[0].is_disaggregation_verified is False
     assert rows[0].standard_id == glec.GLEC_STANDARD_ID
+    assert rows[0].source_doc_id == f"GLEC_Framework_v3.3@sha256:{glec.GLEC_PDF_SHA256}"
 
 
-def test_glec_empty_without_review():
-    assert glec.rows_from_review([]) == []
+def test_glec_empty_without_review(glec_source):
+    assert glec.rows_from_review([], source=glec_source) == []
 
 
-def test_glec_rejects_incomplete_row():
+def test_glec_rejects_incomplete_row(glec_source):
     with pytest.raises(ValueError, match="source_row_ref and basis"):
-        glec.rows_from_review([{"basis": "FUEL"}])
+        glec.rows_from_review([{"basis": "FUEL"}], source=glec_source)
+
+
+def test_glec_source_mismatch_and_missing(glec_source, tmp_path):
+    glec_source.write_bytes(b"changed")
+    row = [{"source_row_ref": "x", "basis": "FUEL"}]
+    with pytest.raises(ValueError, match="pinned SHA-256"):
+        glec.rows_from_review(row, source=glec_source)
+    with pytest.raises(FileNotFoundError):
+        glec.verify_glec_source(tmp_path / "absent.pdf")
+
+
+def test_glec_pinned_digests_are_well_formed():
+    for digest in (glec.GLEC_PDF_SHA256, glec.GLEC_CROSSWALK_SHA256):
+        assert len(digest) == 64 and int(digest, 16) >= 0
 
 
 # --- Shared fixture -------------------------------------------------------
