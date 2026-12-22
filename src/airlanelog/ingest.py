@@ -96,11 +96,14 @@ def write_day(stage, silver, parts, day, tag):
     (stage / "_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     # Publish identities first. A crash here leaves reusable Silver keys only.
     if additions:
-        mapping = stage.parent / "aircraft.parquet"
-        pl.DataFrame(
-            additions, schema=["icao24", "registration", "aircraft_sk"], orient="row"
-        ).write_parquet(mapping, compression="zstd")
-        mapping.rename(silver / f"{run_id}.parquet")
+        with TemporaryDirectory(dir=silver) as tmp:
+            mapping = Path(tmp) / "aircraft.parquet"
+            pl.DataFrame(
+                additions,
+                schema=["icao24", "registration", "aircraft_sk"],
+                orient="row",
+            ).write_parquet(mapping, compression="zstd")
+            mapping.rename(silver / f"{run_id}.parquet")
     return manifest
 
 
@@ -135,14 +138,17 @@ def main():
     source.add_argument("--release")
     source.add_argument("--parts", nargs=2, type=Path, metavar=("TAR_AA", "TAR_AB"))
     parser.add_argument("--day", type=date.fromisoformat)
+    parser.add_argument("--tag", help="optional release provenance for local --parts")
     args = parser.parse_args()
+    if args.tag and not args.parts:
+        parser.error("--tag requires --parts")
     if bool(args.day) != bool(args.parts):
         parser.error("--day is required only with --parts")
     try:
         day, parts = (
             release_parts(args.release) if args.release else (args.day, args.parts)
         )
-        result = ingest(day, parts, args.data_dir, args.release or "local")
+        result = ingest(day, parts, args.data_dir, args.release or args.tag or "local")
     except Exception as error:  # noqa: BLE001 - sanitise all CLI failures
         # Never echo provider payloads, member names or decoder errors to logs.
         parser.exit(

@@ -28,7 +28,7 @@ def trace(**changes):
         "t": "A320",
         "category": "A3",
         "dbFlags": 0,
-        "timestamp": 86399,
+        "timestamp": (DAY - date(1970, 1, 1)).days * 86400 + 86399,
         "trace": [
             [0, 0, 0, "ground", 10, 20, 0, 0, info, "adsb_icao"],
             [2, 0, 1, 150, 210, 30, 0, 500, None, "adsb_icao"],
@@ -149,7 +149,9 @@ def test_stream_filter_and_privacy(tmp_path, monkeypatch, capsys):
     assert bronze["aircraft_sk"].to_list() == [silver["aircraft_sk"].item()] * 2
     assert bronze["is_on_ground"].to_list() == [True, False]
     assert bronze["alt_baro_ft"].to_list() == [None, 150]
-    assert bronze["ts_epoch_ms"].to_list() == [86399000, 86401000]
+    assert m["coverage_hours_present"] == 1
+    midnight = (DAY - date(1970, 1, 1)).days * 86400000
+    assert bronze["ts_epoch_ms"].to_list() == [midnight + 86399000, midnight + 86401000]
     assert bronze.select("tas", "mach", "oat").row(0) == (230, 0.4, -15)
     captured = capsys.readouterr()
     output = captured.out + captured.err + json.dumps(m)
