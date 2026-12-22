@@ -31,7 +31,10 @@ change the default `data/` root. Each successful day produces
 information, trace counts, point count and first-match drop counters.
 Days without accepted points have only a manifest. The CLI prints the manifest.
 
-A repeated day and tag returns the first manifest without reading the source.
+A repeated day and tag reuses the first manifest. Local parts are streamed
+again to compare the combined SHA-256 and changed inputs fail. Remote
+release tags are treated as immutable. Duplicate JSON keys in any object,
+including escaped equivalents, reject the member as `corrupt_json`.
 A different tag for a published day fails. To compare changed inputs, use a
 separate root. Keep the restricted `silver/aircraft/` mapping with its root
 to preserve aircraft keys. Keys are independent between roots.

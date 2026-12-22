@@ -14,7 +14,7 @@ from uuid import uuid4
 import polars as pl
 
 from . import __version__, traces
-from .archive import DayStream, batches
+from .archive import BLOCK, DayStream, batches
 
 
 def release_parts(tag: str):
@@ -120,6 +120,12 @@ def ingest(day: date, parts, root=Path("data"), tag="local"):
             existing = json.loads((target / "_manifest.json").read_text())
             if existing["release_tag"] != tag:
                 raise ValueError("day already published under another tag")
+            if tag == "local" or all(isinstance(part, Path) for part in parts):
+                with DayStream(parts) as stream:
+                    while stream.read(BLOCK):
+                        pass
+                    if stream.digest.hexdigest() != existing["file_sha256"]:
+                        raise ValueError("published day has different input bytes")
             return existing
         silver = root / "silver" / "aircraft"
         silver.mkdir(parents=True, exist_ok=True)

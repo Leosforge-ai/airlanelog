@@ -248,3 +248,87 @@ def test_seed_provenance(tmp_path):
             "version": "seed-1",
             "sha256": hashlib.sha256(raw).hexdigest(),
         }
+
+
+@pytest.mark.parametrize("tag", ["local", TAG])
+def test_changed_local_parts(tmp_path, tag):
+    root = tmp_path / "out"
+    files = parts(tmp_path, pack([trace()]))
+    original = ingest(DAY, files, root, tag)
+    files[1].write_bytes(files[1].read_bytes() + b"\x00")
+    with pytest.raises(ValueError, match="different input"):
+        ingest(DAY, files, root, tag)
+    assert json.loads(next(root.rglob("_manifest.json")).read_text()) == original
+
+
+def test_duplicate_keys_reject_whole_member(tmp_path):
+    text = json.dumps(trace())
+    bad = [
+        text.replace('"dbFlags":', '"dbFlags":1,"dbFlags":'),
+        text.replace('"flight":', r'"fl\u0069ght":"DENY","flight":'),
+        text.replace('"t":', '"extra":{"x":1,"x":1},"t":'),
+    ]
+    good = trace(desc='}"x":"x",{')
+    data = pack([*(gzip.compress(item.encode()) for item in bad), good])
+    result = ingest(DAY, parts(tmp_path, data), tmp_path / "out")
+    assert result["dropped"] == {"corrupt_json": 3}
+    assert result["kept_points"] == 2
+
+
+def test_trailing_data_aborts_after_staging(tmp_path):
+    data = pack([trace()] * 512) + b"extra"
+    root = tmp_path / "out"
+    with pytest.raises(tarfile.ReadError):
+        ingest(DAY, parts(tmp_path, data), root)
+    assert not list(root.rglob("*.parquet"))
+    assert not list(root.rglob("*.json"))
+
+
+@pytest.mark.parametrize("status", [200, 206])
+def test_http_incomplete(tmp_path, monkeypatch, status):
+    data = pack([trace()])
+    response = io.BytesIO(data)
+    response.status = status
+    response.headers = {"Content-Length": str(len(data) + 1)}
+    monkeypatch.setattr(archive, "urlopen", lambda *a, **kw: response)
+    with pytest.raises(OSError, match="incomplete"):
+        ingest(DAY, release_parts(TAG)[1], tmp_path, TAG)
+    assert not list(tmp_path.rglob("_manifest.json"))
+
+
+def test_multibatch_snapshot_category_and_changed_registration(tmp_path):
+    first = trace(category=None)
+    first["trace"][0][8]["category"] = "A4"
+    data = pack([first] * 512 + [trace(r="TEST-CHANGED")])
+    root = tmp_path / "out"
+    m = ingest(DAY, parts(tmp_path, data), root)
+    assert (m["kept_aircraft"], m["bronze_written_records"], m["kept_points"]) == (
+        2,
+        513,
+        1026,
+    )
+    files = sorted((root / "bronze").rglob("*.parquet"))
+    assert [f.name for f in files] == ["part-00000.parquet", "part-00001.parquet"]
+    assert [pl.read_parquet(f).height for f in files] == [1024, 2]
+    silver = pl.read_parquet(root / "silver/aircraft/*.parquet")
+    assert silver["aircraft_sk"].n_unique() == 2
+    assert silver["icao24"].n_unique() == 1
+
+
+def test_writer_lock_covers_stream(tmp_path, monkeypatch):
+    import fcntl
+
+    original = archive.chunks
+
+    def observed(parts):
+        with (
+            (tmp_path / ".ingest.lock").open("a") as other,
+            pytest.raises(BlockingIOError),
+        ):
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield from original(parts)
+
+    monkeypatch.setattr(archive, "chunks", observed)
+    ingest(DAY, parts(tmp_path, pack([trace()])), tmp_path)
+    with (tmp_path / ".ingest.lock").open("a") as other:
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)

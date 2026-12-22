@@ -75,7 +75,28 @@ class Trace(msgspec.Struct):
 
 
 # Decode directly to typed fields. Unknown keys are skipped even inside points.
-decode = msgspec.json.Decoder(Trace).decode
+_decode = msgspec.json.Decoder(Trace).decode
+# Walk object boundaries and entire quoted tokens in already validated JSON.
+# Only key names are decoded. Escaped equivalents count as the same key.
+_TOKEN = re.compile(rb'[{}]|("[^"\\]*+(?:\\.[^"\\]*+)*+")([ \t\r\n]*:)?')
+
+
+def decode(payload: bytes | str) -> Trace:
+    if isinstance(payload, str):
+        payload = payload.encode()
+    result = _decode(payload)
+    objects: list[set[str]] = []
+    for token in _TOKEN.finditer(payload):
+        if token[2] is not None:
+            key = msgspec.json.decode(token[1], type=str)
+            if key in objects[-1]:
+                raise msgspec.DecodeError("duplicate JSON key")
+            objects[-1].add(key)
+        elif payload[token.start()] == ord("{"):
+            objects.append(set())
+        elif payload[token.start()] == ord("}"):
+            objects.pop()
+    return result
 
 
 def evidence(a: Trace):
