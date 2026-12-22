@@ -85,7 +85,7 @@ NOTICE                        Separate ODbL-1.0 data notice
 pyproject.toml                Package and development dependencies
 uv.lock                       Resolved Python dependencies
 Makefile                      Local checks
-sql/01_schema.sql             DuckDB tables and sentinels
+sql/01_schema.sql             DuckDB tables, sentinels and retention settings
 sql/02_views.sql              Silver candidates and approved Gold projections
 sql/03_gates.sql              Parameterized run checks
 src/airlanelog/__init__.py    Package version

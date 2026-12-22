@@ -296,3 +296,26 @@ def test_partial_fuel_comparison_cannot_hide_missing_leg(db, staged):
     with pytest.raises(BlockingQAError, match="GLEC_VS_DESNZ_PARITY"):
         run_qa(db, staged)
     assert [r[0] for r in results(db, staged) if not r[-1]] == [6]
+
+
+def test_retention_settings_are_explicit_and_idempotent(db):
+    apply_schema(db)
+    assert db.execute("""
+        SELECT bronze_partition_days, hot_buffer_hours_if_enabled, silver_position_days,
+               silver_snapshot_guard_in_sealanelog, silver_hard_cap_policy,
+               silver_non_position_policy, gold_retention_days,
+               gold_snapshot_interval_days, blocklist_purge_schedule
+        FROM control.retention_policy
+    """).fetchall() == [
+        (
+            30,
+            48,
+            90,
+            True,
+            "OWNER_DECISION_PENDING",
+            "OWNER_DECISION_PENDING",
+            None,
+            7,
+            "monthly",
+        )
+    ]

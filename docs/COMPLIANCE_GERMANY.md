@@ -16,6 +16,22 @@ and audit exports. Stable `aircraft_sk` values with times and airports can
 still be matched to tail numbers through public trackers. The project
 accepts this residual linkage risk for airline aircraft.
 
+### Layer retention and removal
+
+[Retention settings and sibling sources](ARCHITECTURE.md#retention-policy)
+define 30 days for filtered Bronze partitions, 90 days for cleaned Silver
+points and no fixed end for Gold records and snapshots, subject to justified
+removal. Never retain raw archives. A future hot buffer would have a 48-hour
+threshold and require a successful flush. Monthly blocklist removal is
+separate from time-based pruning. M2 configures these values only.
+
+Before enforcement or publication, the owner must reconcile Sealanelog's
+“at most 90 days” notice with its snapshot guard, which can retain points
+longer, and decide the treatment of non-position Silver data. Do not
+promise a hard maximum or treat accounting records as a layer-wide
+retention rule. Any removal process must address derived records and
+snapshots under the approved publication and privacy controls.
+
 ### Residency and processor review
 
 Local storage comes first. Before adopting R2 or any optional service, review

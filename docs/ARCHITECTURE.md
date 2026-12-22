@@ -54,6 +54,33 @@ The measured one-day **lower bound** is 0.50 GiB Bronze, 0.36 GiB Silver
 points and about 6 MB for legs plus Gold combined per day. Allow additional
 space for staging, spill, reference data and retained run versions.
 
+### Retention policy
+
+The [DuckDB settings](../sql/01_schema.sql) in `control.retention_policy`
+record Sealanelog defaults at sibling revision `25a4066`. M2 runs no
+pruning or purge job. M7 and M8 must address local and cloud enforcement
+before relying on these periods.
+
+| Data | Sealanelog evidence at that revision | AirLaneLog setting |
+| --- | --- | --- |
+| Filtered Bronze positions | `docs/DATA_MODEL.md:13`, `backend/app/config.py:58-59`, `backend/app/db/lake_flusher.py:205-214,382-387` | 30 days. Eligible partition dates are strictly before UTC today minus 30 days. Raw source archives are never stored. |
+| Optional hot buffer | `README.md:47,136`, `backend/app/db/lake_flusher.py:316-324,360-376` | 48 hours after observation, only after recorded export. AirLaneLog has no hot buffer today. |
+| Silver cleaned positions | `docs/SILVER_GOLD_RUNBOOK.md:8,19,73`, `backend/app/config.py:62`, `backend/app/db/writer.py:207-227` | 90 days. The sibling also requires recorded Gold snapshot coverage. Hard-cap handling remains unresolved below. |
+| Gold records and snapshots | `README.md:49-50`, `backend/app/config.py:62-63`, `backend/app/db/gold.py:812-820`, `backend/app/db/removal.py:176-190` | No fixed end (`NULL`), subject to justified removal. Seven days is the snapshot interval. |
+| Blocklist removals | `README.md:134`, `deploy/systemd/sealanelog-purge.timer:5`, `deploy/systemd/sealanelog-purge.service:8`, `backend/app/blocklist.py:121-130` | Monthly blocklist purge, separate from ordinary age pruning. |
+
+**Open owner decisions.** Sealanelog's privacy notice
+(`frontend/src/pages/Datenschutz.tsx:162,302`) says “at most 90 days”.
+Its writer prunes only timestamps strictly before both the age cutoff
+and the latest recorded Gold snapshot's `data_through`. No snapshot means
+no pruning. This can exceed 90 days. The sibling job defaults to disabled
+(`backend/app/config.py:60-64`, `backend/app/main.py:62`). The 90-day
+setting records the agreed period without deciding which constraint wins.
+The sibling specifies no numeric lifetime for Silver identity mappings,
+checkpoints or other non-position Silver state. Do not apply the point
+cutoff to these or to Silver facts that back Gold. Preserve Gold history
+independently before enabling any expiry.
+
 ## 3. Medallion + Star Schema Data Model
 
 ### Layer A — `bronze` (Immutable)

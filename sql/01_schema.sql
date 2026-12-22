@@ -135,3 +135,17 @@ CREATE TABLE IF NOT EXISTS silver_star.fact_pipeline_qa (
     passed BOOLEAN NOT NULL, PRIMARY KEY (calc_run_id, gate_id),
     UNIQUE (calc_run_id, check_name)
 );
+
+-- Policy only. No deletion, scheduling or mutation of published data in M2.
+-- The Silver guard and the public hard-cap wording need owner reconciliation.
+CREATE SCHEMA IF NOT EXISTS control;
+CREATE OR REPLACE VIEW control.retention_policy AS
+SELECT 30::INTEGER AS bronze_partition_days,
+       48::INTEGER AS hot_buffer_hours_if_enabled,
+       90::INTEGER AS silver_position_days,
+       TRUE AS silver_snapshot_guard_in_sealanelog,
+       'OWNER_DECISION_PENDING' AS silver_hard_cap_policy,
+       'OWNER_DECISION_PENDING' AS silver_non_position_policy,
+       NULL::INTEGER AS gold_retention_days, -- no fixed end
+       7::INTEGER AS gold_snapshot_interval_days,
+       'monthly' AS blocklist_purge_schedule;

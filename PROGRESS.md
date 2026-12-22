@@ -25,6 +25,16 @@ still need to supply real reference, trajectory, fuel and allocation inputs.
 The M1 follow-ups move both lists into versioned files, record digests,
 reject duplicate keys and recheck local bytes on rerun.
 
+## Retention follow-up for M7 and M8
+
+M2 records the [Sealanelog policy](docs/ARCHITECTURE.md#retention-policy)
+in `control.retention_policy`. Filtered Bronze partitions have a 30-day
+period, cleaned Silver points 90 days, and Gold no fixed end subject to
+removal. The optional hot buffer threshold is 48 hours. Gold snapshots
+are weekly and the blocklist purge is monthly. No job runs yet. Before
+enforcement the owner must resolve the Silver snapshot guard versus the
+privacy notice's hard cap and define non-position Silver lifetimes.
+
 ## M1 stream check
 
 The CLI implementation at `bf69605` streamed the adsb.lol release
