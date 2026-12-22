@@ -185,3 +185,7 @@ ALTER TABLE silver_star.fact_leg_emissions_defra_cmp ADD COLUMN IF NOT EXISTS fu
 ALTER TABLE silver_star.fact_leg_emissions_defra_cmp ADD COLUMN IF NOT EXISTS fuel_scenario VARCHAR;
 CREATE TABLE IF NOT EXISTS control.qa_binding(calc_run_id UUID PRIMARY KEY, digest VARCHAR NOT NULL);
 CREATE TABLE IF NOT EXISTS control.gold_contract(view_name VARCHAR PRIMARY KEY, definition VARCHAR NOT NULL);
+
+ALTER TABLE silver_stg.track_points_clean ADD COLUMN IF NOT EXISTS leg_key UUID;
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS match_key_15m STRUCT(icao24 VARCHAR, origin_icao VARCHAR, dest_icao VARCHAR, bucket BIGINT);
+CREATE TABLE IF NOT EXISTS control.fuel_qa AS SELECT * FROM silver_star.fact_pipeline_qa WHERE FALSE;

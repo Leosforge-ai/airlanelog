@@ -74,3 +74,25 @@ def run_qa(db: duckdb.DuckDBPyConnection, run_id: UUID | str) -> None:
         raise
     if blocked:
         raise BlockingQAError(", ".join(blocked))
+
+
+def fuel_qa(db, run_id):
+    """Measure only pre-emissions gates. Never authorize publication."""
+    sql = (
+        (SQL / "03_gates.sql")
+        .read_text()
+        .replace(
+            "INSERT INTO silver_star.fact_pipeline_qa", "INSERT INTO control.fuel_qa"
+        )
+        .replace("FROM measures ORDER", "FROM measures WHERE id IN (1,2,7,9,14) ORDER")
+    )
+    db.execute(sql, {"run_id": run_id})
+    rows = db.execute(
+        "SELECT gate_id,severity,measured_value,passed FROM control.fuel_qa WHERE calc_run_id=? ORDER BY gate_id",
+        [run_id],
+    ).fetchall()
+    if [r[0] for r in rows] != [1, 2, 7, 9, 14]:
+        raise RuntimeError("incomplete fuel QA")
+    if any(not passed and severity == "BLOCKING" for _, severity, _, passed in rows):
+        raise BlockingQAError(str(rows))
+    return rows

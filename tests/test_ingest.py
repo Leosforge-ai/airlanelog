@@ -470,7 +470,38 @@ def test_obsolete_allowlist_day_is_not_reused(tmp_path, monkeypatch):
 
 def test_restored_operator_identities(tmp_path):
     entries = []
-    for code in "CSH SDM CUA GCR KNE TGW PDT ANE WIF PBD ASH TOM HBH CHB KZR VOE CQN TWB EDW TUI JZR MSC BCS CKS CYZ CAO CKK SRR ABR SQC".split():
+    for code in [
+        "CSH",
+        "SDM",
+        "CUA",
+        "GCR",
+        "KNE",
+        "TGW",
+        "PDT",
+        "ANE",
+        "WIF",
+        "PBD",
+        "ASH",
+        "TOM",
+        "HBH",
+        "CHB",
+        "KZR",
+        "VOE",
+        "CQN",
+        "TWB",
+        "EDW",
+        "TUI",
+        "JZR",
+        "MSC",
+        "BCS",
+        "CKS",
+        "CYZ",
+        "CAO",
+        "CKK",
+        "SRR",
+        "ABR",
+        "SQC",
+    ]:
         a = trace()
         a["trace"][0][8]["flight"] = code + "123"
         entries.append(a)

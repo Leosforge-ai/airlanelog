@@ -1,0 +1,192 @@
+import math
+import sys
+from datetime import timedelta
+from pathlib import Path
+
+import duckdb
+import numpy as np
+import polars as pl
+import pytest
+from test_ingest import DAY, pack, parts, trace
+
+from airlanelog import fuel, legs, qa, tracks
+from airlanelog.ingest import ingest
+from airlanelog.reference import load
+
+AIRPORTS = Path(__file__).parent / "fixtures/airports_excerpt.csv"
+
+
+def test_midnight_and_unknown_model(tmp_path):
+    root = tmp_path / "local"
+    start = trace()["timestamp"] - 1799
+    for offset in (-1, 0, 1):
+        entries = []
+        for i, typ in enumerate(("A320", "AT72")):
+            rows = []
+            for n in range(31):
+                if (n >= 15) != bool(offset):
+                    continue
+                rows.append(
+                    [
+                        n * 120,
+                        50.026706 + (51.470748 - 50.026706) * n / 30,
+                        8.55835 + (-0.459909 - 8.55835) * n / 30,
+                        30000,
+                        380,
+                        270,
+                        0,
+                        0,
+                        {"flight": "DLH123", "tas": 410},
+                        "adsb_icao",
+                    ]
+                )
+            entries.append(
+                trace(icao=f"{i + 1:06x}", t=typ, timestamp=start, trace=rows)
+            )
+        ingest(DAY + timedelta(days=offset), parts(tmp_path, pack(entries)), root)
+    with duckdb.connect() as db:
+        legs.build(db, root, DAY, AIRPORTS, shards=1)
+        assert (
+            db.execute("""SELECT count(*),min(epoch(arr_ts_utc-dep_ts_utc)),min(gcd_km),
+             min(origin_icao),min(dest_icao) FROM silver_stg.flight_legs_stitched""").fetchone()
+            == (2, 3600, pytest.approx(655, abs=5), "EDDF", "EGLL")
+        )
+        assert db.execute(
+            "SELECT count(*) FROM silver_stg.track_points_clean"
+        ).fetchone() == (62,)
+        assert db.execute(
+            "SELECT list(gate_id ORDER BY gate_id) FROM control.fuel_qa WHERE NOT passed"
+        ).fetchone() == ([9],)
+        assert not db.execute(
+            "SELECT * FROM gold.mart_leg_emissions_current"
+        ).fetchall()
+        f = db.execute(
+            "SELECT fuel_model_code,is_fallback,trip_fuel_airborne_kg FROM silver_star.fact_leg_fuel_estimate ORDER BY 1"
+        ).fetchall()
+        assert f[0] == ("DISTANCE", True, None)
+        assert f[1][:2] == ("OPENAP", False) and 500 < f[1][2] < 5000
+        assert "pandas" not in sys.modules
+
+
+def test_radius_and_gap(tmp_path):
+    with duckdb.connect() as db:
+        qa.apply_schema(db)
+        load.load_airports(db, AIRPORTS)
+        path = tmp_path / "p.parquet"
+        df = pl.DataFrame(
+            {
+                "type": ["A320"] * 5,
+                "aircraft_sk": [1] * 5,
+                "lat": [
+                    50.026706 + math.degrees(k / 6371)
+                    for k in (0, 14.999, 15.001, 0, 0)
+                ],
+                "lon": [8.55835] * 5,
+                "ts_epoch_ms": [0, 2700000, 5401000, 8102000, 22503000],
+                "dt_s": [None, 2700, 2701, 2701, 14401],
+                "is_on_ground": [False] * 5,
+                "alt_baro_ft": [30000] * 5,
+                "ocean": [False, False, False, True, True],
+            }
+        )
+        out = tracks.split(
+            df,
+            db,
+            load.airports_mod.reference_for(AIRPORTS)["sha256"],
+            path,
+            pl.col("ocean"),
+        )
+        assert out["leg"].to_list() == [1, 1, 2, 2, 3]
+        assert out["icao_code"].to_list()[:3] == ["EDDF", "EDDF", None]
+
+
+def test_burn_and_convergence_in_worker():
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as pool:
+        a = np.array(
+            [[0, 1, 1], [120, 120, 120], [420] * 3, [33000] * 3, [0] * 3], float
+        )
+        low, mid, high, taxi, converged, capped = pool.submit(
+            fuel.solve, "A320", a, np.array([0, 300])
+        ).result()
+        assert (low <= mid).all() and (mid <= high).all()
+        assert 0 < mid[0] < mid[1] and taxi[0] == 0 < taxi[1]
+        assert converged.all() and not capped.any()
+        assert pool.submit(fuel.solve, "AT72", a, np.zeros(2)).result() is None
+
+
+def test_gap_interpolation_and_antimeridian():
+    a = np.array(
+        [
+            [0, 0],
+            [0, 600000],
+            [0, 0],
+            [179, -179],
+            [300, 400],
+            [30000, 31000],
+            [400, 400],
+        ]
+    )
+    values, bridge, (lat, lon) = fuel.intervals(a)
+    assert bridge.all() and values[1].sum() == 600 and values[1].max() == 120
+    assert (values[4] == 0).all() and values[2, 2] == 350 and values[3, 2] == 30500
+    assert np.allclose(lat, 0) and abs(lon[2]) == pytest.approx(180)
+    assert tracks.distance(0, 179, 0, -179) == pytest.approx(222.39, abs=0.01)
+
+
+def test_clean_priority_cadence_spike_ground_and_mach():
+    from airlanelog import traces
+
+    rows = []
+    for i in range(92):
+        rows.append(
+            (
+                1,
+                "A320",
+                i * 1000,
+                0,
+                50 if i == 10 else 0,
+                "ground" if i == 91 else "30000",
+                390,
+                0,
+                0,
+                300 if i < 30 else 0,
+                "mlat",
+                "DLH123",
+                None,
+                0.7,
+                -40,
+            )
+        )
+    rows.append((*rows[0][:10], "adsb_icao", "DLH123", 421, None, None))
+    df = tracks.clean(traces.points(rows))
+    assert df["ts_epoch_ms"].to_list() == [
+        0,
+        5000,
+        11000,
+        15000,
+        20000,
+        25000,
+        29000,
+        30000,
+        60000,
+        90000,
+        91000,
+    ]
+    assert df["tas_est_kts"][0] == 421 and df["tas_source"][1] == "MODE_S_MACH"
+    assert df["alt_baro_ft"][-1] is None and df["is_on_ground"][-1]
+
+
+def test_nonfinite_leg_does_not_invalidate_next():
+    class Unstable:
+        def __init__(self):
+            self.aircraft = {"limits": {"OEW": 100, "MTOW": 1000}}
+
+        def enroute(self, m, tas, alt, vs):
+            return np.array([np.nan, m[1] / 1000])
+
+    x = np.ones(2)
+    trip, _, _ = fuel.integrate(Unstable(), np.array([0, 1]), x, x, x, x, 200 * x)
+    assert np.isnan(trip[0]) and np.isfinite(trip[1])

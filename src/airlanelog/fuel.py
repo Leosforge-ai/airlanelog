@@ -1,0 +1,226 @@
+"""Numerical OpenAP worker. Only the child process imports the model package."""
+
+from functools import lru_cache
+
+import numpy as np
+
+
+@lru_cache
+def model(code):
+    from openap import FuelFlow, prop
+
+    if code.lower() not in prop.available_aircraft():
+        return None
+    try:
+        return FuelFlow(code, use_synonym=False)
+    except ValueError as exc:
+        if "not available" not in str(exc):
+            raise
+        return None
+
+
+def integrate(flow, starts, seconds, tas, alt, vs, base):
+    """Flat, contiguous per-leg intervals. Return trip burn and mass diagnostics."""
+    limits = flow.aircraft["limits"]
+    mtow = limits["MTOW"]
+    mass = np.clip(base + 0.25 * np.maximum(0, mtow - base), limits["OEW"], mtow)
+    counts = np.diff(np.r_[starts, len(seconds)])
+
+    def burn(m):
+        # Extreme input ratios can overflow OpenAP's soft limit. Fail that
+        # leg explicitly without propagating a NaN into later prefix sums.
+        with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+            return seconds * flow.enroute(m, tas, alt, vs)
+
+    for _ in range(3):
+        initial = mass.repeat(counts)
+        first = burn(initial)
+        failed = np.logical_or.reduceat(~np.isfinite(first), starts)
+        first = np.where(np.isfinite(first), first, 0)
+        prefix = np.cumsum(first) - first
+        midpoint = initial - (prefix - prefix[starts].repeat(counts) + 0.5 * first)
+        trip = np.add.reduceat(burn(np.maximum(midpoint, limits["OEW"])), starts)
+        trip[failed] = np.nan
+        target = base + trip
+        updated = np.minimum(target, mtow)
+        converged = np.abs(updated - mass) <= 25
+        mass = updated
+        if converged.all():
+            break
+    return trip, converged, target > mtow
+
+
+def solve(code, intervals, taxi_seconds, payload=None, reserve=0.0):
+    """Arrays sorted by leg then time. Optional payload is a 3 x legs kg matrix."""
+    flow = model(code)
+    if flow is None:
+        return None
+    group, dt, tas, alt, vs = intervals
+    starts = np.r_[0, np.flatnonzero(np.diff(group)) + 1]
+    ac = flow.aircraft
+    if payload is None:
+        # Diagnostic envelope using OpenAP mass.from_range's payload capacity
+        # and default load factor. No inferred passenger or cargo counts.
+        capacity = max(0, ac["mtow"] - ac["oew"] - ac["mfc"] * 0.8025)
+        payload = np.broadcast_to(
+            np.array([0.0, 0.8, 1.0])[:, None] * capacity, (3, len(starts))
+        )
+    results = [
+        integrate(flow, starts, dt, tas, alt, vs, ac["oew"] + p + reserve)
+        for p in payload
+    ]
+    taxi = taxi_seconds * flow.engine["ff_idl"] * ac["engine"]["number"]
+    return np.stack([*(r[0] for r in results), taxi, results[1][1], results[1][2]])
+
+
+def waypoint(lat0, lon0, lat1, lon1, f):
+    """Spherical linear interpolation, including antimeridian crossings."""
+
+    def xyz(lat, lon):
+        a, b = np.radians(lat), np.radians(lon)
+        return np.array([np.cos(a) * np.cos(b), np.cos(a) * np.sin(b), np.sin(a)])
+
+    p, q = xyz(lat0, lon0), xyz(lat1, lon1)
+    angle = np.arccos(np.clip((p * q).sum(axis=0), -1, 1))
+    # sinc weights avoid division by zero for coincident endpoints.
+    x, y, z = p * (1 - f) * np.sinc((1 - f) * angle / np.pi) + q * f * np.sinc(
+        f * angle / np.pi
+    )
+    return np.degrees(np.arctan2(z, np.hypot(x, y))), np.degrees(np.arctan2(y, x))
+
+
+def intervals(points):
+    """Subdivide long airborne gaps on a great circle, returning flat model inputs."""
+    group, t, lat, lon, tas, alt, vs = points
+    end = np.flatnonzero(np.diff(group) == 0) + 1
+    dt = (t[end] - t[end - 1]) / 1000
+    n = np.ceil(dt / 120).astype(int)
+    i = np.repeat(end, n)
+    fraction = (np.arange(len(i)) - np.repeat(np.cumsum(n) - n, n) + 0.5) / np.repeat(
+        n, n
+    )
+
+    def interp(values):
+        return values[i - 1] + fraction * (values[i] - values[i - 1])
+
+    cruise = np.repeat(dt > 300, n)
+    j = i[cruise]
+    coords = waypoint(lat[j - 1], lon[j - 1], lat[j], lon[j], fraction[cruise])
+    speed = interp(tas)
+    height = interp(alt)
+    rate = np.where(cruise, 0, interp(vs))
+    return (
+        np.stack((group[i], np.repeat(dt / n, n), speed, height, rate)),
+        cruise,
+        coords,
+    )
+
+
+def estimate(frame, legs, pool):
+    """Keep fallback quantities missing pending calibrated or M5 distance inputs."""
+    import polars as pl
+
+    c = pl.col
+    points = frame.filter(~c("is_on_ground")).join(
+        legs.select("leg"), on="leg", maintain_order="left"
+    )
+    output = []
+    for (code,), batch in points.partition_by("type", as_dict=True).items():
+        batch = batch.sort("leg", "ts_epoch_ms")
+        groups = batch["leg"].unique().sort()
+        meta = legs.filter(c("leg").is_in(groups.implode())).sort("leg")
+        arrays = (
+            batch.select(
+                "leg",
+                "ts_epoch_ms",
+                "lat",
+                "lon",
+                "tas_est_kts",
+                "alt_baro_ft",
+                c("vert_rate_fpm").fill_null(0),
+            )
+            .to_numpy()
+            .T
+        )
+        values, bridge, _ = intervals(arrays)
+        if not len(values[0]):
+            continue
+        starts = np.r_[0, np.flatnonzero(np.diff(values[0])) + 1]
+        seconds = values[1]
+        share = (
+            100
+            * np.add.reduceat(seconds * bridge, starts)
+            / np.add.reduceat(seconds, starts)
+        )
+        invalid = ~np.isfinite(values).all(axis=0) | (values[2] <= 0)
+        bad = np.logical_or.reduceat(invalid, starts)
+        valid = (~bad).repeat(np.diff(np.r_[starts, len(seconds)]))
+        result = None
+        if valid.any():
+            solved = pool.submit(
+                solve, code, values[:, valid], meta["taxi_s"].to_numpy()[~bad]
+            ).result()
+            if solved is not None:
+                result = np.full((6, len(groups)), np.nan)
+                result[:, ~bad] = solved
+        for j, g in enumerate(groups):
+            reason = None
+            if bad[j]:
+                reason = "INCOMPLETE_TRACK"
+            elif result is None:
+                reason = "NO_NATIVE_MODEL"
+            elif not np.isfinite(result[:, j]).all() or np.any(result[:3, j] <= 0):
+                reason = "MODEL_DOMAIN"
+            if reason:
+                output.append(
+                    (
+                        g,
+                        "DISTANCE",
+                        True,
+                        reason,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        float(share[j]),
+                    )
+                )
+            else:
+                low, mid, high, taxi, conv, cap = result[:, j]
+                output.append(
+                    (
+                        g,
+                        "OPENAP",
+                        False,
+                        None,
+                        mid,
+                        taxi,
+                        low + taxi,
+                        mid + taxi,
+                        high + taxi,
+                        bool(conv),
+                        bool(cap),
+                        float(share[j]),
+                    )
+                )
+    return pl.DataFrame(
+        output,
+        schema={
+            "leg": pl.UInt32,
+            "fuel_model_code": pl.String,
+            "is_fallback": pl.Boolean,
+            "fallback_reason": pl.String,
+            "trip_fuel_airborne_kg": pl.Float64,
+            "taxi_lto_fuel_kg": pl.Float64,
+            "fuel_kg_low": pl.Float64,
+            "fuel_kg_mid": pl.Float64,
+            "fuel_kg_high": pl.Float64,
+            "mass0_converged": pl.Boolean,
+            "is_payload_capped": pl.Boolean,
+            "gap_interpolated_pct": pl.Float64,
+        },
+        orient="row",
+    )
