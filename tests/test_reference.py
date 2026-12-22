@@ -63,31 +63,31 @@ def test_airports_load_into_dimension_with_sentinel(db):
 
 
 def test_type_list_has_provenance_and_covers_openap():
-    codes, rows, ref = __import__(
-        "airlanelog.reference", fromlist=["load_types"]
-    ).load_types()
+    from airlanelog.reference import OPENAP_TYPES, load_types
+
+    codes, rows, ref = load_types()
     assert len(codes) == len(rows) == 149
     assert {"A320", "B738", "A359", "B77W", "MD11"} <= set(codes)
     for row in rows:
         assert row["code"] and row["name"] and row["role"] and row["source"]
     # Every OpenAP 2.6.2 supported type is present.
-    from airlanelog.reference import OPENAP_TYPES
-
     assert OPENAP_TYPES <= set(codes)
     assert len(ref["sha256"]) == 64
 
 
 def test_openap_types_match_installed_openap_data():
-    """Assert the allowlist covers the installed OpenAP model files."""
-    from importlib.resources import files
+    """Assert the allowlist covers the installed OpenAP model files.
+
+    The data directory is located via ``sysconfig`` so the test never
+    imports the OpenAP package (only the future fuel module may).
+    """
+    import sysconfig
 
     from airlanelog.reference import OPENAP_TYPES
 
-    data = files("openap").joinpath("data", "aircraft")
-    models = {
-        p.name[:-4].upper()
-        for p in Path(str(data)).glob("*.yml")
-    }
+    data = Path(sysconfig.get_paths()["purelib"]) / "openap" / "data" / "aircraft"
+    models = {p.name[:-4].upper() for p in data.glob("*.yml")}
+    assert models
     assert models <= OPENAP_TYPES
 
 
