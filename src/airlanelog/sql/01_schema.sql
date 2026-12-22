@@ -232,3 +232,13 @@ ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS origin_regi
 ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS dest_region VARCHAR;
 ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS gap_durations_s DOUBLE[];
 ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS split_reason VARCHAR;
+
+-- Each admitted type gets a distance fallback key, including unsupported
+-- types. Only the reviewed openap_surrogate table can change a model.
+CREATE TABLE IF NOT EXISTS silver_star.dim_fuel_model (
+    model_sk BIGINT PRIMARY KEY,
+    doc8643_typecode VARCHAR NOT NULL REFERENCES silver_star.dim_aircraft_type,
+    fuel_model_code VARCHAR NOT NULL,
+    UNIQUE (doc8643_typecode,fuel_model_code)
+);
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS model_sk BIGINT;

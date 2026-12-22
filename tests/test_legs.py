@@ -351,6 +351,12 @@ def test_component_lineage_and_reviewed_substitute(tmp_path):
         assert result["AT72"][2:5] == ["E145", "E75L", "E190"]
         assert result["A339"][:2] == ["SURROGATE", "A333"]
         assert result["A339"][-2:] == [True, "SYNTHETIC"]
+        assert (
+            db.execute("""SELECT count(*) FROM silver_star.fact_leg_fuel_estimate f
+            JOIN silver_star.dim_fuel_model m USING(model_sk,fuel_model_code)
+            WHERE m.doc8643_typecode='A35K' AND m.fuel_model_code='DISTANCE'""").fetchone()
+            == (1,)
+        )
         assert result["A35K"][0] == "UNSUPPORTED" and result["A35K"][5] is None
 
 
