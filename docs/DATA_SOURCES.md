@@ -1,0 +1,45 @@
+# Data sources and attribution
+
+M0 installs OpenAP as a dependency. No data loaders exist yet. All licence
+summaries, retrieval details and proposed credits below are **unverified**
+against official documents, including the exclusion reasons. Before use,
+check the exact release and terms, record the version, retrieval date and
+checksum, and replace provisional credits with the required wording. Keep
+credits visible with exports and published data. Refer public ODbL database
+releases to H-01 for share-alike review.
+
+## Planned inputs and references
+
+| Source | Used for | Licence | Required credit (provisional) | Retrieval | Status |
+| --- | --- | --- | --- | --- | --- |
+| [adsb.lol globe_history](https://github.com/adsblol/globe_history_2026) | Primary commercial tracks | [ODbL-1.0](https://opendatacommons.org/licenses/odbl/1-0/) | Flight tracks derived from adsb.lol, licensed under ODbL-1.0. | Stream preferred daily split tar releases in memory. Never store raw days. | Planned, unverified |
+| [OpenAP 2.6.2](https://pypi.org/project/openap/2.6.2/) | Fuel flow | Code LGPL-3.0, data folder GPL-3.0 | OpenAP 2.6.2. Preserve upstream copyright and licence notices. | Install from PyPI via uv. Import only in the future fuel module. Never copy upstream code or data into the repository. | Locked, terms unverified |
+| [DESNZ / DEFRA conversion factors](https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting) | Isolated fallback and comparison | OGL-UK-3.0 | Contains public sector information licensed under the Open Government Licence v3.0. | Download annual flat-format XLSX from GOV.UK and verify revision and row references. | Planned, unverified |
+| [GLEC Framework](https://www.smartfreightcentre.org/) | Methodology reference | Publisher copyright, cite only | Smart Freight Centre, GLEC Framework v3.3, relevant section. | Consult official PDF and crosswalk visually. Never republish tables. | Reference, unverified |
+| ISO 14083 | Boundaries and factor constants | Copyrighted standard | DIN EN ISO 14083:2024-06, applicable clause. | Consult authorised copy at a DIN Normen-Infopoint. | Reference, unverified |
+| ICAO CORSIA | Fuel constants | ICAO publication terms pending | ICAO, CORSIA, document title and edition. | Consult ICAO baseline fuel lifecycle documents and verify units. | Reference, unverified |
+| [OurAirports](https://ourairports.com/data/) | Airport coordinates and codes | Public domain | No mandatory credit expected. Credit OurAirports. | Download airports.csv. | Planned, unverified |
+| [OpenFlights](https://openflights.org/data.php) | Airline designators for callsign allowlist | ODbL-1.0 | Airline designators from OpenFlights, licensed under ODbL-1.0. | Download airlines.dat and validate ICAO designators before use. | Planned, unverified |
+| [ERA5](https://cds.climate.copernicus.eu/) | Optional wind correction | Copernicus licence | Copernicus Climate Change Service, ERA5. Confirm year and disclaimer. | Read terms before requesting hourly wind fields from the Climate Data Store. | Optional, unverified |
+
+## Validation benchmarks
+
+| Source | Used for | Licence | Required credit (provisional) | Retrieval | Status |
+| --- | --- | --- | --- | --- | --- |
+| EASA Flight Emissions Label | Compare route estimates | EASA reuse terms pending | EASA, Flight Emissions Label, reporting period. | Obtain label CSV from EASA. | Unverified |
+| EU ETS per-operator totals | Compare annual totals within matching coverage | EU registry reuse terms pending | European Commission, EU ETS verified aviation emissions, reporting year. | Download annual verified emissions report from the Union Registry. | Unverified |
+| EEA EMEP/EEA guidebook calculators | Check model estimates by type and distance | CC BY 4.0 | EEA, EMEP/EEA air pollutant emission inventory guidebook, aviation calculator, edition, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Identify changes. | Obtain aviation calculator workbooks from the guidebook annexes. | Unverified |
+| ICAO Aircraft Engine Emissions Databank | Check idle flow for taxi fuel | Databank reuse terms pending | ICAO Aircraft Engine Emissions Databank, release and engine entry. | Obtain release spreadsheet from EASA. | Unverified |
+
+## Not used
+
+These exclusions apply even to fallbacks. No retrieval or attribution is planned.
+
+| Source | Reason for exclusion |
+| --- | --- |
+| OpenSky aircraft database | Aircraft registry enrichment is unnecessary for trace-based screening and introduces privacy and reuse concerns. |
+| tar1090-db as a separate source | Trace fields already supply the screening inputs. Avoid extra identity enrichment. |
+| EUROCONTROL SET | Licence forbids comparisons between aircraft types or operators. |
+| ICAO ICEC API | Non-commercial use only, with no storing or publishing results. |
+| EUROCONTROL ADRR | Restricted research access and reuse conditions do not fit reproducible public outputs. |
+| EUROCONTROL AEM / IMPACT / BADA | Access and redistribution rights have not been established for this project. |
