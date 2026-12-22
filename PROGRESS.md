@@ -146,3 +146,46 @@ Gates 1 and 14 had zero discrepancies, gate 7 measured 3.52% capped or
 unconverged and gate 9 saw 24 hours. All four passed. The run was marked
 `QA_FAILED`, Gold stayed empty and temporary outputs were removed.
 Investigate fragment coverage and endpoint evidence before publication.
+
+## M4 re-review on the December 17–19 window
+
+For departures on 2026-12-18, the revised builder retained 39,746 legs
+on 11,584 aircraft with 14,608,974 Silver points. It bridged 11,444
+intervals longer than 45 minutes on 8,631 legs. It never extrapolated
+an endpoint. The 15 km radius and global gate thresholds are unchanged.
+
+All percentages use the legs in that row. Exact and synonym columns
+require both airports and a numeric estimate. No calibrated fallback
+was available. The final column includes both known airports but no
+numeric estimate.
+
+| Scope | Legs | Both airports | Both + exact | Both + synonym | Both + fuel | Both awaiting fallback (count) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Global | 39,746 | 54.94% | 26.09% | 22.07% | 48.16% | 2,692 |
+| Europe | 8,123 | 83.18% | 48.57% | 23.87% | 72.44% | 873 |
+| North America | 10,031 | 83.95% | 35.32% | 37.97% | 73.29% | 1,069 |
+| Europe or North America, including crossings | 18,797 | 83.68% | 41.11% | 31.70% | 72.80% | 2,044 |
+
+OpenAP returned 32,925 estimates (82.84%), including 17,844 exact and
+15,081 built-in synonym matches. The 6,821 pending fallbacks comprised
+3,517 incomplete tracks, 3,113 unavailable models and 191 model-domain
+failures. The OD cache, external substitutions and approved load priors
+were empty. Diagnostic quantities remain unsuitable for publication.
+
+- Gate 1 passed with zero duplicates.
+- Gate 2 **blocked** at 45.06% unknown (17,911 legs), above 15%.
+- Gate 7 warned at 13.63% (4,489 estimates unconverged or capped), above
+  the required rate below 5%. Among the 19,143 legs with both airports
+  and fuel, 16,037 (40.35% of all legs) converged without a payload cap.
+- Gate 9 passed with 24 hours. Gate 14 passed with zero discrepancy.
+  Emissions and publication gates await M5. Run status was `QA_FAILED`.
+  Gold stayed empty. Temporary inputs and outputs were removed.
+
+The review's 58.8% endpoint and 51.1% joint estimates merged adjacent
+high-altitude fragments using an upper speed bound. That heuristic still
+flags 4,843 boundaries here, including 4,043 below 150 km/h. Slow returns,
+changed callsigns and excessive total duration can indicate separate
+flights. The revised checks keep these boundaries when continuity fails.
+Using the review's class lists, narrowbody legs per active aircraft-day
+fell from 4.53 to 3.90 and widebody from 4.07 to 2.08. Endpoint inference
+and reporting scope remain owner decisions.
