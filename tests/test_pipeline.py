@@ -156,3 +156,38 @@ def test_command_line_runs_a_day_and_purges(tmp_path, archives, capsys):
     assert not list((tmp_path / "cli/bronze").iterdir())
     assert cli.main(["purge", "--data-dir", str(tmp_path / "cli"), "--silver-position-days", "91"]) == 1
     assert "between 1 and 90" in capsys.readouterr().err
+
+
+def test_publishing_resumes_after_a_crash_between_approval_and_release(tmp_path, archives, monkeypatch):
+    _verified_with_priors(monkeypatch)
+    real = pipeline.publish.write_release
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("simulated crash")
+
+    monkeypatch.setattr(pipeline.publish, "write_release", boom)
+    with pytest.raises(RuntimeError, match="simulated"):
+        run(tmp_path, archives, approval_ref="TICKET-1")
+    assert not (tmp_path / "lake/gold/_releases").exists()
+    monkeypatch.setattr(pipeline.publish, "write_release", real)
+    result = run(tmp_path, archives, approval_ref="TICKET-1")
+    assert result["status"] == "PUBLISHED" and list((tmp_path / "lake/gold/_releases").rglob("release-*.json"))
+
+
+def test_a_partial_run_is_never_published(tmp_path, archives):
+    with pytest.raises(ValueError, match="cannot be published"):
+        run(tmp_path, {DAY: archives[DAY]}, approval_ref="TICKET-1", partial=True)
+    assert not (tmp_path / "lake/gold").exists()
+
+
+def test_a_run_awaiting_approval_keeps_no_positions_in_its_workspace(tmp_path, archives, monkeypatch):
+    _verified_with_priors(monkeypatch)
+    result = run(tmp_path, archives)
+    assert result["status"] == "AWAITING_APPROVAL"
+    workspace = tmp_path / "lake/work" / DAY.isoformat() / "workspace.duckdb"
+    with duckdb.connect(str(workspace), read_only=True) as db:
+        assert db.execute("SELECT count(*) FROM silver_stg.track_points_clean").fetchone() == (0,)
+        assert db.execute("SELECT count(*) FROM silver_star.fact_flight_leg").fetchone()[0] == 2
+    assert list((tmp_path / "lake/silver/positions").rglob("*.parquet"))  # the positions are in dated Parquet
+    # Approval after the compaction still works on the rewritten workspace.
+    assert run(tmp_path, archives, approval_ref="TICKET-1")["status"] == "PUBLISHED"

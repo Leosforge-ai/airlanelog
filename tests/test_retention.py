@@ -50,12 +50,11 @@ def test_dry_run_is_the_default_and_deletes_nothing(lake):
 
 def test_bronze_30_and_silver_positions_90_days_by_partition_date(lake):
     result = purge(lake, TODAY, dry_run=False)
-    # Strictly before today minus the period: the boundary day itself is kept.
-    assert names(lake, "bronze") == sorted(
-        f"dt={(TODAY - timedelta(days=a)).isoformat()}" for a in (29, 30)
-    )
+    # A partition holds points from 00:00 of its date, so the one aged exactly N days goes too:
+    # nothing left is as old as N days when the purge finishes.
+    assert names(lake, "bronze") == [f"dt={(TODAY - timedelta(days=29)).isoformat()}"]
     assert names(lake, "silver/positions") == sorted(
-        f"flight_date={(TODAY - timedelta(days=a)).isoformat()}" for a in (29, 30, 31, 89, 90)
+        f"flight_date={(TODAY - timedelta(days=a)).isoformat()}" for a in (29, 30, 31, 89)
     )
     assert {p["kind"] for p in result["partitions"]} == {"bronze", "silver_positions"}
     assert result["bytes"] == 10 * len(result["partitions"])
@@ -106,17 +105,123 @@ def test_odd_directories_and_symlinks_are_left_alone(lake, tmp_path):
     assert (lake / "bronze" / f"dt={old}-copy").exists() and (lake / "bronze" / "notes").exists()
 
 
-def test_workspace_positions_older_than_90_days_are_deleted():
-    with duckdb.connect() as db:
+def workspace(root, day, ages):
+    """A day workspace with one position per age (days) and a few other rows."""
+    folder = root / "work" / day.isoformat()
+    folder.mkdir(parents=True)
+    path = folder / "workspace.duckdb"
+    (folder / "state.json").write_text("{}")
+    with duckdb.connect(str(path)) as db:
         apply_schema(db)
         db.execute(
-            "INSERT INTO silver_stg.track_points_clean (ingestion_id, flight_date, aircraft_sk, ts_epoch_ms)"
-            " VALUES (uuid(), ?, 1, 1), (uuid(), ?, 1, 2), (uuid(), ?, 1, 3)",
-            [TODAY - timedelta(days=91), TODAY - timedelta(days=90), TODAY - timedelta(days=1)],
+            "INSERT INTO silver_stg.track_points_clean (ingestion_id, flight_date, aircraft_sk, ts_epoch_ms, tas_source)"
+            " SELECT uuid(), ?::DATE - to_days(a), 1, (random() * 4e18)::BIGINT, md5(i::VARCHAR)"
+            " FROM unnest(?) u(a), range(20000) t(i)",
+            [TODAY, ages],
         )
-        assert retention.purge_workspace_positions(db, TODAY) == 1
-        assert retention.purge_workspace_positions(db, TODAY) == 0
-        assert db.execute("SELECT count(*) FROM silver_stg.track_points_clean").fetchone() == (2,)
+        db.execute("INSERT INTO silver_star.dim_airport (airport_sk, icao_code) VALUES (7, 'ZZZZ')")
+        db.execute("CHECKPOINT")
+    return path
+
+
+def samples(path, cutoff, n=20):
+    """Raw 8-byte values of random timestamps that belong to expired positions."""
+    with duckdb.connect(str(path), read_only=True) as db:
+        rows = db.execute(
+            "SELECT ts_epoch_ms FROM silver_stg.track_points_clean WHERE flight_date <= ? LIMIT ?", [cutoff, n]
+        ).fetchall()
+    return [r[0].to_bytes(8, "little") for r in rows]
+
+
+def on_disk(path, values):
+    data = path.read_bytes()
+    return sum(v in data for v in values)
+
+
+def test_a_delete_alone_leaves_the_bytes_and_compaction_removes_them(tmp_path):
+    path = workspace(tmp_path, TODAY - timedelta(days=5), [100, 1])
+    cutoff = TODAY - timedelta(days=90)
+    values = samples(path, cutoff)
+    assert on_disk(path, values) == len(values) == 20
+    with duckdb.connect(str(path)) as db:
+        db.execute("DELETE FROM silver_stg.track_points_clean WHERE flight_date <= ?", [cutoff])
+        db.execute("CHECKPOINT")
+    assert on_disk(path, values) > 0  # the deleted values are still in the file
+    retention.compact_database(path)
+    assert on_disk(path, values) == 0
+    with duckdb.connect(str(path), read_only=True) as db:
+        assert db.execute("SELECT count(*) FROM silver_stg.track_points_clean").fetchone() == (20000,)
+        assert db.execute("SELECT icao_code FROM silver_star.dim_airport WHERE airport_sk=7").fetchone() == ("ZZZZ",)
+        assert db.execute("SELECT count(*) FROM gold.mart_leg_emissions_current").fetchone() == (0,)
+        assert db.execute("SELECT silver_star.operator_key('KLM') > 0").fetchone() == (True,)
+
+
+def test_dropping_expired_workspace_positions_rewrites_the_file(tmp_path):
+    path = workspace(tmp_path, TODAY - timedelta(days=5), [100, 90, 89, 1])
+    cutoff = TODAY - timedelta(days=90)
+    values = samples(path, cutoff)
+    assert retention.drop_workspace_positions(path, cutoff) == 40000
+    assert on_disk(path, values) == 0
+    assert retention.drop_workspace_positions(path, cutoff) == 0
+    with duckdb.connect(str(path), read_only=True) as db:
+        assert db.execute("SELECT min(flight_date) FROM silver_stg.track_points_clean").fetchone()[0] == TODAY - timedelta(days=89)
+    assert retention.drop_workspace_positions(path) == 40000  # no cutoff removes everything
+    assert not list(path.parent.glob("*.compact*"))
+
+
+def test_purge_removes_old_workspaces_and_rewrites_young_ones(tmp_path):
+    root = tmp_path / "lake"
+    old = workspace(root, TODAY - timedelta(days=90), [3])  # a run left at AWAITING_APPROVAL
+    young = workspace(root, TODAY - timedelta(days=10), [95, 2])
+    dry = purge(root, TODAY)
+    assert {p["kind"] for p in dry["partitions"]} == {"workspace_file", "workspace_positions"}
+    assert old.exists()
+    values = samples(young, TODAY - timedelta(days=90))
+    with duckdb.connect(str(young), read_only=True) as db:
+        assert db.execute("SELECT count(*) FROM silver_stg.track_points_clean").fetchone() == (40000,)
+    assert on_disk(young, values) == len(values) > 0
+    purge(root, TODAY, dry_run=False)
+    assert on_disk(young, values) == 0
+    assert not old.exists() and (old.parent / "state.json").exists()
+    with duckdb.connect(str(young), read_only=True) as db:
+        assert db.execute("SELECT count(*) FROM silver_stg.track_points_clean").fetchone() == (20000,)
+    assert purge(root, TODAY, dry_run=False)["partitions"] == []
+
+
+def test_a_workspace_in_use_is_skipped_not_fatal(tmp_path):
+    root = tmp_path / "lake"
+    busy = workspace(root, TODAY - timedelta(days=10), [95])
+    part(root, "bronze", TODAY - timedelta(days=40))
+    with duckdb.connect(str(busy)):
+        result = purge(root, TODAY, dry_run=False)
+    assert result["skipped"] and result["skipped"][0]["path"].endswith("workspace.duckdb")
+    assert names(root, "bronze") == []  # everything else still ran
+
+
+def test_a_malformed_partition_name_is_skipped_and_the_purge_goes_on(lake, capsys):
+    (lake / "bronze" / "dt=2026-13-45").mkdir()
+    (lake / "silver/positions" / "flight_date=2027-02-30").mkdir()
+    result = purge(lake, TODAY, dry_run=False)
+    assert sorted(s["path"] for s in result["skipped"]) == ["bronze/dt=2026-13-45", "silver/positions/flight_date=2027-02-30"]
+    assert names(lake, "bronze") == sorted([f"dt={(TODAY - timedelta(days=29)).isoformat()}", "dt=2026-13-45"])
+    assert len((lake / "retention_log.jsonl").read_text().splitlines()) == 1
+    from airlanelog import cli
+
+    assert cli.main(["purge", "--data-dir", str(lake), "--today", TODAY.isoformat()]) == 1  # visible, not clean
+    assert "skipped" in capsys.readouterr().out
+
+
+def test_the_command_line_never_prints_raw_error_text(tmp_path, capsys):
+    from airlanelog import cli
+
+    secret = tmp_path / "SECRET-PATH-MARKER" / "airports.csv"
+    code = cli.main(["run", "--day", "2026-12-18", "--data-dir", str(tmp_path / "x"), "--airports", str(secret),
+                     "--desnz", str(secret), "--local-parts", "2026-12-18", str(secret), str(secret),
+                     "--local-parts", "2026-12-17", str(secret), str(secret), "--local-parts", "2026-12-19", str(secret), str(secret)])
+    err = capsys.readouterr().err
+    assert code == 1 and "SECRET-PATH-MARKER" not in err and "details are withheld" in err
+    code = cli.main(["purge", "--data-dir", str(tmp_path), "--silver-position-days", "91"])
+    assert code == 1 and "between 1 and 90" in capsys.readouterr().err  # our own refusal text is shown
 
 
 def test_policy_view_and_constants_agree():

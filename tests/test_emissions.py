@@ -507,8 +507,10 @@ def test_approval_needs_a_passed_run_and_a_reference(db, world, tmp_path):
     publish.approve(db, run, "TICKET-1")
     assert db.execute("SELECT run_status FROM silver_star.dim_run_manifest").fetchone() == ("APPROVED",)
     assert db.execute("SELECT calc_run_id FROM silver_star.current_release").fetchone() == (run,)
-    with pytest.raises(ValueError, match="QA_PASSED"):
-        publish.approve(db, run, "TICKET-1")  # already approved
+    publish.approve(db, run, "TICKET-1")  # repeating the same approval after a crash is fine
+    with pytest.raises(ValueError, match="another reference"):
+        publish.approve(db, run, "TICKET-OTHER")
+    assert db.execute("SELECT count(*) FROM silver_star.run_approval").fetchone() == (1,)
 
 
 def test_failed_or_unapproved_runs_cannot_be_exported(db, world, tmp_path):

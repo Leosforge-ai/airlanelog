@@ -15,6 +15,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from .errors import SafeError
+
 
 def _parts(values):
     out = {}
@@ -74,11 +76,15 @@ def main(argv=None) -> int:
                 partial=args.partial,
                 references={"glec_pdf": args.glec_pdf} if args.glec_pdf else None,
             )
-    except Exception as error:  # noqa: BLE001 - never echo provider payloads
-        print(f"airlanelog {args.command} failed ({type(error).__name__}): {error}", file=sys.stderr)
+    except SafeError as error:
+        print(f"airlanelog {args.command} refused: {error}", file=sys.stderr)
+        return 1
+    except Exception as error:  # noqa: BLE001 - never echo provider payloads or paths
+        print(f"airlanelog {args.command} failed ({type(error).__name__}); details are withheld.", file=sys.stderr)
         return 1
     print(json.dumps(result, indent=1, sort_keys=True, default=str))
-    return 0
+    # A purge that had to skip something still ran, but it must not look clean.
+    return 1 if result.get("skipped") else 0
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ from uuid import UUID
 import duckdb
 
 from . import __version__
+from .errors import SafeError
 
 GOLD_VIEWS = (
     "v_agent_iata_current",
@@ -82,16 +83,26 @@ def approve(db, run_id, approval_ref: str, approved_by: str = "H-01") -> None:
     """
     run = UUID(str(run_id))
     if not approval_ref or not approval_ref.strip():
-        raise ValueError("approval needs an approval_ref")
+        raise SafeError("approval needs an approval_ref")
     status, build = _status(db, run)
+    if status == "APPROVED":
+        # Resume after a crash between approval and the release record: same reference, same pointer.
+        row = db.execute("SELECT approval_ref FROM silver_star.run_approval WHERE calc_run_id=?", [run]).fetchone()
+        (date_sk,) = db.execute(
+            "SELECT DISTINCT dep_date_sk FROM silver_star.fact_flight_leg WHERE leg_build_run_id=?", [build]
+        ).fetchone()
+        pointer = db.execute("SELECT calc_run_id FROM silver_star.current_release WHERE dep_date_sk=?", [date_sk]).fetchone()
+        if row == (approval_ref.strip(),) and pointer == (run,):
+            return
+        raise SafeError("this run is already approved under another reference or is no longer current")
     if status != "QA_PASSED":
-        raise ValueError(f"only a QA_PASSED run can be approved, this one is {status}")
+        raise SafeError(f"only a QA_PASSED run can be approved, this one is {status}")
     (digest_ok,) = db.execute(
         "SELECT count(*) FROM control.qa_binding b JOIN control.run_digest d USING (calc_run_id, digest) WHERE calc_run_id=?",
         [run],
     ).fetchone()
     if not digest_ok:
-        raise ValueError("run content changed after QA")
+        raise SafeError("run content changed after QA")
     (date_sk,) = db.execute(
         "SELECT DISTINCT dep_date_sk FROM silver_star.fact_flight_leg WHERE leg_build_run_id=?", [build]
     ).fetchone()
@@ -120,7 +131,7 @@ def _require_published(db, run: UUID) -> int:
     ).fetchone()
     pointer = db.execute("SELECT calc_run_id FROM silver_star.current_release WHERE dep_date_sk=?", [date_sk]).fetchone()
     if status != "APPROVED" or pointer != (run,):
-        raise ValueError("only the approved current release of a day can be exported")
+        raise SafeError("only the approved current release of a day can be exported")
     return date_sk
 
 

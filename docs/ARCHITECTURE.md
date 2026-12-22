@@ -62,7 +62,7 @@ before relying on these periods.
 
 | Data | Sealanelog evidence at that revision | AirLaneLog setting |
 | --- | --- | --- |
-| Filtered Bronze positions | `docs/DATA_MODEL.md:13`, `backend/app/config.py:58-59`, `backend/app/db/lake_flusher.py:205-214,382-387` | 30 days. Eligible partition dates are strictly before UTC today minus 30 days. Raw source archives are never stored. |
+| Filtered Bronze positions | `docs/DATA_MODEL.md:13`, `backend/app/config.py:58-59`, `backend/app/db/lake_flusher.py:205-214,382-387` | 30 days. A partition dated on or before UTC today minus 30 days is deleted (it holds points from 00:00 of its date). Raw source archives are never stored. |
 | Optional hot buffer | `README.md:47,136`, `backend/app/db/lake_flusher.py:316-324,360-376` | 48 hours after observation, only after recorded export. AirLaneLog has no hot buffer today. |
 | Silver cleaned positions | `docs/SILVER_GOLD_RUNBOOK.md:8,19,73`, `backend/app/config.py:62`, `backend/app/db/writer.py:207-227` | 90 days, a hard delete. AirLaneLog does not copy the sibling's snapshot guard: a missing covering Gold snapshot never defers deletion. |
 | Gold records and snapshots | `README.md:49-50`, `backend/app/config.py:62-63`, `backend/app/db/gold.py:812-820`, `backend/app/db/removal.py:176-190` | No fixed end (`NULL`), subject to justified removal. Seven days is the snapshot interval. |
@@ -301,9 +301,20 @@ of the adsb.lol release and manifest of every input day, airport snapshot, route
 the digest of every seed, the run manifest, all 14 gate results, the gate 2 result of every region, row
 counts, the exported files with digests, the approval, and the attribution text.
 
-**Retention.** `airlanelog purge` deletes Bronze partitions strictly older than 30 days and Silver
-position partitions strictly older than 90 days, by partition date, regardless of Gold snapshots. It is
-a dry run unless `--execute`, safe to repeat, logs to `retention_log.jsonl`, and refuses a configured
-period above 90 days (Silver) or 30 days (Bronze). It never touches `silver/aircraft` (kept while Gold
-exists, deleted by a blocklist request through its own process) or Gold. Day workspaces empty their
-positions after publishing or failing, since the Parquet partitions hold them.
+**Retention.** `airlanelog purge` enforces "never older than 30 days" (Bronze) and "never older than 90 days"
+(Silver positions) by partition date. A partition named for a UTC date holds points from 00:00 of that date,
+so at a purge on day T the partition dated T-N is already N days old and is deleted: `d <= T - N`. What
+remains is younger than N days when the purge finishes, and a point can pass N days only in the gap before
+the next run, so the purge must run at least daily. Gold snapshots never defer deletion. The command is a dry
+run unless `--execute`, safe to repeat, logs to `retention_log.jsonl`, and refuses a configured period above 90
+(Silver) or 30 days (Bronze). A partition name with an invalid date, or a workspace that is in use, is skipped,
+listed under `skipped` and makes the command exit non-zero, while everything else is still purged. It never
+touches `silver/aircraft` (kept while Gold exists, deleted by a blocklist request through its own process) or Gold.
+
+**Day workspaces.** `work/<D>/workspace.duckdb` holds Silver legs, aircraft versions (with `icao24` and the
+match key) and the run's tables. Cleaned positions are removed from it, and the file is rewritten (a DELETE
+alone leaves the bytes in free blocks), as soon as the Parquet copy exists, so a run that waits for approval
+holds no positions. As a safety net `purge` deletes the workspace file once its departure day is 90 days old
+(the small `state.json` stays) and rewrites any younger workspace that still holds an expired position.
+This 90-day life for workspaces is an interim rule pending owner confirmation (OWNER_CHECKLIST_M5). `runs/<run>/`
+keeps the leg and fuel facts, which carry surrogate keys only.

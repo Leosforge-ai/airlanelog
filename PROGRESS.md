@@ -276,7 +276,7 @@ a warning, gate 3 blocking for lack of load priors), wrote its audit bundle with
 returned the same run. The publish path (approval, Gold Parquet, static files, release record,
 restatement) is proven with synthetic fixtures only. Sources: 3 days streamed, then removed.
 
-**Storage footprint of Silver positions.** One day (partition 2026-12-18) holds 14,088,699 points in 336.3 MB
+**Storage footprint of Silver positions** (reproducible with `python -m airlanelog.footprint variant|compare|encode`, tested on synthetic data). One day (partition 2026-12-18) holds 14,088,699 points in 336.3 MB
 (0.313 GiB, 23.9 bytes a point), so 90 days is 28.2 GiB. By column: longitude 27.5%, latitude 24.1%,
 timestamp 12.4%, `dt_s` 7.5%, TAS 7.4%, ground speed 7.2%, track 5.5%, barometric altitude 4.2%,
 vertical rate 3.3%. All other columns are under 0.5%, and ten are entirely empty (about 4 KB each).
@@ -300,3 +300,10 @@ the maximum 121%, so a few legs react strongly. Gate 7 and the open regions (EU,
 Sorting alone saves nothing (336.2 MB), Parquet V2 delta encoding about 2%, ZSTD level 9 another 1%, and dropping the empty
 columns 0.1%. The saving comes from storing coordinates as integers. The largest untested lever is the 5 s rate in climb and descent
 (63% of points), which the owner asked to keep. `dt_s` (7.5%) is derivable from the timestamps and could be dropped.
+
+**M7 review fixes.** The retention boundary is now `d <= today - N`, so no Bronze partition is 30 days old and no
+Silver position partition 90 days old after a purge. The purge also covers day workspaces (positions are dropped and the
+file rewritten right after the Parquet copy, so even an approval-pending run holds none; old workspace files are deleted).
+Approving a run twice with the same reference is a no-op, so publishing resumes after a crash. A partial run is never
+published. A malformed partition name is skipped and reported, with a non-zero exit. The CLI prints only the exception
+type for unexpected errors.

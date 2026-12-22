@@ -4,7 +4,7 @@ Idempotent and resumable. Progress lives in ``work/<day>/state.json``. A finishe
 skipped on the next call, an interrupted build starts over in a fresh workspace, and a
 published day returns its existing result unless ``restate`` asks for a new run, which
 adds a run beside the old one and never overwrites it. Publishing needs a human
-``approval_ref`` and a run that passed every blocking gate.
+``approval_ref`` and a run that passed every blocking gate. A partial run is never published.
 """
 
 from __future__ import annotations
@@ -17,7 +17,8 @@ from uuid import UUID
 
 import duckdb
 
-from . import emissions, ingest, legs, publish, qa
+from . import emissions, ingest, legs, publish, qa, retention
+from .errors import SafeError
 from .qa import BlockingQAError
 from .reference import factors as factors_mod
 from .reference import load
@@ -70,6 +71,8 @@ def run_day(
     shards: int = 32,
     references: dict | None = None,
 ) -> dict:
+    if partial and approval_ref:
+        raise SafeError("a partial (single-day) run is diagnostic and cannot be published")
     root = Path(root)
     work = root / "work" / day.isoformat()
     state = DayState(work / "state.json")
@@ -117,7 +120,11 @@ def run_day(
             except BlockingQAError:
                 run = db.execute("SELECT run_id FROM silver_star.dim_run_manifest").fetchone()[0]
                 outcome = "QA_FAILED"
+            # The cleaned positions now live in dated Silver partitions with their own 90-day
+            # life. Drop them from the workspace and rewrite the file so no copy stays on disk.
+            db.execute("DELETE FROM silver_stg.track_points_clean")
             db.execute("CHECKPOINT")
+        retention.compact_database(db_path)
         state.data["run_id"] = str(run)
         state.data["iso_factor_sk"] = iso_sk
         state.mark("build", run_id=str(run), outcome=outcome)
@@ -161,10 +168,6 @@ def run_day(
             status = "QA_FAILED"
         if status == "QA_FAILED":
             publish.build_audit(db, root, run, {"day": day.isoformat(), "files": []}, {"airports": airports, "desnz": desnz, **(references or {})})
-        if status in ("PUBLISHED", "QA_FAILED"):
-            # Positions already live in dated Silver partitions with their 90-day life.
-            db.execute("DELETE FROM silver_stg.track_points_clean")
-            db.execute("CHECKPOINT")
     return _finish(state, root, db_path, run, status, started)
 
 

@@ -69,3 +69,5 @@ DESNZ passenger factors are not loaded yet.
 4. **Static files**: confirm the fields in `static/dt=D/run-<id>/` may be public, in particular airline codes, route rows and the `OBSERVED_SEGMENT_ONLY` totals.
 5. **R2 layout**: confirm `gold/`, `static/` and `audit/` keys as the later mirror layout.
 6. **Storage options**: choose among the positions footprint variants in PROGRESS.md. The default is unchanged.
+7. **Workspace retention**: day workspaces keep Silver legs and aircraft versions (including `icao24` and the match key). Interim rule: no positions after the build, workspace file deleted after 90 days. Confirm or shorten (for example delete right after publishing).
+8. **Purge frequency**: run `airlanelog purge --execute` at least once a day, because a point can exceed its limit by the time between runs.
