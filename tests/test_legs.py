@@ -101,7 +101,7 @@ def test_radius_and_gap(tmp_path):
                 "dt_s": [None, 2700, 2701, 2701, 14401],
                 "is_on_ground": [False] * 5,
                 "alt_baro_ft": [30000] * 5,
-                "ocean": [False, False, False, True, True],
+                "flight": ["DLH123"] * 5,
             }
         )
         out = tracks.split(
@@ -109,9 +109,8 @@ def test_radius_and_gap(tmp_path):
             db,
             load.airports_mod.reference_for(AIRPORTS)["sha256"],
             path,
-            pl.col("ocean"),
         )
-        assert out["leg"].to_list() == [1, 1, 2, 2, 3]
+        assert out["leg"].to_list() == [1, 1, 2, 3, 4]
         assert out["icao_code"].to_list()[:3] == ["EDDF", "EDDF", None]
 
 
@@ -230,6 +229,7 @@ def test_ground_dwell_split_at_more_than_ten_minutes(tmp_path):
         df = pl.DataFrame(
             {
                 "type": ["A320"] * 6,
+                "flight": ["DLH123"] * 6,
                 "aircraft_sk": [1] * 6,
                 "lat": [0.0] * 6,
                 "lon": [0.0] * 6,
@@ -246,3 +246,53 @@ def test_ground_dwell_split_at_more_than_ten_minutes(tmp_path):
             tmp_path / "p.parquet",
         )
         assert out["leg"].to_list() == [1, 1, 1, 1, 2, 2]
+
+
+def test_cruise_gap_retains_both_airports_and_duration(tmp_path):
+    start = trace()["timestamp"] - 14400
+    positions = [
+        (0, 50.026706, 8.55835, 1500),
+        (600, 50.2, 8.1, 22000),
+        (7800, 51.2, 0.2, 22000),
+        (8400, 51.470748, -0.459909, 1500),
+    ]
+    rows = [
+        [t, x, y, z, 300, 270, 0, 0, {"flight": "DLH123"}, "adsb_icao"]
+        for t, x, y, z in positions
+    ]
+    root = tmp_path / "local"
+    ingest(DAY, parts(tmp_path, pack([trace(timestamp=start, trace=rows)])), root)
+    with duckdb.connect() as db:
+        legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
+        assert (
+            db.execute("""SELECT origin_icao,dest_icao,gap_count,max_gap_s,
+         list_contains(quality_flags,'GAP_BRIDGED') FROM silver_stg.flight_legs_stitched""").fetchall()
+            == [("EDDF", "EGLL", 3, 7200, True)]
+        )
+
+
+@pytest.mark.parametrize(
+    ("typ", "flight", "alt", "hours", "degrees", "expected"),
+    [
+        ("A320", "DLH123", 30000, 2, 14, True),
+        ("A320", "DLH123", 30000, 6, 40, True),
+        ("A320", "DLH999", 30000, 2, 14, False),
+        ("A320", "DLH123", 500, 2, 14, False),
+        ("A320", "DLH123", 30000, 2, 0.5, False),
+        ("A320", "DLH123", 30000, 2, 28, False),
+        ("AT72", "DLH123", 18000, 2, 14, False),
+    ],
+)
+def test_airborne_continuity(typ, flight, alt, hours, degrees, expected):
+    frame = pl.DataFrame(
+        {
+            "lat": [0, 0],
+            "lon": [0.0, float(degrees)],
+            "type": [typ] * 2,
+            "flight": ["DLH123", flight],
+            "stop": [False, False],
+            "alt_baro_ft": [30000, alt],
+            "dt_s": [None, hours * 3600],
+        }
+    )
+    assert frame.select(tracks.continuous_airborne(frame)).item(1, 0) == expected

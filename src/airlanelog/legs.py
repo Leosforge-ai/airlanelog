@@ -16,9 +16,9 @@ from .reference import load, load_types
 from .reference.airlines import _seed
 
 
-def batch(db, frame, day, digest, tmp, pool, oceanic):
+def batch(db, frame, day, digest, tmp, pool):
     c = pl.col
-    frame = tracks.split(tracks.clean(frame), db, digest, tmp / "snap.parquet", oceanic)
+    frame = tracks.split(tracks.clean(frame), db, digest, tmp / "snap.parquet")
     frame = tracks.fill_short_holes(frame)
     legs = tracks.summarize(frame, day)
     if not legs.height:
@@ -81,9 +81,7 @@ def batch(db, frame, day, digest, tmp, pool, oceanic):
     )
 
 
-def build(
-    db, root: Path, day, airports: Path, *, partial=False, shards=32, oceanic=None
-):
+def build(db, root: Path, day, airports: Path, *, partial=False, shards=32):
     """Use a fresh workspace per departure day. Partial mode is diagnostic only."""
     qa.apply_schema(db)
     if db.execute(
@@ -141,7 +139,7 @@ def build(
         )
         for directory in sorted((tmp / "blocks").glob("shard=*")):
             frame = pl.read_parquet(directory / "*.parquet")
-            batch(db, frame, day, digest, tmp, pool, oceanic)
+            batch(db, frame, day, digest, tmp, pool)
     params = {
         "run": run,
         "build": build_id,

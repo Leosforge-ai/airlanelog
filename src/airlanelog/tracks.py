@@ -38,8 +38,10 @@ def clean(frame):
     ok = np.ones(len(t), dtype=bool)
 
     def jump(i, j):
-        return (k[i] == k[j]) & (
-            distance(x[i], y[i], x[j], y[j]) * 3600000 > 700 * 1.852 * (t[j] - t[i])
+        return (
+            (k[i] == k[j])
+            & (t[j] - t[i] <= 2700000)
+            & (distance(x[i], y[i], x[j], y[j]) * 3600000 > 700 * 1.852 * (t[j] - t[i]))
         )
 
     cursor = 0
@@ -108,8 +110,47 @@ def snap(db, source_digest, path):
     ).fetchnumpy()
 
 
-def split(df, db, digest, path, oceanic=None):
-    """Split after a sustained airport stop, or on an unbridgeable time gap."""
+# Conservative screening envelopes for long gaps, not performance models.
+TURBOPROPS = (
+    "AT43",
+    "AT45",
+    "AT46",
+    "AT72",
+    "AT75",
+    "AT76",
+    "DH8A",
+    "DH8B",
+    "DH8C",
+    "DH8D",
+    "DHC7",
+    "E120",
+    "F50",
+    "JS41",
+    "SB20",
+    "SF34",
+)
+
+
+def continuous_airborne(df):
+    """Test adjacent observations. No assumptions about the geography of a gap."""
+    lat, lon = [df[name].to_numpy() for name in ("lat", "lon")]
+    km = pl.Series("km_between", distance(lat, lon, np.roll(lat, 1), np.roll(lon, 1)))
+    speed = pl.lit(km) * 3600 / c("dt_s")
+    prop = c("type").is_in(TURBOPROPS)
+    feasible = (
+        pl.when(prop)
+        .then(speed.is_between(100, 750) & (c("dt_s") <= 8 * 3600))
+        .otherwise(speed.is_between(150, 1150) & (c("dt_s") <= 18 * 3600))
+    )
+    # A missing snapshot at a UTC boundary is not a callsign change.
+    flight = c("flight").str.strip_chars()
+    same = (flight == flight.shift()).fill_null(True)
+    airborne = ~c("stop") & (c("alt_baro_ft") >= 1000)
+    return (same & airborne & airborne.shift() & feasible).fill_null(False)
+
+
+def split(df, db, digest, path):
+    """Cut on extended stops or when adjacent observations contradict continuity."""
     df = df.with_row_index("idx")
     df.select("idx", "lat", "lon").write_parquet(path)
     hits = pl.DataFrame(snap(db, digest, path))
@@ -117,13 +158,11 @@ def split(df, db, digest, path, oceanic=None):
     stop = c("is_on_ground") | (
         (c("alt_baro_ft") - c("elev_ft") < 1000) & c("km").is_not_null()
     ).fill_null(False)
-    dt = c("dt_s")
-    gap = dt > 2700
-    if oceanic is not None:
-        gap = gap & ((dt > 14400) | ~oceanic.fill_null(False))
+    df = df.with_columns(stop.alias("stop"))
+    long_gap = c("dt_s") > 2700
+    boundary = c("dt_s").is_null() | (c("type") != c("type").shift())
     df = df.with_columns(
-        stop.alias("stop"),
-        (gap.fill_null(True) | (c("type") != c("type").shift())).alias("gap"),
+        (boundary | (long_gap & ~continuous_airborne(df))).alias("gap")
     )
     df = df.with_columns(
         (c("gap") | (c("stop") != c("stop").shift())).cum_sum().alias("block")
