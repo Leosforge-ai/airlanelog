@@ -2,6 +2,7 @@
 
 from functools import reduce
 from operator import or_
+from typing import Annotated
 
 import msgspec
 import polars as pl
@@ -52,23 +53,29 @@ DESIGNATORS = [
 ]
 
 
+# Bound numeric fields before batching so one malformed record cannot
+# overflow a Polars column or the conversion to epoch milliseconds.
+FlagBits = Annotated[int, msgspec.Meta(ge=0, le=2**32 - 1)]
+Seconds = Annotated[float, msgspec.Meta(ge=-1e12, le=1e12)]
+
+
 class Info(msgspec.Struct):
     flight: str | None = None
     category: str | None = None
-    dbFlags: int | None = None
+    dbFlags: FlagBits | None = None
     tas: float | None = None
     mach: float | None = None
     oat: float | None = None
 
 
 class Point(msgspec.Struct, array_like=True):
-    offset: float
+    offset: Seconds
     lat: float
     lon: float
     alt: float | str | None
     gs: float | None
     track: float | None
-    flags: int
+    flags: FlagBits
     vs: float | None
     info: Info | None = None
     src: str | None = None
@@ -76,11 +83,11 @@ class Point(msgspec.Struct, array_like=True):
 
 class Trace(msgspec.Struct):
     icao: str
-    timestamp: float
+    timestamp: Seconds
     trace: list[Point]
     r: str | None = None
     t: str | None = None
-    dbFlags: int | None = None
+    dbFlags: FlagBits | None = None
     category: str | None = None
 
 

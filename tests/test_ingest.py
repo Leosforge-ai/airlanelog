@@ -219,3 +219,18 @@ def test_allowed_categories_and_high_flag():
         for c in ("A2", "A3", "A4", "A5")
     ]
     assert traces.decisions(decoded) == ["kept"] * 4
+
+
+def test_truncated_archive_cannot_publish_partial_day(tmp_path):
+    data = pack([trace()])
+    files = parts(tmp_path, data[:1024])
+    with pytest.raises(tarfile.ReadError):
+        ingest(DAY, files, tmp_path / "out")
+    assert not list(tmp_path.rglob("_manifest.json"))
+
+
+def test_bad_numeric_member_does_not_poison_batch(tmp_path):
+    data = pack([trace(timestamp=1e100), trace(dbFlags=2**80), trace()])
+    result = ingest(DAY, parts(tmp_path, data), tmp_path / "out")
+    assert result["dropped"] == {"corrupt_json": 2}
+    assert result["kept_points"] == 2

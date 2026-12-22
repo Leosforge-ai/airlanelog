@@ -103,7 +103,12 @@ def batches(stream, drops: Counter):
                 yield batch
                 batch = []
                 count = 0
-    while stream.read(BLOCK):
-        pass
+        # tarfile stops at the first end block and can silently accept EOF.
+        # Drain its read-ahead buffer too, rejecting truncated or trailing data.
+        if tar.fileobj.read(512) != bytes(512):
+            raise tarfile.ReadError("missing tar end marker")
+        while padding := tar.fileobj.read(BLOCK):
+            if padding.strip(b"\0"):
+                raise tarfile.ReadError("unexpected data after end marker")
     if batch:
         yield batch
