@@ -508,3 +508,58 @@ def test_restored_operator_identities(tmp_path):
     assert ingest(DAY, parts(tmp_path, pack(entries)), tmp_path / "out")[
         "bronze_written_records"
     ] == len(entries)
+
+
+def test_duplicate_scanners_agree_on_nested_json(monkeypatch):
+    """Fixed-seed differential corpus includes nested duplicates and escaped names."""
+    import random
+
+    import msgspec
+
+    rng = random.Random(38491)
+    fast = traces.unique
+
+    def nested(depth):
+        if not depth:
+            return json.dumps(
+                rng.choice([None, 1, '{}\\", :', "é", 'key: "x"']), ensure_ascii=False
+            )
+        if rng.random() < 0.25:
+            return "[" + ",".join(nested(depth - 1) for _ in range(2)) + "]"
+        names = ['"a"', '"b"', '"é"', '"{}"', r'"\u0061"', r'"a\"b"']
+        return (
+            "{"
+            + ",".join(
+                rng.choice(names) + ":" + nested(depth - 1)
+                for _ in range(rng.randrange(1, 4))
+            )
+            + "}"
+        )
+
+    def accepts(payload):
+        try:
+            traces.decode(payload)
+        except msgspec.DecodeError:
+            return False
+        return True
+
+    prefix = json.dumps(trace()).removesuffix("}") + ',"other":'
+    cases = [nested(rng.randint(1, 5)) for _ in range(400)]
+    cases.extend(
+        [
+            '{"x":0,"x":1}',
+            r'{"b":0,"\u0062":1}',
+            json.dumps(dict.fromkeys(map(str, range(530)))),
+            '{"k":' * 70 + "0" + "}" * 70,
+        ]
+    )
+    seen = set()
+    for case in cases:
+        payload = (prefix + case + "}").encode()
+        # Escaped keys and large objects deliberately ask for the Python path.
+        seen.add(fast(payload))
+        monkeypatch.setattr(traces, "unique", fast)
+        actual = accepts(payload)
+        monkeypatch.setattr(traces, "unique", lambda _: None)
+        assert actual == accepts(payload)
+    assert seen == {True, False, None}
