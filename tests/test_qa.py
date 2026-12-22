@@ -184,6 +184,11 @@ def test_gold_contract(db, staged):
         "mart_iso14083_disclosure": "leg_key calc_run_id disclosure_value",
         "mart_defra_reconciliation": "leg_key calc_run_id wtw_no_rf_kg defra_wtw_no_rf_kg",
         "mart_audit_lineage_export": "leg_key aircraft_sk calc_run_id",
+        "mart_leg_flags_current": "leg_key aircraft_sk calc_run_id wtw_no_rf_kg fuel_model_class load_basis load_prior_ref factor_standard factor_version is_factor_verified intensity_g_per_pkm_modelled intensity_g_per_tkm_modelled",
+        "mart_emissions_by_operator_day": "calc_run_id dep_date operator_sk icao_airline_code legs wtw_no_rf_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified",
+        "mart_emissions_by_route_day": "calc_run_id dep_date origin_airport_sk dest_airport_sk origin_icao dest_icao legs wtw_no_rf_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified",
+        "mart_emissions_by_type_day": "calc_run_id dep_date doc8643_typecode legs wtw_no_rf_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified intensity_g_per_tkm_modelled intensity_g_per_pkm_modelled",
+        "mart_run_coverage": "calc_run_id eligible_legs legs_with_emissions",
     }
     names = db.execute(
         "SELECT table_name FROM information_schema.views WHERE table_schema='gold'"
@@ -303,22 +308,12 @@ def test_retention_settings_are_explicit_and_idempotent(db):
     apply_schema(db)
     assert db.execute("""
         SELECT bronze_partition_days, hot_buffer_hours_if_enabled, silver_position_days,
-               silver_snapshot_guard_in_sealanelog, silver_hard_cap_policy,
-               silver_non_position_policy, gold_retention_days,
-               gold_snapshot_interval_days, blocklist_purge_schedule
+               silver_snapshot_guard, silver_hard_cap_policy,
+               silver_identity_mapping_policy, blocklist_removal_deletes_mapping,
+               gold_retention_days, gold_snapshot_interval_days, blocklist_purge_schedule
         FROM control.retention_policy
     """).fetchall() == [
-        (
-            30,
-            48,
-            90,
-            True,
-            "OWNER_DECISION_PENDING",
-            "OWNER_DECISION_PENDING",
-            None,
-            7,
-            "monthly",
-        )
+        (30, 48, 90, False, "HARD_90_DAYS", "WHILE_GOLD_EXISTS", True, None, 7, "monthly")
     ]
 
 

@@ -14,6 +14,8 @@ import polars as pl
 from . import aircraft as aircraft_mod
 from . import airports as airports_mod
 from . import factor_set as factor_set_mod
+from . import glec as glec_mod
+from . import iso14083 as iso_mod
 from .factors import Factor
 
 
@@ -192,3 +194,51 @@ def load_aircraft_types(db: duckdb.DuckDBPyConnection) -> int:
     return db.execute("SELECT count(*) FROM silver_star.dim_aircraft_type").fetchone()[
         0
     ]
+
+
+def load_allocation_rules(db: duckdb.DuckDBPyConnection) -> None:
+    """Equal-mass (100 kg per passenger), ICAO plus 50 kg per seat and freighter."""
+    db.execute(
+        """
+        INSERT INTO silver_star.dim_allocation_rule
+            (alloc_rule_sk, rule_code, pax_mass_kg, seat_struct_mass_kg)
+        VALUES (1,'IATA_EQUAL_MASS',100,0), (2,'ICAO_PLUS_50KG_SEAT',100,50), (3,'FREIGHTER_100',0,0)
+        ON CONFLICT DO NOTHING
+        """
+    )
+
+
+def load_iso_factor(db: duckdb.DuckDBPyConnection) -> int:
+    """Insert the ISO 14083/CORSIA FUEL row, flagged unverified. Returns its key."""
+    row, _ = iso_mod.load_row()
+    db.execute(
+        """
+        INSERT INTO silver_star.dim_factor_set
+            (factor_sk, standard_id, version, basis, fuel_pathway, lhv_mj_per_kg,
+             ttw_co2_kg_per_unit, ttw_co2e_kg_per_unit, wtt_co2e_kg_per_unit, is_disaggregation_verified,
+             rfi_co2_basis, source_doc_id, source_row_ref)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING
+        """,
+        list(row.__dict__.values()),
+    )
+    return row.factor_sk
+
+
+def load_glec_factors(
+    db: duckdb.DuckDBPyConnection, reviewed: list[dict], source=glec_mod.GLEC_DEFAULT_PATH
+) -> int:
+    """Insert owner-supplied GLEC rows, always unverified, after hashing the PDF."""
+    rows = glec_mod.rows_from_review(reviewed, source=source)
+    for r in rows:
+        db.execute(
+            """
+            INSERT INTO silver_star.dim_factor_set
+                (factor_sk, standard_id, version, basis, distance_band, gwp_basis, fuel_pathway,
+                 ttw_co2_kg_per_unit, ttw_ch4_kg_per_unit, ttw_n2o_kg_per_unit,
+                 wtt_co2e_kg_per_unit, rf_co2_multiplier, is_disaggregation_verified,
+                 rfi_co2_basis, source_doc_id, source_row_ref)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING
+            """,
+            list(r.__dict__.values()),
+        )
+    return len(rows)

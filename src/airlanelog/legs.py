@@ -103,6 +103,7 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32):
         raise ValueError("build requires a fresh workspace")
     db.execute("LOAD spatial; SET geometry_always_xy=true; SET TimeZone='UTC'")
     load.load_airports(db, airports)
+    load.load_aircraft_types(db)
     regions = Regions.from_airports(airports)
     digest = hashlib.sha256(airports.read_bytes()).hexdigest()
     run = uuid4()

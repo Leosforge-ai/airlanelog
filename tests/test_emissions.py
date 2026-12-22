@@ -1,0 +1,270 @@
+"""Synthetic inputs only. Factor numbers here are fixtures, never sources."""
+
+from uuid import uuid4
+
+import duckdb
+import pytest
+
+from airlanelog import emissions
+from airlanelog.qa import BlockingQAError, apply_schema, run_qa
+from airlanelog.reference import iso14083
+from airlanelog.reference.factor_set import STANDARD_ID_DESNZ
+from airlanelog.reference.load import load_allocation_rules
+
+TTW, WTT = 3.0, 0.5  # synthetic kg CO2e per kg fuel
+PRIMARY, DESNZ, UNVERIFIED = 1, 2, 3
+
+
+@pytest.fixture
+def db():
+    with duckdb.connect(config={"threads": 2}) as con:
+        apply_schema(con)
+        load_allocation_rules(con)
+        yield con
+
+
+def leg(db, run, build, version, purpose, *, fuel, model="OPENAP", mode="EXACT",
+        gcd=1000.0, origin=1, dest=2, flight="TST123", converged=True):
+    key = uuid4()
+    db.execute(
+        """INSERT INTO silver_star.fact_flight_leg
+           (leg_key, leg_build_run_id, dep_date_sk, dep_ts_utc, aircraft_version_sk, origin_airport_sk,
+            dest_airport_sk, operator_sk, flight_purpose, is_commercial, is_surface, gcd_km)
+           VALUES (?,?,20000101,'2000-01-01 01:00:00+00',?,?,?,1,?,TRUE,FALSE,?)""",
+        [key, build, version, origin, dest, purpose, gcd],
+    )
+    db.execute(
+        """INSERT INTO silver_star.fact_leg_fuel_estimate
+           (leg_key, calc_run_id, fuel_model_code, dep_date_sk, fuel_kg_low, fuel_kg_mid, fuel_kg_high,
+            mass0_converged, is_payload_capped, openap_match_mode, is_fallback)
+           VALUES (?,?,?,20000101,?,?,?,?,FALSE,?,?)""",
+        [key, run, model, fuel and fuel * 0.9, fuel, fuel and fuel * 1.1, converged, mode,
+         model == "DISTANCE"],
+    )
+    return key
+
+
+@pytest.fixture
+def world(db):
+    run, build, source = uuid4(), uuid4(), uuid4()
+    db.execute(
+        """INSERT INTO bronze.ingestion_manifest
+           (run_id, day, coverage_hours_present, raw_stream_records_total, bronze_written_records, dropped)
+           VALUES (?, '2000-01-01', 24, 3, 1, MAP {'flags':2})""",
+        [source],
+    )
+    db.execute(
+        "INSERT INTO silver_star.dim_run_manifest (run_id, ingestion_id, leg_build_run_id, primary_factor_sk)"
+        " VALUES (?,?,?,-1)",
+        [run, source, build],
+    )
+    db.execute(
+        """INSERT INTO silver_star.dim_airport (airport_sk, icao_code, country_iso2)
+           VALUES (1,'XXAA','DE'), (2,'XXBB','US'), (3,'XXCC','GB')"""
+    )
+    db.execute("INSERT INTO silver_star.dim_operator_scd2 (operator_sk, icao_airline_code) VALUES (1,'TST')")
+    db.execute(
+        """INSERT INTO silver_star.dim_aircraft_type VALUES
+           ('PAX1',100,60000,'fixture','fixture',FALSE,FALSE,'t','t'),
+           ('FRT1',NULL,200000,NULL,'fixture',FALSE,FALSE,'t','t')"""
+    )
+    db.execute(
+        """INSERT INTO silver_star.dim_aircraft_scd2 (aircraft_version_sk, aircraft_sk, doc8643_typecode)
+           VALUES (1,11,'PAX1'), (2,12,'FRT1')"""
+    )
+    db.execute(
+        """INSERT INTO silver_star.dim_allocation_load_prior VALUES
+           ('PAX1', 0.8, 2000, NULL, 'FIXTURE-PRIOR', FALSE),
+           ('FRT1', 0.8, 0, 20000, 'FIXTURE-PRIOR', FALSE)"""
+    )
+    db.execute(
+        """INSERT INTO silver_star.dim_factor_set
+           (factor_sk, standard_id, version, basis, ttw_co2_kg_per_unit, ttw_co2e_kg_per_unit,
+            wtt_co2e_kg_per_unit, rf_co2_multiplier, is_disaggregation_verified, rfi_co2_basis)
+           VALUES (1,'SYNTHETIC','f','FUEL',?,?,?,1.7,TRUE,'SOURCE_EXACT'),
+                  (2,?,'f','FUEL',?,?,?,1.7,TRUE,'SOURCE_EXACT'),
+                  (3,'SYNTHETIC_UNVERIFIED','f','FUEL',?,?,?,NULL,FALSE,'UNAVAILABLE')""",
+        [TTW, TTW, WTT, STANDARD_ID_DESNZ, TTW, TTW, WTT, TTW, TTW, WTT],
+    )
+    return run, build
+
+
+def rows(db, run, where="TRUE"):
+    return db.execute(
+        f"""SELECT leg_key, factor_sk, rule_code, pax_kg, belly_kg, total_kg, ttw_no_rf_kg, wtt_no_rf_kg,
+                   ttw_co2_kg, ttw_with_rf_kg, wtt_with_rf_kg, load_basis, fuel_model_class,
+                   freight_tkm, intensity_g_per_tkm, intensity_g_per_pkm, is_normative
+            FROM silver_star.fact_leg_emissions_allocation a
+            JOIN silver_star.dim_allocation_rule USING (alloc_rule_sk)
+            WHERE calc_run_id=? AND {where} ORDER BY rule_code, factor_sk""",
+        [run],
+    ).fetchall()
+
+
+def test_iso_constants_arithmetic():
+    row, ref = iso14083.load_row()
+    assert not row.is_disaggregation_verified and row.rfi_co2_basis == "UNAVAILABLE"
+    assert row.ttw_co2_kg_per_unit == pytest.approx(3.16)
+    wtw = row.ttw_co2e_kg_per_unit + row.wtt_co2e_kg_per_unit
+    assert wtw == pytest.approx(89.0 * 43.1 / 1000)
+    assert len(ref["sha256"]) == 64
+
+
+def test_mass_balance_and_both_rules(db, world):
+    run, build = world
+    key = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    got = {r[2]: r for r in rows(db, run, f"factor_sk={PRIMARY}")}
+    total = 5000 * (TTW + WTT)
+    # 80 passengers at 100 kg, 2000 kg cargo. ICAO adds 50 kg for each of 100 seats.
+    belly = {"IATA_EQUAL_MASS": total * 2000 / 10000, "ICAO_PLUS_50KG_SEAT": total * 2000 / 15000}
+    for rule, share in belly.items():
+        r = got[rule]
+        assert float(r[5]) == pytest.approx(total)
+        assert float(r[4]) == pytest.approx(share, abs=1e-6)
+        assert abs(float(r[3]) + float(r[4]) - float(r[5])) <= 0.01
+        assert r[11] == "PRIOR" and r[12] == "EXACT" and r[0] == key
+    assert got["IATA_EQUAL_MASS"][13] == pytest.approx(2.0 * 1000)
+    assert got["IATA_EQUAL_MASS"][15] == pytest.approx(float(got["IATA_EQUAL_MASS"][3]) * 1000 / (80 * 1000))
+
+
+def test_freighter_allocates_everything_to_cargo(db, world):
+    run, build = world
+    leg(db, run, build, 2, "DEDICATED_FREIGHTER", fuel=5000.0, mode="SYNONYM")
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    (r,) = rows(db, run, f"factor_sk={PRIMARY}")
+    assert r[2] == "FREIGHTER_100" and float(r[3]) == 0 and float(r[4]) == float(r[5])
+    assert r[12] == "SYNONYM" and r[13] == pytest.approx(20 * 1000)
+    assert r[14] == pytest.approx(float(r[5]) * 1000 / 20000)
+
+
+def test_rfi_touches_only_verified_combustion_co2(db, world):
+    run, build = world
+    leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
+    emissions.calculate(db, run, UNVERIFIED, DESNZ)
+    bad = rows(db, run, f"factor_sk={UNVERIFIED}")
+    assert bad and all(r[9] is None and r[10] is None for r in bad)
+    for r in rows(db, run, f"factor_sk={DESNZ}"):
+        assert float(r[6]) == pytest.approx(5000 * TTW) and float(r[7]) == pytest.approx(5000 * WTT)
+        assert float(r[9]) - float(r[6]) == pytest.approx(0.7 * float(r[8]))
+        assert float(r[10]) == float(r[7])
+        assert not r[16]
+    assert all(r[16] for r in bad)
+
+
+def test_missing_load_is_never_zero_and_blocks_gate_3(db, world):
+    run, build = world
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    for r in rows(db, run):
+        assert r[3] is None and r[4] is None and r[11] == "MISSING"
+        assert r[15] is None and r[14] is None
+        assert float(r[5]) > 0
+    with pytest.raises(BlockingQAError, match="MASS_BALANCE_ALLOC"):
+        run_qa(db, run)
+
+
+def test_distance_fallback_has_no_uplift_and_never_zero(db, world):
+    run, build = world
+    db.execute(
+        """INSERT INTO silver_star.dim_factor_set
+           (factor_sk, standard_id, version, basis, distance_band, ttw_co2e_kg_per_unit, wtt_co2e_kg_per_unit)
+           VALUES (200,?,'f','TKM','International, to/from non-UK',0.6,0.1),
+                  (201,?,'f','TKM','Domestic, to/from UK',0.9,0.2)""",
+        [STANDARD_ID_DESNZ, STANDARD_ID_DESNZ],
+    )
+    freight = leg(db, run, build, 2, "DEDICATED_FREIGHTER", fuel=None, model="DISTANCE", mode="UNSUPPORTED")
+    leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=None, model="DISTANCE", mode="UNSUPPORTED")
+    leg(db, run, build, 2, "DEDICATED_FREIGHTER", fuel=None, model="DISTANCE", mode="UNSUPPORTED",
+        origin=2, dest=3)  # touches the UK, the short and long bands are unverified
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    got = rows(db, run)
+    assert [r[0] for r in got] == [freight]
+    r = got[0]
+    assert r[1] == 200 and r[16] is False and r[12] == "FALLBACK"
+    # 20 t over 1000 km, tonne.km factor used as published, no detour added.
+    assert float(r[5]) == pytest.approx(20 * 1000 * (0.6 + 0.1))
+    cmp = db.execute(
+        "SELECT basis, wtw_no_rf_kg, distance_km FROM silver_star.fact_leg_emissions_defra_cmp WHERE calc_run_id=?",
+        [run],
+    ).fetchall()
+    assert [(b, float(w), d) for b, w, d in cmp] == [("TKM", pytest.approx(14000), 1000.0)]
+
+
+def test_primary_rows_do_not_sum_across_factors(db, world):
+    run, build = world
+    leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
+    emissions.calculate(db, run, PRIMARY, DESNZ, comparator_sks=(UNVERIFIED,))
+    kinds = db.execute(
+        "SELECT factor_sk, count(*) FILTER (WHERE is_normative) FROM silver_star.fact_leg_emissions_allocation"
+        " WHERE calc_run_id=? GROUP BY factor_sk ORDER BY 1",
+        [run],
+    ).fetchall()
+    assert kinds == [(1, 2), (2, 0), (3, 0)]
+
+
+def test_flags_reach_gold_and_gates_pass(db, world):
+    run, build = world
+    leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, mode="SYNONYM")
+    leg(db, run, build, 2, "DEDICATED_FREIGHTER", fuel=5000.0)
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    run_qa(db, run)
+    db.execute("UPDATE silver_star.dim_run_manifest SET run_status='APPROVED'")
+    db.execute("INSERT INTO silver_star.current_release VALUES (20000101, ?)", [run])
+    flags = dict(
+        db.execute(
+            "SELECT fuel_model_class, load_basis FROM gold.mart_leg_flags_current ORDER BY 1"
+        ).fetchall()
+    )
+    assert flags == {"EXACT": "PRIOR", "SYNONYM": "PRIOR"}
+    (agg,) = db.execute(
+        "SELECT legs, wtw_no_rf_kg, pct_fuel_exact, pct_fuel_synonym, pct_load_assumed FROM gold.mart_emissions_by_operator_day"
+    ).fetchall()
+    assert agg[0] == 2 and agg[1] == pytest.approx(2 * 17500) and agg[2:] == (50.0, 50.0, 100.0)
+    assert db.execute("SELECT eligible_legs, legs_with_emissions FROM gold.mart_run_coverage").fetchone() == (2, 2)
+    # Default rule only, so a leg is counted once in the published views.
+    assert db.execute("SELECT count(*) FROM gold.mart_leg_emissions_current").fetchone() == (2,)
+
+
+def test_second_calculation_and_unstaged_runs_are_refused(db, world):
+    run, build = world
+    leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    with pytest.raises(ValueError, match="already has emissions"):
+        emissions.calculate(db, run, PRIMARY, DESNZ)
+    with pytest.raises(ValueError, match="staged run"):
+        emissions.calculate(db, uuid4(), PRIMARY, DESNZ)
+
+
+def test_unknown_factor_is_refused(db, world):
+    run, build = world
+    leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
+    with pytest.raises(ValueError, match="FUEL rows"):
+        emissions.calculate(db, run, 999, DESNZ)
+
+
+def test_loaders_flag_everything_unverified(db, tmp_path, monkeypatch):
+    import hashlib
+
+    from airlanelog.reference import glec
+    from airlanelog.reference.load import load_glec_factors, load_iso_factor
+
+    sk = load_iso_factor(db)
+    assert load_iso_factor(db) == sk  # idempotent
+    pdf = tmp_path / "synthetic.pdf"
+    pdf.write_bytes(b"synthetic")
+    digest = hashlib.sha256(b"synthetic").hexdigest()
+    monkeypatch.setattr(glec, "GLEC_PDF_SHA256", digest)
+    assert load_glec_factors(db, [{"source_row_ref": "p87", "basis": "FUEL"}], pdf) == 1
+    got = db.execute(
+        "SELECT standard_id, is_disaggregation_verified, rfi_co2_basis, source_doc_id "
+        "FROM silver_star.dim_factor_set WHERE standard_id IN (?,?) ORDER BY 1",
+        [iso14083.STANDARD_ID_ISO, glec.GLEC_STANDARD_ID],
+    ).fetchall()
+    assert [g[1] for g in got] == [False, False]
+    assert got[0][3] == f"GLEC_Framework_v3.3@sha256:{digest}"
+    pdf.write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="pinned SHA-256"):
+        load_glec_factors(db, [{"source_row_ref": "p88", "basis": "FUEL"}], pdf)
+    assert db.execute("SELECT count(*) FROM silver_star.dim_factor_set").fetchone() == (2,)

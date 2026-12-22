@@ -204,6 +204,33 @@ def limit_chains(frame):
     )
 
 
+def short_turnaround(df, changed):
+    """Nearby low arrival and departure across a short coverage hole."""
+    rate = (
+        c("vert_rate_fpm")
+        if "vert_rate_fpm" in df.columns
+        else pl.lit(None, dtype=pl.Float64)
+    )
+    low = c("is_on_ground") | (c("alt_baro_ft") < 5000)
+    descent = c("is_on_ground").shift() | (rate.shift() < -250)
+    climb = c("is_on_ground") | (rate > 250)
+    lat, lon = [df[field].to_numpy() for field in ("lat", "lon")]
+    km = pl.lit(pl.Series(distance(lat, lon, np.roll(lat, 1), np.roll(lon, 1))))
+    # A callsign change alone in cruise is insufficient. A turnaround
+    # should remain local and have either a reversal or changed service.
+    local = (km <= 100) & (km * 3600 <= 300 * c("dt_s"))
+    return (
+        c("dt_s").is_between(300, 2700)
+        & low
+        & low.shift()
+        & local
+        & (
+            (descent & climb & ~(c("is_on_ground") & c("is_on_ground").shift()))
+            | (changed & (descent | climb))
+        )
+    ).fill_null(False)
+
+
 def split(df, db, digest, path):
     """Cut on extended stops or when adjacent observations contradict continuity."""
     df = df.with_row_index("idx")
@@ -217,7 +244,7 @@ def split(df, db, digest, path):
     long_gap = c("dt_s") > 2700
     # Bronze forward-fills sparse callsigns. A first post-gap value may
     # still belong to the previous flight until the first new snapshot.
-    df = df.with_columns(long_gap.fill_null(True).cum_sum().alias("piece"))
+    df = df.with_columns((c("dt_s") >= 300).fill_null(True).cum_sum().alias("piece"))
     resumed = (
         c("flight")
         .filter(c(T) <= c(T).first() + 300000)
@@ -231,6 +258,8 @@ def split(df, db, digest, path):
         .then(pl.lit("WINDOW_START"))
         .when(c("type") != c("type").shift())
         .then(pl.lit("TYPE_CHANGE"))
+        .when(short_turnaround(df, changed))
+        .then(pl.lit("SHORT_TURNAROUND"))
         .when(long_gap)
         .then(
             pl.coalesce(
@@ -299,7 +328,10 @@ def summarize(df, day):
         .agg(
             c(KEY).first(),
             c("type").first(),
-            c("flight").drop_nulls().first(),
+            pl.coalesce(
+                c("flight").filter(t >= t.first() + 300000).drop_nulls().first(),
+                c("flight").drop_nulls().last(),
+            ).alias("flight"),
             t.first().alias("departure"),
             t.last().alias("arrival"),
             c("km_step").slice(1).sum().alias("track_dist_km"),

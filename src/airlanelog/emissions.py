@@ -1,0 +1,77 @@
+"""M5 emissions and allocation. Deterministic SQL only; no figure is computed here."""
+
+from uuid import UUID
+
+import duckdb
+
+from .qa import SQL
+from .reference.factor_set import STANDARD_ID_DESNZ
+
+
+def calculate(
+    db: duckdb.DuckDBPyConnection,
+    run_id: UUID | str,
+    primary_factor_sk: int,
+    desnz_factor_sk: int,
+    comparator_sks: tuple[int, ...] = (),
+) -> dict:
+    """Write allocation and DESNZ comparison rows for one staged run.
+
+    The primary factor drives the normative rows. DESNZ and any comparator get
+    separate non-normative rows, so one leg never sums across factor sets.
+    """
+    run = UUID(str(run_id))
+    row = db.execute(
+        "SELECT run_status FROM silver_star.dim_run_manifest WHERE run_id=?", [run]
+    ).fetchone()
+    if row != ("STAGED",):
+        raise ValueError("emissions require a staged run")
+    if db.execute(
+        "SELECT EXISTS (FROM silver_star.fact_leg_emissions_allocation WHERE calc_run_id=?)",
+        [run],
+    ).fetchone()[0]:
+        raise ValueError("run already has emissions, create a new run")
+    known = {
+        k: db.execute(
+            "SELECT count(*) FROM silver_star.dim_factor_set WHERE factor_sk=? AND basis='FUEL'",
+            [k],
+        ).fetchone()[0]
+        for k in (primary_factor_sk, desnz_factor_sk)
+    }
+    if not all(known.values()):
+        raise ValueError("primary and DESNZ factors must be FUEL rows in dim_factor_set")
+    if (
+        db.execute(
+            "SELECT count(*) FROM silver_star.dim_allocation_rule WHERE rule_code IN "
+            "('IATA_EQUAL_MASS','ICAO_PLUS_50KG_SEAT','FREIGHTER_100')"
+        ).fetchone()[0]
+        != 3
+    ):
+        raise ValueError("allocation rules are not loaded")
+    factors = sorted({primary_factor_sk, desnz_factor_sk, *comparator_sks})
+    params = {
+        "run": run,
+        "primary": primary_factor_sk,
+        "desnz": desnz_factor_sk,
+        "factors": factors,
+        "desnz_standard": STANDARD_ID_DESNZ,
+    }
+    db.begin()
+    try:
+        db.execute(
+            "UPDATE silver_star.dim_run_manifest SET primary_factor_sk=? WHERE run_id=?",
+            [primary_factor_sk, run],
+        )
+        for statement in db.extract_statements((SQL / "05_emissions.sql").read_text()):
+            db.execute(statement, {k: params[k] for k in statement.named_parameters})
+        db.execute("DROP TABLE IF EXISTS em_base; DROP TABLE IF EXISTS em_fallback")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return db.execute(
+        """SELECT count(*), count(*) FILTER (WHERE is_normative),
+                  count(*) FILTER (WHERE load_basis='MISSING')
+           FROM silver_star.fact_leg_emissions_allocation WHERE calc_run_id=?""",
+        [run],
+    ).fetchone()

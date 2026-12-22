@@ -162,15 +162,18 @@ CREATE TABLE IF NOT EXISTS silver_star.fact_pipeline_qa (
 );
 
 -- Policy only. No deletion, scheduling or mutation of published data in M2.
--- The Silver guard and the public hard-cap wording need owner reconciliation.
+-- Owner decisions of 2026-12-22: Silver positions hard-delete at 90 days with
+-- no exception for a missing Gold snapshot; the identity mapping lives as long
+-- as Gold exists (blocklist removal still deletes a mapping on request).
 CREATE SCHEMA IF NOT EXISTS control;
 CREATE OR REPLACE VIEW control.retention_policy AS
 SELECT 30::INTEGER AS bronze_partition_days,
        48::INTEGER AS hot_buffer_hours_if_enabled,
        90::INTEGER AS silver_position_days,
-       TRUE AS silver_snapshot_guard_in_sealanelog,
-       'OWNER_DECISION_PENDING' AS silver_hard_cap_policy,
-       'OWNER_DECISION_PENDING' AS silver_non_position_policy,
+       FALSE AS silver_snapshot_guard,
+       'HARD_90_DAYS' AS silver_hard_cap_policy,
+       'WHILE_GOLD_EXISTS' AS silver_identity_mapping_policy,
+       TRUE AS blocklist_removal_deletes_mapping,
        NULL::INTEGER AS gold_retention_days, -- no fixed end
        7::INTEGER AS gold_snapshot_interval_days,
        'monthly' AS blocklist_purge_schedule;
@@ -232,3 +235,33 @@ ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS origin_regi
 ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS dest_region VARCHAR;
 ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS gap_durations_s DOUBLE[];
 ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS split_reason VARCHAR;
+
+-- Each admitted type gets a distance fallback key, including unsupported
+-- types. Only the reviewed openap_surrogate table can change a model.
+CREATE TABLE IF NOT EXISTS silver_star.dim_fuel_model (
+    model_sk BIGINT PRIMARY KEY,
+    doc8643_typecode VARCHAR NOT NULL REFERENCES silver_star.dim_aircraft_type,
+    fuel_model_code VARCHAR NOT NULL,
+    UNIQUE (doc8643_typecode,fuel_model_code)
+);
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS model_sk BIGINT;
+
+-- M5 allocation lineage. Loads are never observed in this project yet, so every
+-- passenger and cargo mass comes from a reviewed prior with a source, or is MISSING.
+-- A MISSING load leaves pax_kg and belly_kg NULL, which gate 3 blocks.
+CREATE TABLE IF NOT EXISTS silver_star.dim_allocation_load_prior (
+    doc8643_typecode VARCHAR PRIMARY KEY REFERENCES silver_star.dim_aircraft_type,
+    pax_load_factor DOUBLE NOT NULL CHECK (pax_load_factor BETWEEN 0 AND 1),
+    belly_cargo_kg DOUBLE NOT NULL CHECK (belly_cargo_kg >= 0 AND isfinite(belly_cargo_kg)),
+    freighter_cargo_kg DOUBLE CHECK (freighter_cargo_kg IS NULL OR freighter_cargo_kg > 0),
+    source_ref VARCHAR NOT NULL CHECK (length(trim(source_ref)) > 0),
+    is_observed BOOLEAN NOT NULL DEFAULT FALSE
+);
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS fuel_model_class VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS load_basis VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS load_prior_ref VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS cargo_kg DOUBLE;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS distance_km DOUBLE;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS pax_km DOUBLE;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS intensity_g_per_pkm DOUBLE;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS is_fallback_distance BOOLEAN DEFAULT FALSE;

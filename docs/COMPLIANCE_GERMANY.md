@@ -25,12 +25,16 @@ removal. Never retain raw archives. A future hot buffer would have a 48-hour
 threshold and require a successful flush. Monthly blocklist removal is
 separate from time-based pruning. M2 configures these values only.
 
-Before enforcement or publication, the owner must reconcile Sealanelog's
-“at most 90 days” notice with its snapshot guard, which can retain points
-longer, and decide the treatment of non-position Silver data. Do not
-promise a hard maximum or treat accounting records as a layer-wide
-retention rule. Any removal process must address derived records and
-snapshots under the approved publication and privacy controls.
+Owner decisions of 2026-12-22. Silver positions are hard-deleted after
+90 days with no exception for a missing Gold snapshot, so the privacy
+statement of at most 90 days holds without qualification. The Silver
+identity mapping (`icao24` and registration to the aircraft surrogate key)
+is kept as long as Gold exists. This is a deliberate rule that preserves
+per-aircraft aggregation, and it is disclosed in the privacy notice. A
+blocklist removal request still deletes the mapping. Any removal process
+must address derived records and snapshots under the approved publication
+and privacy controls. Do not treat accounting records as a layer-wide
+retention rule. No purge job runs yet.
 
 ### Residency and processor review
 

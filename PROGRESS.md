@@ -9,7 +9,7 @@ Mark a milestone done only after its checks pass and Claude approves the final b
 | M2 Schema and 14 QA gates | Done | Exercise all [14 gates](docs/ARCHITECTURE.md) on valid and corrupted fixtures. Verify sentinels, blank disclosure and Gold identity boundaries. |
 | M3 Reference data loaders | Review pending | Verify source terms, versions, hashes, commercial type and designator lists, airport data and official factor references. |
 | M4 Legs and fuel | Review pending, real gate 2 blocked | Stitch across midnight without duplicates. Test airspeed, convergence, gap handling and separate taxi fuel. |
-| M5 Emissions and allocation | Planned | Verify mass balance, isolated DESNZ comparison and fallback, and combustion-only RFI. |
+| M5 Emissions and allocation | In progress on `m5/emissions`; moved from Codex to Claude Sonnet by the owner's decision on 2026-12-22 | Verify mass balance, isolated DESNZ comparison and fallback, and combustion-only RFI. |
 | M6 Three-day real run | Planned | Stream three consecutive days locally, verify the central departure day with both neighbours and pass blocking QA. |
 | M7 Outputs, CLI and audit bundle | Planned | Reproduce an approved run from versioned inputs, manifests, code revision and credits. Test restatement without overwrites. |
 | M8 Cloud and public site | Planned | Validate R2 access isolation, publication rights, brand availability, privacy and legal review before launch. |
@@ -51,13 +51,14 @@ local tests. Never reuse output admitted by superseded rules.
 
 ## Retention follow-up for M7 and M8
 
-M2 records the [Sealanelog policy](docs/ARCHITECTURE.md#retention-policy)
-in `control.retention_policy`. Filtered Bronze partitions have a 30-day
-period, cleaned Silver points 90 days, and Gold no fixed end subject to
-removal. The optional hot buffer threshold is 48 hours. Gold snapshots
-are weekly and the blocklist purge is monthly. No job runs yet. Before
-enforcement the owner must resolve the Silver snapshot guard versus the
-privacy notice's hard cap and define non-position Silver lifetimes.
+`control.retention_policy` holds the [policy](docs/ARCHITECTURE.md#retention-policy)
+with the owner decisions of 2026-12-22. Filtered Bronze partitions have a
+30-day period. Silver positions are hard-deleted after 90 days with no
+exception for a missing Gold snapshot. The Silver identity mapping is kept
+while Gold exists and blocklist removal still deletes it on request. Gold has
+no fixed end. The optional hot buffer threshold is 48 hours, Gold snapshots
+are weekly and the blocklist purge is monthly. No job runs yet. Lifetimes of
+other non-position Silver state remain to be defined before enforcement.
 
 ## M1 stream check
 
@@ -189,3 +190,27 @@ flights. The revised checks keep these boundaries when continuity fails.
 Using the review's class lists, narrowbody legs per active aircraft-day
 fell from 4.53 to 3.90 and widebody from 4.07 to 2.08. Endpoint inference
 and reporting scope remain owner decisions.
+
+## M5 emissions diagnostic run (18 December window)
+
+Build on 2026-12-17 to 19 Bronze, central day 2026-12-18, 39,821 legs,
+`make test` 113 passed. Primary factor ISO 14083/CORSIA (unverified, not
+GLEC-verified), DESNZ as the isolated comparator. The run ended `QA_FAILED`
+and nothing was published.
+
+| Gate | Result |
+| --- | --- |
+| 1, 4, 5, 10 to 14 | passed |
+| 2 | **blocked**, 45.02% unknown (Europe 16.75%, North America 16.05%) |
+| 3 | **blocked**, 125,168 rows have no load prior, so pax and belly are NULL |
+| 6 | passed, DESNZ parity 0.111% |
+| 7 | passed, 0.38% unconverged or capped (was 13.63%) |
+| 8 | passed, no freight activity without loads |
+| 9 | 24 hours |
+
+32,971 legs have a fuel number: 17,862 exact and 15,109 synonym OpenAP
+matches. 6,850 legs are distance fallbacks without a number and have no
+emissions (no passenger distance factors, no load priors). The 32,971
+legs with fuel total 1,331.5 kt WTW no-RF on 347.1 kt of fuel. Per-passenger-km and per-tonne-km
+intensities stay NULL until load priors exist. A GLEC-style WTW on the same fuel
+differs by 0.1%. See [the owner checklist](docs/OWNER_CHECKLIST_M5.md).

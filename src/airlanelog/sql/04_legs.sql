@@ -1,3 +1,11 @@
+INSERT INTO silver_star.dim_fuel_model
+SELECT row_number() OVER (ORDER BY doc8643_typecode,code),doc8643_typecode,code
+FROM silver_star.dim_aircraft_type CROSS JOIN (VALUES ('OPENAP'),('OD_TYPE_MEDIAN'),('DISTANCE')) m(code);
+
+INSERT INTO silver_star.dim_operator_scd2 (operator_sk,icao_airline_code)
+SELECT row_number() OVER (ORDER BY prefix),prefix
+FROM (SELECT DISTINCT left(flight,3) AS prefix FROM work WHERE flight IS NOT NULL);
+
 CREATE TEMP TABLE versions AS
 SELECT row_number() OVER (ORDER BY w.aircraft_sk) AS aircraft_version_sk,
        w.aircraft_sk,i.icao24,i.registration,w.type AS doc8643_typecode,
@@ -20,13 +28,14 @@ FROM work w JOIN versions v ON w.aircraft_sk=v.aircraft_sk AND w.type=v.doc8643_
 
 INSERT INTO silver_star.fact_flight_leg BY NAME
 SELECT leg_key,$build AS leg_build_run_id,strftime($date,'%Y%m%d')::INT AS dep_date_sk,dep_ts_utc,arr_ts_utc,
-       v.aircraft_version_sk,origin_airport_sk,dest_airport_sk,flight_purpose,TRUE AS is_commercial,
+       v.aircraft_version_sk,coalesce(o.operator_sk,-1) AS operator_sk,origin_airport_sk,dest_airport_sk,flight_purpose,TRUE AS is_commercial,
        FALSE AS is_surface,track_dist_km,gcd_km
-FROM work w JOIN versions v ON w.aircraft_sk=v.aircraft_sk AND w.type=v.doc8643_typecode AND w.dep_ts_utc>=v.valid_from_utc;
+FROM work w JOIN versions v ON w.aircraft_sk=v.aircraft_sk AND w.type=v.doc8643_typecode AND w.dep_ts_utc>=v.valid_from_utc
+LEFT JOIN silver_star.dim_operator_scd2 o ON o.icao_airline_code=left(w.flight,3);
 
 INSERT INTO silver_star.fact_leg_fuel_estimate BY NAME
 SELECT leg_key,$run AS calc_run_id,strftime($date,'%Y%m%d')::INT AS dep_date_sk,
-       IF(s.calibration_ref IS NULL,w.fuel_model_code,'OD_TYPE_MEDIAN') AS fuel_model_code,
+       m.model_sk,m.fuel_model_code,
        w.is_fallback,w.fallback_reason,s.calibration_ref,
        w.openap_match_mode,w.openap_typecode,w.openap_aircraft,w.openap_drag,w.openap_wrap,
        r.review_ref AS surrogate_review_ref,
@@ -41,4 +50,9 @@ FROM work w LEFT JOIN silver_star.dim_load_prior p ON p.doc8643_typecode=w.type
 LEFT JOIN silver_star.openap_surrogate r ON r.doc8643_typecode=w.type AND w.openap_match_mode='SURROGATE'
 LEFT JOIN silver_star.fuel_surrogate s
   ON w.fuel_model_code='DISTANCE'  AND w.origin_icao=s.origin_icao AND w.dest_icao=s.dest_icao
-  AND w.type=s.doc8643_typecode;
+  AND w.type=s.doc8643_typecode
+LEFT JOIN silver_star.dim_fuel_model m ON m.doc8643_typecode=w.type
+  AND m.fuel_model_code=IF(s.calibration_ref IS NULL,w.fuel_model_code,'OD_TYPE_MEDIAN');
+
+SELECT CASE WHEN count(*)>0 THEN error('unmapped fuel model') END
+FROM silver_star.fact_leg_fuel_estimate WHERE model_sk IS NULL;

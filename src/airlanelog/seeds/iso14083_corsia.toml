@@ -1,0 +1,15 @@
+# ISO 14083 / CORSIA jet kerosene constants. NOT verified against the ISO
+# publication and NOT GLEC-verified. Never copied from the GLEC tables.
+version = "m5-1"
+
+[jet_kerosene]
+# Lower heating value, MJ per kg. Owner and coordinator instruction of
+# 2026-12-22. Not independently confirmed against an ICAO or ISO page yet.
+lhv_mj_per_kg = 43.1
+# Combustion CO2, kg CO2 per kg fuel. ICAO CORSIA jet fuel CO2 factor
+# (the 3.16 stoichiometric reference). Unverified against the document text.
+ttw_co2_kg_per_kg = 3.16
+# CORSIA baseline life cycle value for jet fuel, g CO2e per MJ (well to wake).
+# ICAO "CORSIA Methodology for Calculating Actual Life Cycle Emissions Values".
+wtw_g_co2e_per_mj = 89.0
+source_ref = "ICAO CORSIA baseline LCA 89 gCO2e/MJ; CO2 factor 3.16; LHV 43.1 (unverified)"

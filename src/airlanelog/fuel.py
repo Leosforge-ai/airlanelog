@@ -71,7 +71,8 @@ def integrate(flow, starts, seconds, tas, alt, vs, base):
         with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
             return seconds * flow.enroute(m, tas, alt, vs)
 
-    for _ in range(3):
+    previous = None
+    for _ in range(10):
         initial = mass.repeat(counts)
         first = burn(initial)
         failed = np.logical_or.reduceat(~np.isfinite(first), starts)
@@ -82,10 +83,27 @@ def integrate(flow, starts, seconds, tas, alt, vs, base):
         trip[failed] = np.nan
         target = base + trip
         updated = np.minimum(target, mtow)
-        converged = np.abs(updated - mass) <= 25
-        mass = updated
-        if converged.all():
+        # Test the fixed-point residual, never the size of an accelerated step.
+        residual = updated - mass
+        converged = np.abs(residual) <= 25
+        if (converged | ~np.isfinite(trip)).all():
             break
+        next_mass = updated
+        if previous is not None:
+            old_mass, old_residual = previous
+            with np.errstate(divide="ignore", invalid="ignore"):
+                secant = mass - residual * (mass - old_mass) / (residual - old_residual)
+            # Reject extrapolations outside physical bounds. Capped legs
+            # should hit the bound directly and retain their cap flag.
+            safe = (
+                np.isfinite(secant)
+                & (secant >= base)
+                & (secant <= mtow)
+                & (target <= mtow)
+            )
+            next_mass = np.where(safe, secant, updated)
+        previous = mass, residual
+        mass = np.where(converged, mass, next_mass)
     return trip, converged, target > mtow
 
 

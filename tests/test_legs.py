@@ -351,6 +351,12 @@ def test_component_lineage_and_reviewed_substitute(tmp_path):
         assert result["AT72"][2:5] == ["E145", "E75L", "E190"]
         assert result["A339"][:2] == ["SURROGATE", "A333"]
         assert result["A339"][-2:] == [True, "SYNTHETIC"]
+        assert (
+            db.execute("""SELECT count(*) FROM silver_star.fact_leg_fuel_estimate f
+            JOIN silver_star.dim_fuel_model m USING(model_sk,fuel_model_code)
+            WHERE m.doc8643_typecode='A35K' AND m.fuel_model_code='DISTANCE'""").fetchone()
+            == (1,)
+        )
         assert result["A35K"][0] == "UNSUPPORTED" and result["A35K"][5] is None
 
 
@@ -461,3 +467,49 @@ def test_stale_callsign_and_implausible_chain(tmp_path):
             "CHAIN_DURATION",
             None,
         ]
+
+
+def test_long_haul_fixed_point_converges():
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    seconds = np.full(360, 120.0)
+    points = np.stack(
+        (
+            np.zeros(360),
+            seconds,
+            np.full(360, 470.0),
+            np.full(360, 35000.0),
+            np.zeros(360),
+        )
+    )
+    with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as pool:
+        for code in ("B77W", "A359", "B789"):
+            _, mid, _, _, converged, capped = pool.submit(
+                fuel.solve, code, points, np.zeros(1)
+            ).result()
+            assert np.isfinite(mid[0]) and mid[0] > 0
+            assert converged[0] and not capped[0]
+
+
+def test_low_turnaround_and_stale_call(tmp_path):
+    start = trace()["timestamp"] - 10000
+    rows = []
+    for t, lon, z, vs, call in [
+        (0, 8.55835, 1000, 500, "DLH123"),
+        (360, 8.7, 3000, -500, "DLH124"),
+        (480, 8.6, 1650, -500, "DLH124"),
+        (2580, 8.55, 2325, 500, "DLH124"),
+        (2940, 8.6, 3100, 500, "DLH125"),
+        (3060, 8.55, 3500, 500, "DLH125"),
+    ]:
+        rows.append(
+            [t, 50.026706, lon, z, 220, 90, 0, vs, {"flight": call}, "adsb_icao"]
+        )
+    root = tmp_path / "local"
+    ingest(DAY, parts(tmp_path, pack([trace(timestamp=start, trace=rows)])), root)
+    with duckdb.connect() as db:
+        legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
+        assert db.execute(
+            "SELECT flight,split_reason FROM work ORDER BY departure"
+        ).fetchall() == [("DLH124", "WINDOW_START"), ("DLH125", "SHORT_TURNAROUND")]

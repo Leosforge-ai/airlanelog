@@ -109,11 +109,40 @@ assert built["blob"] == Path("src/airlanelog/seeds/designators.toml").read_bytes
 
 ### GLEC Framework v3.3
 
-- Publisher copyright, cite only. No table is copied into the repository.
-- `airlanelog.reference.glec` accepts only a reviewer-supplied list and
-  forces `is_disaggregation_verified = FALSE`. With no reviewed rows it
-  returns nothing. Gate 5 rejects unverified RF candidates and gate 6 blocks missing parity evidence. Visual PDF verification
-  by the owner is still outstanding.
+Metadata and hashes only. No GLEC table value is copied into any tracked
+file. Cite page numbers instead.
+
+- Smart Freight Centre, "Global Logistics Emissions Council Framework for
+  Logistics Emissions Accounting and Reporting", v3.3 edition, revised and
+  updated (October 2026), SFC-GUID-001 v3.3, ISBN 978-90-833629-0-8. No day
+  is printed.
+- Companion: Smart Freight Centre, "Crosswalk: GLEC Framework",
+  SFC-PRO-004-2 v5, Edition 5, dated 26-11-2026. It describes changes and
+  contains no factor values. It is version evidence only.
+- Received from the owner on 2026-12-22. Stored only in
+  `data/reference/glec/`, which is gitignored. Never committed, published or
+  uploaded.
+- Reuse terms (Framework page 6): reproduction for educational or
+  non-profit purposes with acknowledgement. No resale or other commercial
+  use without prior written permission from Smart Freight Centre. A
+  commercial release of AirLaneLog output that relies on GLEC needs that
+  written permission first.
+- Pinned SHA-256:
+  - `glec-framework-2026.pdf`: `1127a4db7c5820e3cda6ae2360c8ca5e426e7358594dcae54b90d9695ab483af`
+  - `glec-framework-2026.md` (local conversion): `d62ce2d83f168db6513f3fe5e57bc59326553624049f2c53c5c65638c2e5801a`
+  - `sfc-pro-004-2-v05-crosswalk-glec-framework.pdf`: `bbaf7e768646136dbffbb38d8e1ad9587cfcd55f720295610ba9f515222b54f4`
+  - `sfc-pro-004-2-v05-crosswalk-glec-framework.md`: `8f65d5e2bc4d990ed3c0500a63e3f6c6eac705f854417f9b033ea6ede5b716e1`
+- Relevant pages: air fuel factors 87, default air intensities 94-95,
+  radiative forcing 35-36, allocation 31 and 37-38, distance factor 21-22,
+  worked air example 131-133. The verification source is the Framework PDF,
+  not the crosswalk.
+- GLEC gives no radiative-forcing multiplier (pages 35-36). The 1.7 RFI
+  multiplier is an analytical project choice and cannot be sourced from GLEC.
+- `airlanelog.reference.glec` hashes the PDF before building any row and
+  raises on a missing file or mismatch. The digest is stored in
+  `source_doc_id` as `GLEC_Framework_v3.3@sha256:<digest>` and in the run
+  manifest. Every row is forced to `is_disaggregation_verified = FALSE`
+  until the owner confirms it against the PDF.
 
 ## Commercial admission lists
 
@@ -158,9 +187,9 @@ No upstream model file is bundled.
 | [adsb.lol globe_history](https://github.com/adsblol/globe_history_2026) | Primary commercial tracks | [ODbL-1.0](https://opendatacommons.org/licenses/odbl/1-0/) | Flight tracks derived from adsb.lol, licensed under ODbL-1.0. | Stream the specified split tar release over HTTPS or read existing local parts in order. Never store raw days. | M1 reader, terms unverified |
 | [OpenAP 2.6.2](https://pypi.org/project/openap/2.6.2/) | Fuel flow | Code LGPL-3.0, data folder GPL-3.0 | OpenAP 2.6.2. Preserve upstream copyright and licence notices. | Install from PyPI via uv. Import only in the isolated fuel worker. Do not vendor model files. See the H-02 note on existing numeric priors. | Locked, terms unverified |
 | [DESNZ / DEFRA conversion factors](https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting) | Isolated fallback and comparison | OGL-UK-3.0 | Contains public sector information licensed under the Open Government Licence v3.0. | 2026 flat-format XLSX downloaded and parsed; see [M3 sources](#desnz--defra-2026-conversion-factors). | M3 parser, terms unverified |
-| [GLEC Framework](https://www.smartfreightcentre.org/) | Methodology reference | Publisher copyright, cite only | Smart Freight Centre, GLEC Framework v3.3, relevant section. | Loader accepts owner-reviewed rows only, all forced unverified. Never republish tables. | Reference, unverified |
+| [GLEC Framework](https://www.smartfreightcentre.org/) | Methodology reference | Publisher copyright, cite only | Smart Freight Centre, GLEC Framework v3.3, relevant section. | Loader hash-checks the owner's PDF and accepts reviewed rows only, all forced unverified. Never republish tables. Commercial use needs written SFC permission. | Reference, unverified |
 | ISO 14083 | Boundaries and factor constants | Copyrighted standard | DIN EN ISO 14083:2024-06, applicable clause. | Consult authorised copy at a DIN Normen-Infopoint. | Reference, unverified |
-| ICAO CORSIA | Fuel constants | ICAO publication terms pending | ICAO, CORSIA, document title and edition. | Consult ICAO baseline fuel lifecycle documents and verify units. | Reference, unverified |
+| ICAO CORSIA and ISO 14083 | Primary fuel constants (`seeds/iso14083_corsia.toml`) | ICAO publication terms pending | ICAO, CORSIA, document title and edition. | Lower heating value 43.1 MJ/kg and combustion CO2 3.16 kg/kg are unverified. The 89 g CO2e/MJ baseline is quoted by the ICAO methodology (found by search, document not opened). Loaded unverified, separate from GLEC. | Reference, unverified |
 | [OurAirports](https://ourairports.com/data/) | Airport coordinates and codes | Public domain | No mandatory credit expected. Credit OurAirports. | airports.csv downloaded and loaded; see [M3 sources](#ourairports). | M3 loader, public domain |
 | [OpenFlights](https://openflights.org/data.php) | Airline designators for callsign allowlist | ODbL-1.0 | Airline designators from OpenFlights, licensed under ODbL-1.0. | airlines.dat downloaded and filtered; see [M3 sources](#openflights-airlinesdat). | M3 loader, ODbL-1.0 |
 | [ERA5](https://cds.climate.copernicus.eu/) | Optional wind correction | CC BY 4.0 expected for current CDS releases, pending dataset-specific verification | Copernicus Climate Change Service, ERA5. Confirm year and disclaimer. | At M3 check the exact Copernicus Climate Data Store release, licence and attribution before requesting hourly winds. | Optional, unverified |
