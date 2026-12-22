@@ -7,6 +7,8 @@ CREATE SCHEMA IF NOT EXISTS gold;
 CREATE TABLE IF NOT EXISTS bronze.ingestion_manifest (
     run_id UUID PRIMARY KEY, day DATE NOT NULL, release_tag VARCHAR,
     file_sha256 VARCHAR, byte_size UBIGINT, pre_bronze_filter_ver VARCHAR,
+    code_version VARCHAR, source_name VARCHAR, license_id VARCHAR, fetched_at_utc TIMESTAMPTZ,
+    kept_aircraft UBIGINT, kept_points UBIGINT,
     seeds JSON, coverage_hours_present UTINYINT NOT NULL CHECK (coverage_hours_present <= 24),
     raw_stream_records_total UBIGINT NOT NULL, bronze_written_records UBIGINT NOT NULL,
     dropped MAP(VARCHAR, UBIGINT) NOT NULL

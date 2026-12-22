@@ -17,6 +17,23 @@ def apply_schema(db: duckdb.DuckDBPyConnection) -> None:
         db.execute((SQL / name).read_text())
 
 
+def load_manifest(db: duckdb.DuckDBPyConnection, path: Path) -> None:
+    """Import one published M1 manifest, preserving variable first-match counters."""
+    db.execute(
+        """INSERT INTO bronze.ingestion_manifest BY NAME
+           SELECT * FROM read_json(?, format='unstructured', hive_partitioning=false, columns={
+               run_id: 'UUID', day: 'DATE', release_tag: 'VARCHAR',
+               file_sha256: 'VARCHAR', byte_size: 'UBIGINT', pre_bronze_filter_ver: 'VARCHAR',
+               code_version: 'VARCHAR', source_name: 'VARCHAR', license_id: 'VARCHAR',
+               fetched_at_utc: 'TIMESTAMPTZ', kept_aircraft: 'UBIGINT', kept_points: 'UBIGINT',
+               seeds: 'JSON', coverage_hours_present: 'UTINYINT',
+               raw_stream_records_total: 'UBIGINT', bronze_written_records: 'UBIGINT',
+               dropped: 'MAP(VARCHAR, UBIGINT)'
+           })""",
+        [str(path)],
+    )
+
+
 def run_qa(db: duckdb.DuckDBPyConnection, run_id: UUID | str) -> None:
     """Own the transaction. Only staged runs can receive a new set of results."""
     params = {"run_id": UUID(str(run_id))}

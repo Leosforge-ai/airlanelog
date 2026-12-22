@@ -332,3 +332,24 @@ def test_writer_lock_covers_stream(tmp_path, monkeypatch):
     ingest(DAY, parts(tmp_path, pack([trace()])), tmp_path)
     with (tmp_path / ".ingest.lock").open("a") as other:
         fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+@pytest.mark.parametrize("entries", [[trace()], [trace(), trace(category="A1")]])
+def test_manifest_contract(entries, tmp_path):
+    from airlanelog.qa import apply_schema, load_manifest
+
+    root = tmp_path / "out"
+    m = ingest(DAY, parts(tmp_path, pack(entries)), root)
+    with duckdb.connect() as db:
+        apply_schema(db)
+        load_manifest(db, next(root.rglob("_manifest.json")))
+        assert db.execute("""
+            SELECT run_id::VARCHAR,day,kept_points,dropped,seeds->'types'->>'sha256'
+            FROM bronze.ingestion_manifest
+        """).fetchone() == (
+            m["run_id"],
+            DAY,
+            m["kept_points"],
+            m["dropped"],
+            m["seeds"]["types"]["sha256"],
+        )
