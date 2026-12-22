@@ -1,0 +1,158 @@
+"""End to end on synthetic archives: ingest, build, emissions, QA, publish, resume."""
+
+import json
+from datetime import timedelta
+from pathlib import Path
+
+import duckdb
+import pytest
+from test_ingest import DAY, pack, parts, trace
+
+from airlanelog import cli, legs, pipeline
+from airlanelog.reference import load
+
+FIXTURES = Path(__file__).parent / "fixtures"
+AIRPORTS = FIXTURES / "airports_excerpt.csv"
+DESNZ = FIXTURES / "desnz_flat_excerpt.xlsx"
+
+
+@pytest.fixture
+def archives(tmp_path):
+    """Two A320 legs EDDF to EGLL crossing midnight, split over D-1, D and D+1."""
+    out = {}
+    start = trace()["timestamp"] - 1799
+    for offset in (-1, 0, 1):
+        entries = []
+        for i in range(2):
+            rows = []
+            for n in range(31):
+                if (n >= 15) != bool(offset):
+                    continue
+                rows.append(
+                    [n * 120, 50.026706 + (51.470748 - 50.026706) * n / 30,
+                     8.55835 + (-0.459909 - 8.55835) * n / 30, 30000, 380, 270, 0, 0,
+                     {"flight": "DLH123", "tas": 410}, "adsb_icao"]
+                )
+            entries.append(trace(icao=f"{i + 1:06x}", t="A320", timestamp=start, trace=rows))
+        folder = tmp_path / f"parts{offset}"
+        folder.mkdir()
+        out[DAY + timedelta(days=offset)] = tuple(parts(folder, pack(entries)))
+    return out
+
+
+def run(tmp_path, archives, **kwargs):
+    return pipeline.run_day(
+        DAY, tmp_path / "lake", airports=AIRPORTS, desnz=DESNZ, local_parts=archives, shards=1, **kwargs
+    )
+
+
+def test_a_day_without_load_priors_stops_at_qa_failed(tmp_path, archives):
+    result = run(tmp_path, archives)
+    lake = tmp_path / "lake"
+    assert result["status"] == "QA_FAILED"
+    assert {g[1] for g in result["gates"] if not g[4] and g[2] == "BLOCKING"} == {"MASS_BALANCE_ALLOC"}
+    assert not (lake / "gold").exists() and not (lake / "static").exists()
+    run_id = result["run_id"]
+    assert (lake / "audit" / run_id / "audit_bundle.json").exists()
+    manifest = json.loads((lake / "runs" / run_id / "pipeline_manifest.json").read_text())
+    assert set(manifest["steps"]) == {"ingest", "build", "emissions", "qa"}
+    # Positions sit in dated Silver partitions, the workspace copy is gone.
+    assert sorted(p.name for p in (lake / "silver/positions").iterdir())
+    with duckdb.connect(str(lake / "work" / DAY.isoformat() / "workspace.duckdb"), read_only=True) as db:
+        assert db.execute("SELECT count(*) FROM silver_stg.track_points_clean").fetchone() == (0,)
+    # An approval reference cannot publish a failed run.
+    again = run(tmp_path, archives, approval_ref="TICKET-1")
+    assert again["status"] == "QA_FAILED" and not (lake / "gold").exists()
+
+
+def test_rerun_is_idempotent_and_does_no_work(tmp_path, archives, monkeypatch):
+    first = run(tmp_path, archives)
+    calls = []
+    monkeypatch.setattr(legs, "build", lambda *a, **k: calls.append(a))
+    second = run(tmp_path, archives)
+    assert calls == [] and second["run_id"] == first["run_id"] and second["status"] == first["status"]
+
+
+def test_interrupted_run_resumes_after_the_finished_step(tmp_path, archives, monkeypatch):
+    real_build, builds = legs.build, []
+    monkeypatch.setattr(legs, "build", lambda *a, **k: builds.append(1) or real_build(*a, **k))
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("simulated crash")
+
+    real_calc = pipeline.emissions.calculate
+    monkeypatch.setattr(pipeline.emissions, "calculate", boom)
+    with pytest.raises(RuntimeError, match="simulated"):
+        run(tmp_path, archives)
+    state = json.loads((tmp_path / "lake/work" / DAY.isoformat() / "state.json").read_text())
+    assert set(state["steps"]) == {"ingest", "build"}
+    monkeypatch.setattr(pipeline.emissions, "calculate", real_calc)
+    result = run(tmp_path, archives)
+    assert builds == [1] and result["status"] == "QA_FAILED" and result["run_id"] == state["run_id"]
+
+
+def _verified_with_priors(monkeypatch):
+    """Test-only stand-in for owner inputs: reviewed loads and a verified primary factor."""
+    real = load.load_aircraft_types
+
+    def wrapped(db):
+        n = real(db)
+        db.execute("INSERT INTO silver_star.dim_allocation_load_prior VALUES ('A320', 0.8, 0, NULL, 'SYNTHETIC-PRIOR', FALSE) ON CONFLICT DO NOTHING")
+        db.execute("UPDATE silver_star.dim_factor_set SET is_disaggregation_verified=TRUE, rfi_co2_basis='SOURCE_EXACT' WHERE standard_id='ISO14083_CORSIA'")
+        return n
+
+    monkeypatch.setattr(pipeline.load, "load_aircraft_types", wrapped)
+
+
+def test_publish_needs_an_approval_reference_then_exports_everything(tmp_path, archives, monkeypatch):
+    _verified_with_priors(monkeypatch)
+    lake = tmp_path / "lake"
+    waiting = run(tmp_path, archives)
+    assert waiting["status"] == "AWAITING_APPROVAL" and not (lake / "gold").exists()
+    published = run(tmp_path, archives, approval_ref="TICKET-1")
+    run_id = published["run_id"]
+    assert published["status"] == "PUBLISHED" and run_id == waiting["run_id"]
+    gold = lake / "gold/mart_leg_emissions_current/dep_date=2026-12-18"
+    assert [p.name for p in gold.iterdir()] == [f"run-{run_id}.parquet"]
+    with duckdb.connect() as db:
+        assert db.execute("SELECT count(*) FROM read_parquet(?)", [str(next(gold.iterdir()))]).fetchone() == (2,)
+    assert (lake / "static/dt=2026-12-18" / f"run-{run_id}" / "summary.json").exists()
+    release = json.loads(next((lake / "gold/_releases/dep_date=2026-12-18").iterdir()).read_text())
+    assert release["run_id"] == run_id and release["approval_ref"] == "TICKET-1" and release["supersedes_run_id"] is None
+    bundle = json.loads((lake / "audit" / run_id / "audit_bundle.json").read_text())
+    assert bundle["status"] == "APPROVED" and len(bundle["inputs"]["bronze_manifests"]) == 3
+    assert {g["gate_id"] for g in bundle["gates"]} == set(range(1, 15)) and bundle["exports"]
+    # Rerunning a published day returns the record and writes nothing new.
+    before = sorted(str(p) for p in lake.rglob("*"))
+    assert run(tmp_path, archives, approval_ref="TICKET-1")["status"] == "PUBLISHED"
+    assert sorted(str(p) for p in lake.rglob("*")) == before
+
+
+def test_restate_adds_a_second_run_beside_the_first(tmp_path, archives, monkeypatch):
+    _verified_with_priors(monkeypatch)
+    lake = tmp_path / "lake"
+    first = run(tmp_path, archives, approval_ref="TICKET-1")
+    old_files = {str(p): p.read_bytes() for p in (lake / "gold").rglob("*.parquet")}
+    second = run(tmp_path, archives, approval_ref="TICKET-2", restate=True)
+    assert second["status"] == "PUBLISHED" and second["run_id"] != first["run_id"]
+    assert all(p.read_bytes() == data for p, data in ((Path(k), v) for k, v in old_files.items()))
+    releases = sorted((lake / "gold/_releases/dep_date=2026-12-18").iterdir())
+    records = {json.loads(p.read_text())["run_id"]: json.loads(p.read_text()) for p in releases}
+    assert records[second["run_id"]]["supersedes_run_id"] == first["run_id"]
+    assert len(list((lake / "gold/mart_leg_emissions_current/dep_date=2026-12-18").iterdir())) == 2
+
+
+def test_command_line_runs_a_day_and_purges(tmp_path, archives, capsys):
+    args = ["run", "--day", DAY.isoformat(), "--data-dir", str(tmp_path / "cli"), "--airports", str(AIRPORTS), "--desnz", str(DESNZ)]
+    for day, (aa, ab) in archives.items():
+        args += ["--local-parts", day.isoformat(), str(aa), str(ab)]
+    assert cli.main(args) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "QA_FAILED"
+    assert cli.main(["purge", "--data-dir", str(tmp_path / "cli"), "--today", "2027-06-01"]) == 0
+    dry = json.loads(capsys.readouterr().out)
+    assert dry["dry_run"] and len(dry["partitions"]) > 0
+    assert (tmp_path / "cli/bronze").exists() and len(list((tmp_path / "cli/bronze").iterdir())) == 3
+    assert cli.main(["purge", "--data-dir", str(tmp_path / "cli"), "--today", "2027-06-01", "--execute"]) == 0
+    assert not list((tmp_path / "cli/bronze").iterdir())
+    assert cli.main(["purge", "--data-dir", str(tmp_path / "cli"), "--silver-position-days", "91"]) == 1
+    assert "between 1 and 90" in capsys.readouterr().err

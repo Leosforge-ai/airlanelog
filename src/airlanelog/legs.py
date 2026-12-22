@@ -188,7 +188,7 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32, rout
     ):
         target.mkdir(parents=True, exist_ok=True)
         db.execute(
-            f"COPY {table} TO ? (FORMAT parquet,COMPRESSION zstd,PARTITION_BY({key}),FILENAME_PATTERN '{name}')",
+            f"COPY {table} TO ? (FORMAT parquet,COMPRESSION zstd,PARTITION_BY({key}),FILENAME_PATTERN '{name}',OVERWRITE_OR_IGNORE)",
             [str(target)],
         )
     qa.fuel_qa(db, run)

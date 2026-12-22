@@ -10,6 +10,9 @@ dependencies = [
     "polars",
 ]
 
+[project.scripts]
+airlanelog = "airlanelog.cli:main"
+
 [dependency-groups]
 dev = ["pytest", "ruff"]
 
