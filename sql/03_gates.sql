@@ -1,0 +1,99 @@
+-- Scope every measurement to one calculation, its build and its source manifest.
+INSERT INTO silver_star.fact_pipeline_qa
+WITH run AS (
+    SELECT * FROM silver_star.dim_run_manifest WHERE run_id = $run_id
+), source AS (
+    SELECT b.* FROM run r LEFT JOIN bronze.ingestion_manifest b ON b.run_id = r.ingestion_id
+), fuel AS (
+    SELECT * FROM silver_star.fact_leg_fuel_estimate WHERE calc_run_id = $run_id
+), legs AS (
+    SELECT l.*, a.aircraft_sk
+    FROM silver_star.fact_flight_leg l JOIN run USING (leg_build_run_id)
+    LEFT JOIN silver_star.dim_aircraft_scd2 a USING (aircraft_version_sk)
+    WHERE l.is_commercial AND NOT l.is_surface
+), candidates AS (
+    SELECT * FROM silver_star.v_candidate WHERE calc_run_id = $run_id
+), rf AS (
+    SELECT * FROM candidates WHERE wtt_with_rf_kg IS NOT NULL OR ttw_with_rf_kg IS NOT NULL
+), parity AS (
+    SELECT (d.wtw_no_rf_kg - c.wtw_no_rf_kg) * 100 / nullif(c.wtw_no_rf_kg, 0) AS delta_pct
+    FROM candidates c
+    JOIN silver_star.fact_leg_emissions_defra_cmp d USING (leg_key, calc_run_id)
+    WHERE c.is_primary AND c.is_default_rule AND c.basis = 'FUEL' AND d.basis = 'FUEL'
+), unknowns AS (
+    SELECT coalesce(100.0 * count(*) FILTER (
+        WHERE aircraft_sk = -1 OR origin_airport_sk = -1 OR dest_airport_sk = -1
+    ) / nullif(count(*), 0), 0) AS pct FROM legs
+), unexpected_gold AS (
+    SELECT * FROM information_schema.columns
+    WHERE table_catalog = current_database() AND table_schema = 'gold'
+      AND column_name NOT IN (
+          'leg_key','aircraft_sk','calc_run_id','dep_ts_utc','origin_airport_sk',
+          'dest_airport_sk','wtw_no_rf_kg','disclosure_value','dep_month','rule_code',
+          'intensity_g_per_tkm','defra_wtw_no_rf_kg'
+      )
+), measures (id, name, severity, value_measured, op, limit_value) AS (
+    SELECT 1, 'PK_UNIQUENESS', 'BLOCKING',
+           count(*) - count(DISTINCT (leg_key, calc_run_id, fuel_model_code)), '=', 0
+    FROM fuel
+    UNION ALL
+    SELECT 2, 'UNKNOWN_SENTINEL_SHARE', IF(pct > 15, 'BLOCKING', 'WARNING'),
+           pct, '<=', IF(pct > 15, 15, 0) FROM unknowns
+    UNION ALL
+    SELECT 3, 'MASS_BALANCE_ALLOC', 'BLOCKING',
+           count(*) FILTER (WHERE (abs(pax_kg + belly_kg - total_kg) <= 0.01) IS NOT TRUE),
+           '=', 0 FROM candidates WHERE flight_purpose = 'SCHEDULED_PAX_BELLY'
+    UNION ALL
+    SELECT 4, 'RFI_ISOLATION', 'BLOCKING',
+           count(*) FILTER (WHERE (wtt_with_rf_kg = wtt_no_rf_kg
+               AND rf_co2_multiplier = 1.7
+               AND abs(ttw_with_rf_kg - ttw_no_rf_kg
+                       - (rf_co2_multiplier - 1) * ttw_co2_kg) <= 0.01) IS NOT TRUE),
+           '=', 0 FROM rf
+    UNION ALL
+    SELECT 5, 'FACTOR_DISAGG_VERIFIED', 'BLOCKING',
+           count(*) FILTER (WHERE (is_disaggregation_verified
+               AND rfi_co2_basis IN ('SOURCE_EXACT','STOICH_3_16_REF')) IS NOT TRUE),
+           '=', 0 FROM rf
+    UNION ALL
+    SELECT 6, 'GLEC_VS_DESNZ_PARITY', 'BLOCKING',
+           CASE WHEN count(delta_pct) = count(*) THEN abs(median(delta_pct)) END,
+           '<=', 1 FROM parity
+    UNION ALL
+    SELECT 7, 'OPENAP_CONVERGENCE', 'WARNING',
+           100.0 * count(*) FILTER (WHERE mass0_converged IS NOT TRUE OR is_payload_capped IS NOT FALSE)
+           / nullif(count(*), 0), '<', 5 FROM fuel WHERE fuel_model_code = 'OPENAP'
+    UNION ALL
+    SELECT 8, 'INTENSITY_BAND', 'WARNING',
+           count(DISTINCT leg_key) FILTER (WHERE (intensity_g_per_tkm BETWEEN 250 AND 2500) IS NOT TRUE),
+           '=', 0 FROM candidates WHERE is_primary AND is_default_rule AND freight_tkm > 0
+    UNION ALL
+    SELECT 9, 'DAY_COVERAGE_HOURS', 'WARNING', coverage_hours_present, '=', 24 FROM source
+    UNION ALL
+    -- Check proposed rows before Gold filters would hide a bad candidate.
+    SELECT 10, 'NON_AVIATION_EXCLUDE', 'BLOCKING',
+           count(*) FILTER (WHERE eligible IS NOT TRUE) + (SELECT count(*) FROM unexpected_gold),
+           '=', 0 FROM candidates
+    UNION ALL
+    SELECT 11, 'DISCLOSURE_ID0_MUST_BE_NULL', 'BLOCKING', count(*), '=', 1
+    FROM silver_star.dim_disclosure
+    WHERE disclosure_sk = 0 AND disclosure_value IS NULL AND disclosure_code = 'INTENTIONALLY_BLANK'
+    UNION ALL
+    SELECT 12, 'DISCLOSURE_FK_INTEGRITY', 'BLOCKING',
+           count(*) FILTER (WHERE NOT disclosure_found), '=', 0 FROM candidates
+    UNION ALL
+    SELECT 13, 'DISCLOSURE_DEFAULT_ZERO_GUARD', 'BLOCKING',
+           count(*) FILTER (WHERE disclosure_sk IS DISTINCT FROM coalesce(approved_disclosure_sk, 0)),
+           '=', 0 FROM candidates
+    UNION ALL
+    SELECT 14, 'PRE_BRONZE_DROP_RECONCILE', 'BLOCKING',
+           CASE WHEN list_count(map_values(dropped)) = len(map_values(dropped))
+                THEN abs(raw_stream_records_total::HUGEINT - bronze_written_records::HUGEINT
+                         - coalesce(list_sum(map_values(dropped)), 0)::HUGEINT) END,
+           '=', 0 FROM source
+)
+SELECT $run_id, id, name, severity, value_measured, op, limit_value,
+       coalesce(CASE op WHEN '=' THEN value_measured = limit_value
+                        WHEN '<' THEN value_measured < limit_value
+                        WHEN '<=' THEN value_measured <= limit_value END, FALSE)
+FROM measures ORDER BY id;
