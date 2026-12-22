@@ -516,3 +516,35 @@ def test_low_turnaround_and_stale_call(tmp_path):
         assert db.execute(
             "SELECT flight,split_reason FROM work ORDER BY departure"
         ).fetchall() == [("DLH124", "WINDOW_START"), ("DLH125", "SHORT_TURNAROUND")]
+
+
+def test_cruise_cadence_variants_thin_only_level_cruise_and_default_is_unchanged():
+    n = 360  # an hour of level cruise at 10 s, then a descent at 10 s
+    ts = [1_800_000_000_000 + i * 10_000 for i in range(2 * n)]
+    frame = pl.DataFrame(
+        {
+            "aircraft_sk": [1] * (2 * n),
+            "ts_epoch_ms": ts,
+            "lat": [50.0 + i * 1e-4 for i in range(2 * n)],
+            "lon": [8.0] * (2 * n),
+            "is_on_ground": [False] * (2 * n),
+            "alt_baro_ft": [35000.0] * n + [35000.0 - 20 * i for i in range(n)],
+            "vert_rate_fpm": [0.0] * n + [-1500.0] * n,
+            "tas": [400.0] * (2 * n),
+            "mach": [None] * (2 * n),
+            "oat": [None] * (2 * n),
+            "gs_kts": [400.0] * (2 * n),
+            "src_type": ["adsb_icao"] * (2 * n),
+        },
+        schema_overrides={"mach": pl.Float64, "oat": pl.Float64},
+    )
+    base = tracks.clean(frame)
+    assert tracks.clean(frame, {}).equals(base)
+    thin = tracks.clean(frame, {"cruise_ms": 60000})
+    cruise = lambda df: df.filter(pl.col("flight_phase") == "CRZ").height
+    descent = lambda df: df.filter(pl.col("flight_phase") == "DES").height
+    assert cruise(thin) < cruise(base) and abs(cruise(base) / cruise(thin) - 2) < 0.1
+    assert descent(thin) == descent(base)  # climb and descent keep their full rate
+    # Low level cruise keeps its own cadence below the altitude limit.
+    low = tracks.clean(frame.with_columns(pl.lit(5000.0).alias("alt_baro_ft")), {"cruise_ms": 60000, "low_cruise_ms": 5000})
+    assert cruise(low) > cruise(base)

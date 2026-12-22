@@ -17,9 +17,9 @@ from .reference.airlines import _seed
 from .regions import Regions
 
 
-def batch(db, frame, day, digest, tmp, pool, regions):
+def batch(db, frame, day, digest, tmp, pool, regions, cadence=None):
     c = pl.col
-    frame = tracks.split(tracks.clean(frame), db, digest, tmp / "snap.parquet")
+    frame = tracks.split(tracks.clean(frame, cadence), db, digest, tmp / "snap.parquet")
     frame = tracks.fill_short_holes(frame)
     legs = tracks.summarize(frame, day)
     if not legs.height:
@@ -94,7 +94,7 @@ def batch(db, frame, day, digest, tmp, pool, regions):
     )
 
 
-def build(db, root: Path, day, airports: Path, *, partial=False, shards=32, routes: Path | None = None):
+def build(db, root: Path, day, airports: Path, *, partial=False, shards=32, routes: Path | None = None, cadence=None):
     """Use a fresh workspace per departure day. Partial mode is diagnostic only."""
     qa.apply_schema(db)
     if db.execute(
@@ -157,7 +157,7 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32, rout
         )
         for directory in sorted((tmp / "blocks").glob("shard=*")):
             frame = pl.read_parquet(directory / "*.parquet")
-            batch(db, frame, day, digest, tmp, pool, regions)
+            batch(db, frame, day, digest, tmp, pool, regions, cadence)
     if routes:
         _, route_digest = routeinfer.apply(db, routes)
         db.execute(
