@@ -352,3 +352,51 @@ def test_component_lineage_and_reviewed_substitute(tmp_path):
         assert result["A339"][:2] == ["SURROGATE", "A333"]
         assert result["A339"][-2:] == [True, "SYNTHETIC"]
         assert result["A35K"][0] == "UNSUPPORTED" and result["A35K"][5] is None
+
+
+def test_bad_points_and_inclusive_five_percent(tmp_path):
+    root = tmp_path / "local"
+    entries = []
+    for i, (alt_missing, tas_zero) in enumerate(
+        [((), ()), ((4,), ()), ((), (0,)), ((4,), (4,)), ((4,), (7,))]
+    ):
+        rows = [
+            [
+                n * 120,
+                50.026706 + (51.470748 - 50.026706) * n / 19,
+                8.55835 + (-0.459909 - 8.55835) * n / 19,
+                None if n in alt_missing else 30000,
+                0 if n in tas_zero else 420,
+                270,
+                0,
+                0,
+                {"flight": "DLH123"},
+                "adsb_icao",
+            ]
+            for n in range(20)
+        ]
+        entries.append(
+            trace(
+                icao=f"{i + 1:06x}", timestamp=trace()["timestamp"] - 7200, trace=rows
+            )
+        )
+    ingest(DAY, parts(tmp_path, pack(entries)), root)
+    with duckdb.connect() as db:
+        legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
+        result = db.execute("""SELECT f.bad_point_pct,f.fuel_kg_mid,f.gap_interpolated_pct,f.fallback_reason
+        FROM silver_star.fact_leg_fuel_estimate f
+        JOIN silver_star.fact_flight_leg USING(leg_key)
+        JOIN silver_star.dim_aircraft_scd2 a USING(aircraft_version_sk) ORDER BY a.icao24""").fetchall()
+        assert len(result) == 5 and result[0][0] == result[0][2] == 0
+        for pct, kg, share, reason in result[1:4]:
+            assert (
+                pct == 5
+                and kg == pytest.approx(result[0][1])
+                and share > 0
+                and reason is None
+            )
+        assert (
+            result[4][0] == 10
+            and result[4][1] is None
+            and result[4][3] == "INCOMPLETE_TRACK"
+        )

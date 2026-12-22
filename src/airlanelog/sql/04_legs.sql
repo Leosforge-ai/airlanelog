@@ -36,7 +36,7 @@ SELECT leg_key,$run AS calc_run_id,strftime($date,'%Y%m%d')::INT AS dep_date_sk,
        coalesce(s.trip_p10+s.taxi_kg,w.fuel_kg_low) AS fuel_kg_low,
        coalesce(s.trip_p50+s.taxi_kg,w.fuel_kg_mid) AS fuel_kg_mid,
        coalesce(s.trip_p90+s.taxi_kg,w.fuel_kg_high) AS fuel_kg_high,
-       mass0_converged,is_payload_capped,gap_interpolated_pct,tas_source
+       mass0_converged,is_payload_capped,gap_interpolated_pct,bad_point_pct,tas_source
 FROM work w LEFT JOIN silver_star.dim_load_prior p ON p.doc8643_typecode=w.type
 LEFT JOIN silver_star.openap_surrogate r ON r.doc8643_typecode=w.type AND w.openap_match_mode='SURROGATE'
 LEFT JOIN silver_star.fuel_surrogate s

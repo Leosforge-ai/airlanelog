@@ -226,3 +226,4 @@ ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS openap_a
 ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS openap_drag VARCHAR;
 ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS openap_wrap VARCHAR;
 ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS surrogate_review_ref VARCHAR;
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS bad_point_pct DOUBLE;

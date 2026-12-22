@@ -129,7 +129,7 @@ def waypoint(lat0, lon0, lat1, lon1, f):
     return np.degrees(np.arctan2(z, np.hypot(x, y))), np.degrees(np.arctan2(y, x))
 
 
-def intervals(points):
+def intervals(points, repaired=None):
     """Subdivide long airborne gaps on a great circle, returning flat model inputs."""
     group, t, lat, lon, tas, alt, vs = points
     end = np.flatnonzero(np.diff(group) == 0) + 1
@@ -149,11 +149,39 @@ def intervals(points):
     speed = interp(tas)
     height = interp(alt)
     rate = np.where(cruise, 0, interp(vs))
+    if repaired is not None:
+        cruise = cruise | repaired[i] | repaired[i - 1]
     return (
         np.stack((group[i], np.repeat(dt / n, n), speed, height, rate)),
         cruise,
         coords,
     )
+
+
+MAX_BAD_POINT_PCT = 5.0
+
+
+def repair_points(points, short_holes):
+    """Repair sparse errors within a leg, counting the original bad pings once.
+
+    Keep times and coordinates unchanged. np.interp holds the nearest valid
+    sample at an unbracketed edge. There is no cross-leg interpolation.
+    """
+    group, t, _, _, tas, alt, vs = points
+    starts = np.r_[0, np.flatnonzero(np.diff(group)) + 1]
+    ends = np.r_[starts[1:], len(group)]
+    masks = (~np.isfinite(tas) | (tas <= 0), ~np.isfinite(alt), ~np.isfinite(vs))
+    invalid = np.logical_or.reduce(masks)
+    observed_bad = invalid | short_holes
+    pct = 100 * np.add.reduceat(observed_bad.astype(int), starts) / (ends - starts)
+    for k in np.flatnonzero((pct > 0) & (pct <= MAX_BAD_POINT_PCT)):
+        sl = slice(starts[k], ends[k])
+        for series, mask in zip((tas, alt, vs), masks, strict=True):
+            bad = mask[sl]
+            if bad.any():
+                times = t[sl]
+                series[sl][bad] = np.interp(times[bad], times[~bad], series[sl][~bad])
+    return pct, observed_bad & np.repeat(pct <= MAX_BAD_POINT_PCT, ends - starts)
 
 
 def estimate(frame, legs, pool, priors, substitutes):
@@ -179,10 +207,13 @@ def estimate(frame, legs, pool, priors, substitutes):
                 "alt_baro_ft",
                 c("vert_rate_fpm").fill_null(0),
             )
-            .to_numpy()
+            .to_numpy(writable=True)
             .T
         )
-        values, bridge, _ = intervals(arrays)
+        pct, repaired = repair_points(
+            arrays, (batch["tas_source"] == "INTERPOLATED").to_numpy()
+        )
+        values, bridge, _ = intervals(arrays, repaired)
         if not len(values[0]):
             continue
         starts = np.r_[0, np.flatnonzero(np.diff(values[0])) + 1]
@@ -193,7 +224,7 @@ def estimate(frame, legs, pool, priors, substitutes):
             / np.add.reduceat(seconds, starts)
         )
         invalid = ~np.isfinite(values).all(axis=0) | (values[2] <= 0)
-        bad = np.logical_or.reduceat(invalid, starts)
+        bad = (pct > MAX_BAD_POINT_PCT) | np.logical_or.reduceat(invalid, starts)
         valid = (~bad).repeat(np.diff(np.r_[starts, len(seconds)]))
         result = None
         payload = None
@@ -238,6 +269,7 @@ def estimate(frame, legs, pool, priors, substitutes):
                         None,
                         None,
                         float(share[j]),
+                        float(pct[j]),
                         *lineage,
                     )
                 )
@@ -257,6 +289,7 @@ def estimate(frame, legs, pool, priors, substitutes):
                         bool(conv),
                         bool(cap),
                         float(share[j]),
+                        float(pct[j]),
                         *lineage,
                     )
                 )
@@ -275,6 +308,7 @@ def estimate(frame, legs, pool, priors, substitutes):
             "mass0_converged": pl.Boolean,
             "is_payload_capped": pl.Boolean,
             "gap_interpolated_pct": pl.Float64,
+            "bad_point_pct": pl.Float64,
             "openap_match_mode": pl.String,
             "openap_typecode": pl.String,
             "openap_aircraft": pl.String,
