@@ -20,6 +20,12 @@ Proposed methodology. All source values, versions and interpretations remain unv
 
 ---
 
+After stitching, classify flight purpose and exclude non-commercial legs
+from Gold. Resolve re-stitches in Silver only. Use independent `leg_key`
+surrogates for lineage and restatements and stable `aircraft_sk` surrogates
+for aircraft totals. Keep identifiers, natural keys and their hashes out
+of Gold and audit exports. Public tracker linkage remains possible.
+
 ## 2. Fuel Burn Estimation (`OpenAP 2.6.2` + Fallbacks)
 
 - **Primary (Trajectory-based):** Flat batch-vectorized NumPy solver grouped by `openap_typecode` using `np.add.reduceat` and cached `FuelFlow` models (`@lru_cache`). Covers 36 native aircraft types plus 20+ synonyms in OpenAP `2.6.2`.

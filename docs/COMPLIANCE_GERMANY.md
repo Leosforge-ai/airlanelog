@@ -10,8 +10,11 @@
 
 Follow the [trace filter and identity rules](ARCHITECTURE.md#1-local-execution).
 Reject uncertain records in memory. Retain only aggregate drop counts for
-rejected traffic and reconcile them at gate 14. Restrict Silver access and
-review linkability of stable Gold aircraft keys before publication.
+rejected traffic and reconcile them at gate 14. Restrict Silver access. Keep the identity mapping and `match_key_15m`
+there. Only independent surrogates may identify aircraft and legs in Gold
+and audit exports. Stable `aircraft_sk` values with times and airports can
+still be matched to tail numbers through public trackers. The project
+accepts this residual linkage risk for airline aircraft.
 
 ### Residency and processor review
 
@@ -24,7 +27,7 @@ notes pending verification against current official texts.
 
 - `silver_star.dim_disclosure` seeds **`disclosure_sk = 0` -> `disclosure_value = NULL` (`INTENTIONALLY_BLANK`)**.
 - Standard runs set `approved_disclosure_sk = 0` (verified by QA Gates #11–#13).
-- **Mandatory transparency note** (published in `Verfahrensdokumentation`, export manifests, and methodology sheets): state explicitly that (a) non-commercial/private/military/PIA/LADD/surface traffic is excluded pre-Bronze for GDPR Art. 25 data minimization with aggregate counts reconciled in `bronze.ingestion_manifest`, and (b) row-level `disclosure` is intentionally kept blank (`disclosure_sk = 0`) by default while normative boundaries, licenses, and methodology disclosures live at the run/report level unless an approved override ID (`1, 2, 3...`) is enabled.
+- **Mandatory transparency note** (published in `Verfahrensdokumentation`, export manifests, and methodology sheets): state explicitly that (a) the trace filter excludes private/GA, military, state, police, PIA/LADD and surface traffic before Bronze for GDPR Art. 25 data minimization with aggregate counts reconciled in `bronze.ingestion_manifest`. Flight purpose is determined after stitching and non-commercial legs are excluded before Gold. State that (b) row-level `disclosure` is intentionally kept blank (`disclosure_sk = 0`) by default while normative boundaries, licenses, and methodology disclosures live at the run/report level unless an approved override ID (`1, 2, 3...`) is enabled.
 
 ---
 
@@ -35,7 +38,7 @@ notes pending verification against current official texts.
 | **DIN EN ISO 14083:2024-06** | Active German DIN standard | Reference alongside **GLEC v3.3**; do not claim "certified". |
 | **UWG + EmpCo** *(Dir. (EU) 2024/825)* | **In force since Sept 27, 2026** (no grace period) | Ban *"carbon-neutral"* / *"climate-neutral"* offset claims (UWG Annex item 4c) and vague *"green flight"* labels. Always show system boundary (WTW/TTW) and comparison method. |
 | **CountEmissions EU** *(Reg. (EU) 2026/1030)* | Entered force Jun 1, 2026; applies **Dec 2, 2030** | `is_eu_eea` airport flags, Option A/B/C/D tags, non-normative RFI separation. SMEs exempt from mandatory third-party verification unless offering an approved external tool. |
-| **CSRD Omnibus I** *(Dir. (EU) 2026/470)* & **Revised ESRS** *(Reg. (EU) 2026/1563)* | Revised ESRS starts **Jan 1, 2027**; DE bill deadline **Mar 19, 2027** | Limited assurance baseline; keep methodology changelog, population completeness, and restatement diffs (`match_key_15m`). |
+| **CSRD Omnibus I** *(Dir. (EU) 2026/470)* & **Revised ESRS** *(Reg. (EU) 2026/1563)* | Revised ESRS starts **Jan 1, 2027**; DE bill deadline **Mar 19, 2027** | Limited assurance baseline; keep methodology changelog, population completeness, and restatement diffs by run and `leg_key` (old/new surrogates for splits and merges). |
 | **GoBD** *(§§ 145–147 AO, §§ 238 ff. HGB)* | Active | Append-only `run_id` immutability, written **Verfahrensdokumentation**, **8-yr** billing-linked / **10-yr** annual-account archive retention, **Z3 machine-readable export** (CSV/Parquet + schema). |
 | **EU ETS Non-CO2 MRV** *(Reg. (EU) 2024/2493)* | Active (NEATS.v3) | **NEATS** is the sole approved regulatory operator tool; label AirLaneLog's `1.7x` RF column strictly as analytical. |
 | **EU AI Act** | Art. 4 (Feb 2025) & Art. 50 (**Aug 2, 2026**) active; Annex III pushed to **Dec 2, 2027** | Maintain Art. 4 AI Literacy policy & tool inventory (including Orca.dev vendors); label AI-generated public text (Art. 50); keep `agent_query_log` pseudonymous with retention limit. |
