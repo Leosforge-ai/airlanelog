@@ -53,7 +53,12 @@ are committed, under `tests/fixtures/`.
   and [DHL Air UK](https://www.dhl.com/content/dam/dhl/local/gb/core/documents/pdf/gb-dhl-express-gb-gender-pay-gap-report-2023.pdf#page=4) (DHK).
   A cargo operator may also fly passenger charters. Do not assign a leg
   purpose solely from this list.
-- Apply [56 explicit exclusions](../src/airlanelog/seeds/designator_exclusions.toml)
+- [M4 supplement](../src/airlanelog/seeds/supplement.toml) restores 22 passenger
+  and eight cargo prefixes. Each row cites its identifier source, the FAA
+  directory above or [Singapore IMDA for SQC](https://www.imda.gov.sg/-/media/imda/files/inner/archive/news-and-events/news_and_events_level2/20110524144938/annexb.pdf).
+  The SQC evidence is historical. It does not confirm current independent
+  operations. MSC is Air Cairo, a passenger airline. Neither is globally denied.
+- Apply [54 explicit exclusions](../src/airlanelog/seeds/designator_exclusions.toml)
   last, including to manual additions. Each has a reason and source.
   Military, state, VIP, business, fractional, ambulance, helicopter, air taxi,
   training, virtual and defunct or ambiguous operators are out of scope.
@@ -112,8 +117,8 @@ assert built["blob"] == Path("src/airlanelog/seeds/designators.toml").read_bytes
 
 ## Commercial admission lists
 
-The [m3-2 seeds](../src/airlanelog/seeds/) cover 97 aircraft types and
-144 airline prefixes. These are deliberately conservative and pending
+The [m3-2 types and m4-1 operators](../src/airlanelog/seeds/) cover 97 aircraft types and
+174 airline prefixes. These are deliberately conservative and pending
 owner review. Every observed callsign must qualify. Neither a type nor
 a prefix alone proves commercial operation. Restart after versioned changes.
 The manifest records both exact digests. A day admitted by different
@@ -151,7 +156,7 @@ No upstream model file is bundled.
 | Source | Used for | Licence | Required credit (provisional) | Retrieval | Status |
 | --- | --- | --- | --- | --- | --- |
 | [adsb.lol globe_history](https://github.com/adsblol/globe_history_2026) | Primary commercial tracks | [ODbL-1.0](https://opendatacommons.org/licenses/odbl/1-0/) | Flight tracks derived from adsb.lol, licensed under ODbL-1.0. | Stream the specified split tar release over HTTPS or read existing local parts in order. Never store raw days. | M1 reader, terms unverified |
-| [OpenAP 2.6.2](https://pypi.org/project/openap/2.6.2/) | Fuel flow | Code LGPL-3.0, data folder GPL-3.0 | OpenAP 2.6.2. Preserve upstream copyright and licence notices. | Install from PyPI via uv. Import only in the future fuel module. Do not vendor model files. See the H-02 note on existing numeric priors. | Locked, terms unverified |
+| [OpenAP 2.6.2](https://pypi.org/project/openap/2.6.2/) | Fuel flow | Code LGPL-3.0, data folder GPL-3.0 | OpenAP 2.6.2. Preserve upstream copyright and licence notices. | Install from PyPI via uv. Import only in the isolated fuel worker. Do not vendor model files. See the H-02 note on existing numeric priors. | Locked, terms unverified |
 | [DESNZ / DEFRA conversion factors](https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting) | Isolated fallback and comparison | OGL-UK-3.0 | Contains public sector information licensed under the Open Government Licence v3.0. | 2026 flat-format XLSX downloaded and parsed; see [M3 sources](#desnz--defra-2026-conversion-factors). | M3 parser, terms unverified |
 | [GLEC Framework](https://www.smartfreightcentre.org/) | Methodology reference | Publisher copyright, cite only | Smart Freight Centre, GLEC Framework v3.3, relevant section. | Loader accepts owner-reviewed rows only, all forced unverified. Never republish tables. | Reference, unverified |
 | ISO 14083 | Boundaries and factor constants | Copyrighted standard | DIN EN ISO 14083:2024-06, applicable clause. | Consult authorised copy at a DIN Normen-Infopoint. | Reference, unverified |

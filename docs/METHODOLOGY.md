@@ -81,3 +81,58 @@ pending verification). Never call the ICEC API or use its outputs.
 Compare like-for-like coverage, years and emission boundaries using the
 [validation benchmarks](DATA_SOURCES.md#validation-benchmarks). Cite GLEC
 methodology without reproducing its tables.
+
+## M4 implementation choices and limits
+
+### Time and geometry
+
+Use UTC buckets and the first observed point in each, retaining both sides
+of phase transitions. Ground uses 5 s. Preserve sparse gaps rather than
+manufacturing a regular observation series. Reject jumps against the last
+accepted point. Interpolate missing TAS only between valid observations
+within 120 s in the same airborne block. ERA5 is optional and absent.
+
+Split a sustained stop at its time midpoint. Ground evidence alone suffices.
+Otherwise require altitude below 1,000 ft above the nearest airport and a
+spherical distance at most 15 km. Use that same inclusive radius to snap
+each endpoint, breaking ties by ICAO. An unknown endpoint keeps -1.
+Aircraft or type changes end a segment. A caller may supply a Polars
+predicate marking confirmed oceanic gaps. Without evidence the ordinary
+45-minute limit applies. A single day cannot prove truncation. Mark an
+open edge when the airborne segment lacks a ground endpoint and starts or
+ends within 45 minutes of the missing partition.
+
+Require two airborne observations. Departure and arrival are the first
+and last such timestamps. Track distance sums airborne arcs and GCD uses
+their endpoints on a 6,371 km sphere. Purpose is provisional. Use cargo
+type evidence, supplemented by operator evidence for convertible types.
+Other candidates default to passenger service. This does not verify ferry,
+diversion, charter or individual payload status. Review before M5 allocation.
+
+### Fuel and allocation
+
+Use exact OpenAP types with synonyms disabled. Missing drag or kinematic
+models count as unsupported. Subdivide airborne intervals into equal steps
+of at most 120 s, interpolating midpoint TAS and altitude. For gaps above
+300 s generate great-circle midpoints, assume level flight, and record
+the percentage of elapsed airborne time bridged. Coordinates are transient.
+The flow model uses flight conditions only. Surface fuel uses observed
+ground-to-ground seconds capped at 120 s per interval and 1,200 s per leg,
+times the model's idle flow and engine count. These caps are provisional.
+Absent surface time contributes zero observed seconds. Airborne climb and
+approach remain in trip burn. Scenario totals include taxi once.
+
+Use reviewed type-level low/mid/high payload masses and reserve from
+`silver_star.dim_load_prior` when supplied. Without them the diagnostic
+envelope uses OpenAP 2.6.2 mass.from_range's payload capacity floored at
+zero, its default 0.8 load fraction and 0/1 bounds, with zero added reserve.
+It is unsuitable for reporting. No passengers or cargo counts are inferred.
+Convergence and cap flags describe the middle scenario.
+
+A calibrated `silver_star.fuel_surrogate` supplies OD/type trip quantiles
+and separate taxi fuel for fallbacks. Without calibration, `DISTANCE`
+reserves the leg for M5 DESNZ comparison with NULL fuel quantities.
+Incomplete inputs and nonfinite model outputs also take this path.
+No emissions are computed here. Future `pax_kg`, `belly_kg`, `total_kg`
+all measure WTW kg CO2e excluding RF. They represent the passenger share,
+cargo share and combined amount under the same allocation rule.

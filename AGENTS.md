@@ -31,7 +31,7 @@ Read this file in full before editing code, running queries, or reviewing branch
 - **Sentinel keys:** Always use `-1` for unknown aircraft/airport/operator rows (no silent inner-join drops). Reserve `0` on `dim_disclosure` strictly for `INTENTIONALLY_BLANK` (`disclosure_value IS NULL`).
 - **RFI isolation:** Multiply **only verified combustion CO2** (`ttw_co2_kg_per_unit`) by `rf_co2_multiplier` (`1.7`)—never `CH4`, `N2O`, or `WTT`.
 - **DESNZ distance fallback:** Never stack ICAO `+50/+100/+125 km` detour uplift on top of DESNZ `tkm`/`pkm` factors.
-- **OpenAP:** Import only inside the future fuel module. Run the flat sorted NumPy fixed-point `mass0` solver (`np.add.reduceat`, cached `FuelFlow`, midpoint lagged burn, cruise gap bridging for `dt_s > 300`). Store `trip_fuel_airborne_kg` and `taxi_lto_fuel_kg` separately.
+- **OpenAP:** Import only inside the isolated fuel worker. Run the flat sorted NumPy fixed-point `mass0` solver (`np.add.reduceat`, cached `FuelFlow`, midpoint lagged burn, cruise gap bridging for `dt_s > 300`). Store `trip_fuel_airborne_kg` and `taxi_lto_fuel_kg` separately.
 
 ---
 

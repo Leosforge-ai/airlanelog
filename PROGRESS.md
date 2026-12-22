@@ -8,7 +8,7 @@ Mark a milestone done only after its checks pass and Claude approves the final b
 | M1 Pre-Bronze filter and ingest | Done | Stream synthetic split archives without raw storage. Test every exclusion, missing fields, corrupt records, mixed ground altitude and reconciled drop counts. |
 | M2 Schema and 14 QA gates | Done | Exercise all [14 gates](docs/ARCHITECTURE.md) on valid and corrupted fixtures. Verify sentinels, blank disclosure and Gold identity boundaries. |
 | M3 Reference data loaders | Review pending | Verify source terms, versions, hashes, commercial type and designator lists, airport data and official factor references. |
-| M4 Legs and fuel | Planned | Stitch across midnight without duplicates. Test airspeed, convergence, gap handling and separate taxi fuel. |
+| M4 Legs and fuel | Review pending, real gate 2 blocked | Stitch across midnight without duplicates. Test airspeed, convergence, gap handling and separate taxi fuel. |
 | M5 Emissions and allocation | Planned | Verify mass balance, isolated DESNZ comparison and fallback, and combustion-only RFI. |
 | M6 Three-day real run | Planned | Stream three consecutive days locally, verify the central departure day with both neighbours and pass blocking QA. |
 | M7 Outputs, CLI and audit bundle | Planned | Reproduce an approved run from versioned inputs, manifests, code revision and credits. Test restatement without overwrites. |
@@ -123,3 +123,26 @@ type and operator scan. Temporary run output was removed.
 The measured one-day storage lower bound is 0.50 GiB Bronze, 0.36 GiB Silver
 points and about 6 MB for legs plus Gold combined per day. Recheck at M6.
 Iceberg/Basin Catalog, D1 and Modal remain deferred options.
+
+## M4 diagnostic run
+
+The 2026-12-18 prod-0 release matched the M1 SHA-256. With 174 prefixes,
+11,761 aircraft passed (previously 10,899), yielding 25,370,283 Bronze
+points and 15,164,038 Silver points. Of 63,689 traces, first-match drops
+were 7,197 non-ICAO, 5,946 flags, 28,720 category, 4,879 type, 1,615
+callsign and 3,571 prefix. The in-memory flag check and a separate Parquet
+scan across 171 observed prefixes and 67 types found zero business,
+military or state indicators. They cannot establish actual mission purpose.
+
+The one-day build found 53,456 legs. Open edges affected 4,507 (3,318
+start, 1,189 end). These are possible truncations. Only adjacent days
+can confirm them. OpenAP produced 15,597 diagnostic estimates (29.18%).
+The other 37,859 (70.82%) need fallback inputs. There were 15,746 without
+an exact model, 22,045 incomplete tracks and 68 model-domain failures.
+
+**Gate 2 blocked** with 35,355 legs (66.14%) missing at least one airport
+against the 15% threshold. Both endpoints were unknown on 12,854 legs.
+Gates 1 and 14 had zero discrepancies, gate 7 measured 3.52% capped or
+unconverged and gate 9 saw 24 hours. All four passed. The run was marked
+`QA_FAILED`, Gold stayed empty and temporary outputs were removed.
+Investigate fragment coverage and endpoint evidence before publication.

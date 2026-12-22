@@ -94,6 +94,12 @@ independently before enabling any expiry.
   - `flight_purpose`: `SCHEDULED_PAX_BELLY`, `DEDICATED_FREIGHTER`, `COMBI`, `FERRY_POSITIONING`, `CIRCUIT_TRAINING`, `DIVERSION`. Classify purpose after stitching and exclude non-commercial legs before Gold.
   - `dep_ts_utc`, `arr_ts_utc`, `origin_icao`, `dest_icao`, `origin_snap_dist_km`, `dest_snap_dist_km`, `track_dist_km`, `gcd_km`, `gap_count`, `max_gap_s`, `completeness_score`, `quality_flags`.
 
+M4 runs one fresh workspace per departure day. The match tuple stays
+in Silver. Within-build collisions receive `AMBIGUOUS_MATCH`. No cross-build
+matches are automatically confirmed. Historical restitch approval, splits
+and merges are still pending. Silver stores `INTERPOLATED` for bracketed
+short TAS holes. The leg-level source can be `MIXED`.
+
 ### Layer C — `silver_star` (Conformed Star Schema Before Gold)
 
 **Dimensions:**
@@ -162,14 +168,14 @@ for production calculations.
 |---|---|---|---|
 | 1 | `PK_UNIQUENESS` | `[BLOCKING]` | `0` duplicate `(leg_key, calc_run_id, fuel_model_code)` rows in `fact_leg_fuel_estimate` |
 | 2 | `UNKNOWN_SENTINEL_SHARE` | `[WARN >15% BLOCK]` | Percentage of commercial airborne legs with unknown aircraft or either airport. Warn above zero through 15% inclusive, block above 15%. An empty denominator records zero. |
-| 3 | `MASS_BALANCE_ALLOC` | `[BLOCKING]` | `ABS((pax + belly) - total) <= 0.01 kg` of allocated emissions on each `SCHEDULED_PAX_BELLY` row, including comparison rules |
+| 3 | `MASS_BALANCE_ALLOC` | `[BLOCKING]` | `ABS((pax + belly) - total) <= 0.01 kg` of allocated emissions on each `SCHEDULED_PAX_BELLY` or `COMBI` row, including comparison rules |
 | 4 | `RFI_ISOLATION` | `[BLOCKING]` | `wtt_with_rf == wtt_no_rf` and TTW delta matches `(rf_mult - 1) * ttw_co2_kg` within `0.01` kg. Either with-RF field triggers both checks at 1.7. |
 | 5 | `FACTOR_DISAGG_VERIFIED` | `[BLOCKING]` | Every proposed RF row needs verified disaggregation and a recognised combustion basis. Either missing condition blocks before approval. |
-| 6 | `GLEC_VS_DESNZ_PARITY` | `[BLOCKING]` | Absolute median of signed fuel-only no-RF WTW differences in percent of the primary value, at most 1%. Use the default rule only. Missing pairs, zero denominator or no evidence block. |
+| 6 | `GLEC_VS_DESNZ_PARITY` | `[BLOCKING]` | Absolute median of signed fuel-only no-RF WTW differences in percent of the primary value, at most 1%. Use the default rule only. Missing pairs or a zero denominator block. Only a nonempty day with matching, explicitly flagged distance fallbacks on every eligible leg passes without fuel comparisons. |
 | 7 | `OPENAP_CONVERGENCE` | `[WARN]` | Percentage of OPENAP rows unconverged, capped or missing flags must be below 5%. No OPENAP rows warns. |
 | 8 | `INTENSITY_BAND` | `[WARN]` | Count distinct primary default-rule legs with positive freight activity and missing intensity or intensity outside inclusive `250–2,500 g CO2e/tkm` |
 | 9 | `DAY_COVERAGE_HOURS` | `[WARN]` | `coverage_hours_present < 24` in `bronze.ingestion_manifest` |
-| 10 | `NON_AVIATION_EXCLUDE` | `[BLOCKING]` | `0` non-commercial or surface rows in any Gold leg output. Check candidates before publication and reject unexpected Gold column names. Tests verify exact view projections and synthetic values. |
+| 10 | `NON_AVIATION_EXCLUDE` | `[BLOCKING]` | `0` non-commercial or surface rows in any Gold leg output. Check candidates before publication and compare the installed Gold SQL definitions with their trusted baseline, including aliases. Reject extra Gold tables and views. Tests verify exact view projections and synthetic values. |
 | 11 | `DISCLOSURE_ID0_MUST_BE_NULL` | `[BLOCKING]` | Exactly `1` row in `dim_disclosure` with `disclosure_sk = 0` AND `disclosure_value IS NULL` and code `INTENTIONALLY_BLANK` |
 | 12 | `DISCLOSURE_FK_INTEGRITY` | `[BLOCKING]` | `0` null or orphan `disclosure_sk` values in `fact_leg_emissions_allocation` |
 | 13 | `DISCLOSURE_DEFAULT_ZERO_GUARD` | `[BLOCKING]` | All rows use `disclosure_sk = COALESCE(dim_run_manifest.approved_disclosure_sk, 0)` |
@@ -182,3 +188,19 @@ for production calculations.
 Callers configure memory, threads and local spill on their connection.
 M2 needs no spatial extension. When M4 loads it for airport snapping,
 set `geometry_always_xy = true`. Never log SQL containing credentials.
+
+
+## M4 checks and publication binding
+
+`control.fuel_qa` records gates 1, 2, 7, 9 and 14 only. Blocking failures
+raise after recording diagnostics. The M4 manifest uses -1 for a pending
+primary emissions factor. M5 must provide a real calculation before full QA.
+
+Allocation `pax_kg`, `belly_kg` and `total_kg` are WTW no-RF kg CO2e.
+Allocation and comparison rows identify the fuel model and low/mid/high
+scenario. Comparison rows also carry the factor key and applicable distance.
+Full QA saves a SHA-256 digest of ordered row hashes for source and calculation
+metadata (excluding mutable approval status), legs and aircraft, candidates,
+fuel, comparisons and gate results. Gold checks it at read time. Use the same
+time zone for QA and publication. This detects accidental data drift under
+trusted schema administration. M7 still needs immutable publication storage.
