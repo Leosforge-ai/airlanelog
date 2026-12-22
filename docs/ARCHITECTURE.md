@@ -1,6 +1,23 @@
 # AirLaneLog — Technical architecture
 
-This is a plan for M1 onward. M0 provides only the package and test harness.
+M1 implements one-day ingestion and the initial Silver identity map.
+The schema, downstream stages and full QA suite below are design targets.
+
+M1 uses a POSIX writer lock, a projected msgspec decoder for gzip-compressed
+readsb JSON, and bounded Polars batches for admission and point conversion.
+The initial aircraft identity is the accepted ICAO address and registration
+pair. Changes to either produce a new key pending later identity reconciliation.
+The JSON manifest counts one raw record per trace member, including corrupt
+members, and one written record per accepted trace. The separate `kept_points`
+count is the Parquet row count. The planned SQL manifest will map the
+`dropped` counters into columns.
+
+Current admission accepts categories A2 through A5, requires header flags
+and registration, and checks every observed nonblank callsign against the
+[provisional M1 lists](DATA_SOURCES.md#m1-seed-lists). Sparse point metadata
+can supply category evidence. Missing evidence, any prohibited category
+or flag, or an unrecognised callsign rejects the trace. M3 will verify
+the designators against OpenFlights.
 
 ## 1. Local execution
 

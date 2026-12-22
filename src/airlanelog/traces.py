@@ -1,0 +1,209 @@
+"""Field projection and whole-trace admission. Nothing here performs I/O."""
+
+from functools import reduce
+from operator import or_
+from typing import Annotated
+
+import msgspec
+import polars as pl
+
+# Conservative subsets of spike/one-day-sizing 9814452, spike/ingest.py.
+# See docs/DATA_SOURCES.md for selection and outstanding M3 verification.
+FILTER_VERSION = "seed-1"
+TYPES = [
+    "A319",
+    "A320",
+    "A321",
+    "A20N",
+    "A21N",
+    "A332",
+    "A333",
+    "A359",
+    "A388",
+    "B737",
+    "B738",
+    "B739",
+    "B38M",
+    "B744",
+    "B748",
+    "B752",
+    "B763",
+    "B772",
+    "B77W",
+    "B788",
+    "B789",
+    "B78X",
+    "MD11",
+]
+# American, Air France, British Airways, Delta, Lufthansa, FedEx, KLM,
+# Ryanair, Southwest, Emirates, United and UPS.
+DESIGNATORS = [
+    "AAL",
+    "AFR",
+    "BAW",
+    "DAL",
+    "DLH",
+    "FDX",
+    "KLM",
+    "RYR",
+    "SWA",
+    "UAE",
+    "UAL",
+    "UPS",
+]
+
+
+# Bound numeric fields before batching so one malformed record cannot
+# overflow a Polars column or the conversion to epoch milliseconds.
+FlagBits = Annotated[int, msgspec.Meta(ge=0, le=2**32 - 1)]
+Seconds = Annotated[float, msgspec.Meta(ge=-1e12, le=1e12)]
+
+
+class Info(msgspec.Struct):
+    flight: str | None = None
+    category: str | None = None
+    dbFlags: FlagBits | None = None
+    tas: float | None = None
+    mach: float | None = None
+    oat: float | None = None
+
+
+class Point(msgspec.Struct, array_like=True):
+    offset: Seconds
+    lat: float
+    lon: float
+    alt: float | str | None
+    gs: float | None
+    track: float | None
+    flags: FlagBits
+    vs: float | None
+    info: Info | None = None
+    src: str | None = None
+
+
+class Trace(msgspec.Struct):
+    icao: str
+    timestamp: Seconds
+    trace: list[Point]
+    r: str | None = None
+    t: str | None = None
+    dbFlags: FlagBits | None = None
+    category: str | None = None
+
+
+# Decode directly to typed fields. Unknown keys are skipped even inside points.
+decode = msgspec.json.Decoder(Trace).decode
+
+
+def evidence(a: Trace):
+    infos = [p.info for p in a.trace if p.info is not None]
+    flags = [a.dbFlags, *(i.dbFlags for i in infos)]
+    categories = [a.category, *(i.category for i in infos)]
+    flights = {i.flight.strip() for i in infos if i.flight and i.flight.strip()}
+    return (
+        a.icao,
+        reduce(or_, (x for x in flags if x is not None), 0),
+        list({c for c in categories if c is not None}),
+        a.t,
+        a.dbFlags is not None and bool(a.r and a.r.strip()),
+        list(flights),
+    )
+
+
+def decisions(batch: list[Trace]) -> list[str]:
+    """One reason per trace. Sparse snapshots supplement the header, never override it."""
+    c = pl.col
+    e = pl.element()
+    categories = c("categories")
+    calls = c("calls")
+    reason = (
+        pl.when(~c("hex").str.contains(r"^[A-Fa-f0-9]{6}$"))
+        .then(pl.lit("non_icao"))
+        .when((c("flags") & 15) != 0)
+        .then(pl.lit("flags"))
+        .when(
+            (categories.list.len() == 0)
+            | categories.list.eval(~e.is_in(["A2", "A3", "A4", "A5"])).list.any()
+        )
+        .then(pl.lit("category"))
+        .when(~c("type").is_in(TYPES).fill_null(False))
+        .then(pl.lit("type"))
+        .when(~c("metadata"))
+        .then(pl.lit("metadata"))
+        .when(
+            (calls.list.len() == 0)
+            | calls.list.eval(
+                ~e.str.contains(r"^[A-Z]{3}[0-9][A-Z0-9]{0,4}$")
+            ).list.any()
+        )
+        .then(pl.lit("callsign"))
+        .when(calls.list.eval(~e.str.head(3).is_in(DESIGNATORS)).list.any())
+        .then(pl.lit("designator"))
+        .otherwise(pl.lit("kept"))
+    )
+    schema = {
+        "hex": pl.String,
+        "flags": pl.Int64,
+        "categories": pl.List(pl.String),
+        "type": pl.String,
+        "metadata": pl.Boolean,
+        "calls": pl.List(pl.String),
+    }
+    frame = pl.DataFrame([evidence(a) for a in batch], schema=schema, orient="row")
+    return frame.lazy().select(reason).collect(engine="streaming").to_series().to_list()
+
+
+def rows(a: Trace, aircraft_sk: int):
+    flight = None
+    for p in a.trace:
+        i = p.info
+        if i and i.flight and i.flight.strip():
+            flight = i.flight.strip()
+        yield (
+            aircraft_sk,
+            a.t,
+            round((a.timestamp + p.offset) * 1000),
+            p.lat,
+            p.lon,
+            None if p.alt is None else str(p.alt),
+            p.gs,
+            p.track,
+            p.flags,
+            p.vs,
+            p.src,
+            flight,
+            i.tas if i else None,
+            i.mach if i else None,
+            i.oat if i else None,
+        )
+
+
+def points(records: list[tuple]) -> pl.DataFrame:
+    schema = {
+        "aircraft_sk": pl.Int64,
+        "type": pl.String,
+        "ts_epoch_ms": pl.Int64,
+        "lat": pl.Float64,
+        "lon": pl.Float64,
+        "alt": pl.String,
+        "gs_kts": pl.Float64,
+        "track_deg": pl.Float64,
+        "flags": pl.Int64,
+        "vert_rate_fpm": pl.Float64,
+        "src_type": pl.String,
+        "flight": pl.String,
+        "tas": pl.Float64,
+        "mach": pl.Float64,
+        "oat": pl.Float64,
+    }
+    alt = pl.col("alt")
+    return (
+        pl.DataFrame(records, schema=schema, orient="row")
+        .lazy()
+        .with_columns(
+            (alt == "ground").alias("is_on_ground"),
+            alt.cast(pl.Float64, strict=False).alias("alt_baro_ft"),
+        )
+        .drop("alt")
+        .collect(engine="streaming")
+    )

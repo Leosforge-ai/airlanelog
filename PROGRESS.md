@@ -4,8 +4,8 @@ Mark a milestone done only after its checks pass and Claude approves the final b
 
 | Milestone | Status | Exit criteria |
 | --- | --- | --- |
-| M0 Foundation | Review pending | Locked uv package, licence and source register, import isolation test and Ruff pass. |
-| M1 Pre-Bronze filter and ingest | Planned | Stream synthetic split archives without raw storage. Test every exclusion, missing fields, corrupt records, mixed ground altitude and reconciled drop counts. |
+| M0 Foundation | Done | Locked uv package, licence and source register, import isolation test and Ruff pass. |
+| M1 Pre-Bronze filter and ingest | Review pending | Stream synthetic split archives without raw storage. Test every exclusion, missing fields, corrupt records, mixed ground altitude and reconciled drop counts. |
 | M2 Schema and 14 QA gates | Planned | Exercise all [14 gates](docs/ARCHITECTURE.md) on valid and corrupted fixtures. Verify sentinels, blank disclosure and Gold identity boundaries. |
 | M3 Reference data loaders | Planned | Verify source terms, versions, hashes, commercial type and designator lists, airport data and official factor references. |
 | M4 Legs and fuel | Planned | Stitch across midnight without duplicates. Test airspeed, convergence, gap handling and separate taxi fuel. |
@@ -13,6 +13,41 @@ Mark a milestone done only after its checks pass and Claude approves the final b
 | M6 Three-day real run | Planned | Stream three consecutive days locally, verify the central departure day with both neighbours and pass blocking QA. |
 | M7 Outputs, CLI and audit bundle | Planned | Reproduce an approved run from versioned inputs, manifests, code revision and credits. Test restatement without overwrites. |
 | M8 Cloud and public site | Planned | Validate R2 access isolation, publication rights, brand availability, privacy and legal review before launch. |
+
+M1 includes the local and HTTP reader, projected decoder, provisional
+allowlists, immutable Bronze partitions, Silver identity map and CLI.
+Official list verification remains in M3. The single-day check does not
+replace M6.
+
+## M1 stream check
+
+The CLI implementation at `bf69605` streamed the adsb.lol release
+`v2026.12.18-planes-readsb-prod-0` (ODbL-1.0). Its 2,999,751,680 bytes
+matched the sizing spike SHA-256
+`a1785d5f5a7ff052b160f47aa75ffb064d349ac0a0fd440b9530096fd81e5c7e`.
+Aggregate Parquet counts matched the manifest before the output was removed.
+This check predates the final tar end-marker and numeric range guards,
+Silver staging change and package version bump.
+
+| First matching rule or result | Spike | M1 seed-1 |
+| --- | ---: | ---: |
+| Raw traces | 63,689 | 63,689 |
+| Non-ICAO | 7,197 | 7,197 |
+| Flags | 5,946 | 5,946 |
+| Category | 25,545 | 28,720 |
+| Type | 7,070 | 8,204 |
+| Missing metadata | 0 | 0 |
+| Callsign | 2,030 | 1,442 |
+| Airline prefix | 3,638 | 9,814 |
+| Kept traces | 12,263 | 2,366 |
+| Kept points | 27,275,036 | 7,376,856 |
+
+M1 kept 2,366 distinct aircraft with points in all 24 UTC hours. Its
+category check requires positive evidence and both seed lists are narrower.
+First-match counting means earlier exclusions change later rule totals.
+M1 reported no corrupt trace members.
+
+## Sizing spike
 
 The measured one-day storage lower bound is 0.50 GiB Bronze, 0.36 GiB Silver
 points and about 6 MB for legs plus Gold combined per day. Recheck at M6.
