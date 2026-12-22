@@ -1,5 +1,4 @@
 -- Scope every measurement to one calculation, its build and its source manifest.
-INSERT INTO silver_star.fact_pipeline_qa
 WITH run AS (
     SELECT * FROM silver_star.dim_run_manifest WHERE run_id = $run_id
 ), source AS (
@@ -19,20 +18,18 @@ WITH run AS (
     SELECT (d.wtw_no_rf_kg - c.wtw_no_rf_kg) * 100 / nullif(c.wtw_no_rf_kg, 0) AS delta_pct
     FROM candidates c
     LEFT JOIN silver_star.fact_leg_emissions_defra_cmp d
-      ON d.leg_key = c.leg_key AND d.calc_run_id = c.calc_run_id AND d.basis = 'FUEL'
+      ON d.leg_key = c.leg_key AND d.calc_run_id = c.calc_run_id AND d.basis = 'FUEL' AND d.factor_sk IS NOT NULL AND d.fuel_model_code=c.fuel_model_code AND d.fuel_scenario=c.fuel_scenario
     WHERE c.is_primary AND c.is_default_rule AND c.basis = 'FUEL'
 ), unknowns AS (
     SELECT coalesce(100.0 * count(*) FILTER (
         WHERE aircraft_sk = -1 OR origin_airport_sk = -1 OR dest_airport_sk = -1
     ) / nullif(count(*), 0), 0) AS pct FROM legs
 ), unexpected_gold AS (
-    SELECT * FROM information_schema.columns
-    WHERE table_catalog = current_database() AND table_schema = 'gold'
-      AND column_name NOT IN (
-          'leg_key','aircraft_sk','calc_run_id','dep_ts_utc','origin_airport_sk',
-          'dest_airport_sk','wtw_no_rf_kg','disclosure_value','dep_month','rule_code',
-          'intensity_g_per_tkm','defra_wtw_no_rf_kg'
-      )
+    SELECT * FROM control.gold_contract g FULL JOIN
+      (SELECT view_name,sql FROM duckdb_views() WHERE database_name=current_database() AND schema_name='gold')
+    USING(view_name) WHERE definition IS DISTINCT FROM sql
+    UNION ALL BY NAME SELECT table_name AS view_name FROM duckdb_tables()
+      WHERE database_name=current_database() AND schema_name='gold'
 ), measures (id, name, severity, value_measured, op, limit_value) AS (
     SELECT 1, 'PK_UNIQUENESS', 'BLOCKING',
            count(*) - count(DISTINCT (leg_key, calc_run_id, fuel_model_code)), '=', 0
@@ -43,7 +40,7 @@ WITH run AS (
     UNION ALL
     SELECT 3, 'MASS_BALANCE_ALLOC', 'BLOCKING',
            count(*) FILTER (WHERE (abs(pax_kg + belly_kg - total_kg) <= 0.01) IS NOT TRUE),
-           '=', 0 FROM candidates WHERE flight_purpose = 'SCHEDULED_PAX_BELLY'
+           '=', 0 FROM candidates WHERE flight_purpose IN ('SCHEDULED_PAX_BELLY','COMBI')
     UNION ALL
     SELECT 4, 'RFI_ISOLATION', 'BLOCKING',
            count(*) FILTER (WHERE (wtt_with_rf_kg = wtt_no_rf_kg
@@ -58,7 +55,12 @@ WITH run AS (
            '=', 0 FROM rf
     UNION ALL
     SELECT 6, 'GLEC_VS_DESNZ_PARITY', 'BLOCKING',
-           CASE WHEN count(delta_pct) = count(*) THEN abs(median(delta_pct)) END,
+           CASE WHEN count(*)=0 AND EXISTS (SELECT 1 FROM legs)
+                AND NOT EXISTS (SELECT 1 FROM legs l
+                  LEFT JOIN fuel f USING(leg_key)
+                  LEFT JOIN candidates c ON c.leg_key=l.leg_key AND c.is_primary AND c.is_default_rule
+                  WHERE (f.is_fallback AND c.basis IN ('TKM','PKM') AND c.fuel_model_code=f.fuel_model_code) IS NOT TRUE)
+                THEN 0 WHEN count(delta_pct) = count(*) THEN abs(median(delta_pct)) END,
            '<=', 1 FROM parity
     UNION ALL
     SELECT 7, 'OPENAP_CONVERGENCE', 'WARNING',
@@ -73,7 +75,10 @@ WITH run AS (
     UNION ALL
     -- Check proposed rows before Gold filters would hide a bad candidate.
     SELECT 10, 'NON_AVIATION_EXCLUDE', 'BLOCKING',
-           count(*) FILTER (WHERE eligible IS NOT TRUE) + (SELECT count(*) FROM unexpected_gold),
+           count(*) FILTER (WHERE eligible IS NOT TRUE
+               OR fuel_scenario IS NULL OR fuel_scenario NOT IN ('low','mid','high')
+               OR NOT EXISTS (SELECT 1 FROM fuel f WHERE f.leg_key=candidates.leg_key
+                    AND f.fuel_model_code=candidates.fuel_model_code)) + (SELECT count(*) FROM unexpected_gold),
            '=', 0 FROM candidates
     UNION ALL
     SELECT 11, 'DISCLOSURE_ID0_MUST_BE_NULL', 'BLOCKING', count(*), '=', 1
@@ -93,7 +98,7 @@ WITH run AS (
                          - coalesce(list_sum(map_values(dropped)), 0)::HUGEINT) END,
            '=', 0 FROM source
 )
-SELECT $run_id, id, name, severity, value_measured, op, limit_value,
+SELECT $run_id AS calc_run_id, id AS gate_id, name, severity, value_measured, op, limit_value,
        coalesce(CASE op WHEN '=' THEN value_measured = limit_value
                         WHEN '<' THEN value_measured < limit_value
                         WHEN '<=' THEN value_measured <= limit_value END, FALSE)

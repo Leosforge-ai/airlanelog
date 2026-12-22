@@ -5,15 +5,15 @@ ADS-B tracks, with separate passenger, belly freight and freighter outputs.
 M1 ingests one day of commercial tracks with a commercial admission filter.
 M2 adds DuckDB schema contracts, Gold views and 14 SQL checks. M3 adds the
 reference loaders (OurAirports, OpenFlights designators, DESNZ factors,
-curated type list and a type-level registry). Leg reconstruction, fuel and
-emissions models, and publication remain planned. The complete QA suite
+curated type list and a type-level registry). M4 adds Silver reconstruction and diagnostic fuel estimates.
+Emissions and publication remain planned. The complete QA suite
 currently runs on synthetic data.
 
 ## Local checks
 
-With Python 3.12+, uv and Make installed, run `make test`. uv installs the
+With Python 3.12+, uv, a C compiler, DuckDB spatial and Make installed, run `make test`. uv installs the
 locked environment and runs pytest and Ruff. No cloud settings are needed.
-Only the future fuel module may import OpenAP. pandas is transitive through
+Only the fuel worker may import OpenAP. pandas is transitive through
 OpenAP. The package import must leave pandas and PyArrow unloaded.
 
 ## Ingest one day
@@ -58,10 +58,45 @@ airframe dimension. `load_factor_set(db, factors.parse(path))` uses
 Use a fresh database for the corrected M3 references. Earlier candidate
 databases may contain invalid factor or aircraft rows.
 
+## Local build for legs and fuel
+
+Install the spatial extension for the locked DuckDB version locally before
+running the tests. The builder only loads an already installed extension.
+Save the example as a Python script. Keep the `if __name__ == "__main__":`
+guard around the call to `build` so spawned workers cannot re-enter it. Supply
+three ingested days, the M3 airport CSV and a new DuckDB workspace per day.
+
+```python
+from datetime import date
+from pathlib import Path
+import duckdb
+from airlanelog.legs import build
+
+if __name__ == "__main__":
+    with duckdb.connect("data/staging.duckdb") as db:
+        build(db, Path("data"), date(2026, 12, 18),
+              Path("data/reference/airports.csv"))
+```
+
+`partial=True` selects only the central day for diagnostics. Staged Hive
+Parquet lives under `data/runs/<uuid>/`. Inspect `control.fuel_qa` even
+if the builder raises `BlockingQAError`. No M4 run publishes Gold.
+Use this query to inspect regional coverage in the same workspace.
+
+```sql
+SELECT region, legs, unknown_legs, gate2_pct, both_airports_pct
+FROM control.gate2_by_region ORDER BY region;
+```
+
+Only `GLOBAL` determines the gate. The other rows partition the same
+population, including unknown airports. No endpoint inference is applied.
+An OpenAP estimate can use an exact or built-in synonym model. Inspect
+`openap_match_mode` and the component codes in the fuel fact. The load,
+model-substitute and OD-calibration tables ship empty.
+
 ## Local QA
 
-Run from the checkout with `uv run --locked python`. The QA module reads
-the repository's `sql/` files. For an empty local database use the following
+The QA module reads package resources. The repository's `sql/` link points to them. For an empty local database use the following
 setup. Substitute a published day when importing a manifest.
 
 ```python
@@ -106,9 +141,13 @@ src/airlanelog/traces.py      Projected decoder, seed loading and Polars filter
 src/airlanelog/ingest.py      One-day CLI, Silver mapping and Bronze writer
 src/airlanelog/seeds/         Commercial types, operators, exclusions and priors
 src/airlanelog/reference/     OurAirports, OpenFlights, DESNZ and GLEC loaders
-sql/01_schema.sql             DuckDB tables, sentinels and retention settings
-sql/02_views.sql              Silver candidates and approved Gold projections
-sql/03_gates.sql              Parameterized run checks
+sql/04_legs.sql               Silver and fuel fact writes
+src/airlanelog/_unique.c      Duplicate-key fast path
+src/airlanelog/tracks.py      Signal cleaning, resampling, splits and snapping
+src/airlanelog/regions.py     Diagnostic continent grouping for gate 2
+src/airlanelog/legs.py        Local window and diagnostic outputs
+src/airlanelog/fuel.py        Isolated OpenAP worker and interval integration
+tests/test_legs.py            Geometry, midnight, gaps and numerical tests
 src/airlanelog/qa.py          Schema, manifest import and transactional QA
 tests/test_import.py          Import isolation test
 tests/test_ingest.py          Synthetic archives and ingest checks

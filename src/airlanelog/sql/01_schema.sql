@@ -174,3 +174,61 @@ SELECT 30::INTEGER AS bronze_partition_days,
        NULL::INTEGER AS gold_retention_days, -- no fixed end
        7::INTEGER AS gold_snapshot_interval_days,
        'monthly' AS blocklist_purge_schedule;
+
+-- M4 lineage. Allocation amounts are WTW no-RF kg CO2e, including total_kg.
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS is_fallback BOOLEAN DEFAULT false;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS fuel_model_code VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS fuel_scenario VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_defra_cmp ADD COLUMN IF NOT EXISTS factor_sk BIGINT;
+ALTER TABLE silver_star.fact_leg_emissions_defra_cmp ADD COLUMN IF NOT EXISTS distance_km DOUBLE;
+ALTER TABLE silver_star.fact_leg_emissions_defra_cmp ADD COLUMN IF NOT EXISTS fuel_model_code VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_defra_cmp ADD COLUMN IF NOT EXISTS fuel_scenario VARCHAR;
+CREATE TABLE IF NOT EXISTS control.qa_binding(calc_run_id UUID PRIMARY KEY, digest VARCHAR NOT NULL);
+CREATE TABLE IF NOT EXISTS control.gold_contract(view_name VARCHAR PRIMARY KEY, definition VARCHAR NOT NULL);
+
+ALTER TABLE silver_stg.track_points_clean ADD COLUMN IF NOT EXISTS leg_key UUID;
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS match_key_15m STRUCT(icao24 VARCHAR, origin_icao VARCHAR, dest_icao VARCHAR, bucket BIGINT);
+CREATE TABLE IF NOT EXISTS control.fuel_qa AS SELECT * FROM silver_star.fact_pipeline_qa WHERE FALSE;
+
+-- Optional independently calibrated OD/type priors. Never train on the target day.
+CREATE TABLE IF NOT EXISTS silver_star.fuel_surrogate (
+    origin_icao VARCHAR, dest_icao VARCHAR, doc8643_typecode VARCHAR,
+    calibration_ref VARCHAR NOT NULL CHECK (length(trim(calibration_ref))>0),
+    trip_p10 DOUBLE NOT NULL, trip_p50 DOUBLE NOT NULL, trip_p90 DOUBLE NOT NULL,
+    taxi_kg DOUBLE NOT NULL,
+    PRIMARY KEY (origin_icao,dest_icao,doc8643_typecode),
+    CHECK (trip_p10>0 AND trip_p10<=trip_p50 AND trip_p50<=trip_p90 AND isfinite(trip_p90)
+           AND taxi_kg>=0 AND isfinite(taxi_kg))
+);
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS calibration_ref VARCHAR;
+
+-- Optional reviewed payload and reserve scenarios by type for this workspace.
+CREATE TABLE IF NOT EXISTS silver_star.dim_load_prior (
+    doc8643_typecode VARCHAR PRIMARY KEY, source_ref VARCHAR NOT NULL CHECK(length(trim(source_ref))>0),
+    payload_low_kg DOUBLE NOT NULL,payload_mid_kg DOUBLE NOT NULL,payload_high_kg DOUBLE NOT NULL,
+    reserve_fuel_kg DOUBLE NOT NULL,
+    CHECK (payload_low_kg>=0 AND payload_low_kg<=payload_mid_kg AND payload_mid_kg<=payload_high_kg
+        AND isfinite(payload_high_kg) AND reserve_fuel_kg>=0 AND isfinite(reserve_fuel_kg))
+);
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS load_prior_ref VARCHAR;
+
+-- No default substitutes. A reviewed mapping never overrides a built-in model.
+CREATE TABLE IF NOT EXISTS silver_star.openap_surrogate (
+    doc8643_typecode VARCHAR PRIMARY KEY REFERENCES silver_star.dim_aircraft_type,
+    model_typecode VARCHAR NOT NULL REFERENCES silver_star.dim_aircraft_type,
+    review_ref VARCHAR NOT NULL CHECK (length(trim(review_ref))>0),
+    rationale VARCHAR NOT NULL CHECK (length(trim(rationale))>0),
+    CHECK (doc8643_typecode<>model_typecode)
+);
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS openap_match_mode VARCHAR;
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS openap_typecode VARCHAR;
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS openap_aircraft VARCHAR;
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS openap_drag VARCHAR;
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS openap_wrap VARCHAR;
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS surrogate_review_ref VARCHAR;
+ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS bad_point_pct DOUBLE;
+
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS origin_region VARCHAR;
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS dest_region VARCHAR;
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS gap_durations_s DOUBLE[];
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS split_reason VARCHAR;

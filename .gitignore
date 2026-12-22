@@ -65,3 +65,4 @@ data/
 .vscode/
 *.swp
 .DS_Store
+*.so

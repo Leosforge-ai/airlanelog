@@ -1,0 +1,319 @@
+"""Numerical OpenAP worker. Only the child process imports the model package."""
+
+import re
+import warnings
+from functools import lru_cache
+
+import numpy as np
+
+
+@lru_cache
+def model(code):
+    """Resolve the actual components in the pinned OpenAP 2.6.2 API.
+
+    WRAP exposes its resolved code. Aircraft and drag expose their
+    substitutions in constructor warnings, not in their public ac fields.
+    """
+    from openap import FuelFlow
+
+    with warnings.catch_warnings(record=True) as messages:
+        warnings.simplefilter("always", UserWarning)
+        try:
+            flow = FuelFlow(code, use_synonym=True)
+        except ValueError as exc:
+            if "not available" not in str(exc):
+                raise
+            return None
+    target = {"Aircraft": code, "Drag polar": code}
+    for item in messages:
+        text = str(item.message)
+        if "synonym" in text:
+            match = re.fullmatch(
+                r"(Aircraft|Drag polar): using synonym (\w+) for (\w+)", text
+            )
+            if not match or match[3].upper() != code:
+                raise RuntimeError("unrecognised OpenAP synonym notice")
+            target[match[1]] = match[2].upper()
+    return flow, target["Aircraft"], target["Drag polar"], flow.wrap.ac.upper()
+
+
+def solve_with_lineage(code, substitute, values, taxi, payload, reserve):
+    """Use a reviewed substitute only after OpenAP's own resolution fails."""
+    selected = code
+    resolved = model(code)
+    if resolved is None and substitute:
+        selected = substitute
+        resolved = model(selected)
+        if resolved is None:
+            raise ValueError("reviewed OpenAP substitute unavailable")
+    if resolved is None:
+        return ("UNSUPPORTED", None, None, None, None), None
+    _, properties, drag, wrap = resolved
+    mode = "EXACT" if properties == drag == wrap == code else "SYNONYM"
+    if selected != code:
+        mode = "SURROGATE"
+    result = (
+        solve(selected, values, taxi, payload, reserve) if values.shape[1] else None
+    )
+    return (mode, selected, properties, drag, wrap), result
+
+
+def integrate(flow, starts, seconds, tas, alt, vs, base):
+    """Flat, contiguous per-leg intervals. Return trip burn and mass diagnostics."""
+    limits = flow.aircraft["limits"]
+    mtow = limits["MTOW"]
+    mass = np.clip(base + 0.25 * np.maximum(0, mtow - base), limits["OEW"], mtow)
+    counts = np.diff(np.r_[starts, len(seconds)])
+
+    def burn(m):
+        # Extreme input ratios can overflow OpenAP's soft limit. Fail that
+        # leg explicitly without propagating a NaN into later prefix sums.
+        with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+            return seconds * flow.enroute(m, tas, alt, vs)
+
+    for _ in range(3):
+        initial = mass.repeat(counts)
+        first = burn(initial)
+        failed = np.logical_or.reduceat(~np.isfinite(first), starts)
+        first = np.where(np.isfinite(first), first, 0)
+        prefix = np.cumsum(first) - first
+        midpoint = initial - (prefix - prefix[starts].repeat(counts) + 0.5 * first)
+        trip = np.add.reduceat(burn(np.maximum(midpoint, limits["OEW"])), starts)
+        trip[failed] = np.nan
+        target = base + trip
+        updated = np.minimum(target, mtow)
+        converged = np.abs(updated - mass) <= 25
+        mass = updated
+        if converged.all():
+            break
+    return trip, converged, target > mtow
+
+
+def solve(code, intervals, taxi_seconds, payload=None, reserve=0.0):
+    """Arrays sorted by leg then time. Optional payload is a 3 x legs kg matrix."""
+    resolved = model(code)
+    if resolved is None:
+        return None
+    flow = resolved[0]
+    group, dt, tas, alt, vs = intervals
+    starts = np.r_[0, np.flatnonzero(np.diff(group)) + 1]
+    ac = flow.aircraft
+    if payload is None:
+        # Diagnostic envelope using OpenAP mass.from_range's payload capacity
+        # and default load factor. No inferred passenger or cargo counts.
+        capacity = max(0, ac["mtow"] - ac["oew"] - ac["mfc"] * 0.8025)
+        payload = np.broadcast_to(
+            np.array([0.0, 0.8, 1.0])[:, None] * capacity, (3, len(starts))
+        )
+    results = [
+        integrate(flow, starts, dt, tas, alt, vs, ac["oew"] + p + reserve)
+        for p in payload
+    ]
+    taxi = taxi_seconds * flow.engine["ff_idl"] * ac["engine"]["number"]
+    return np.stack([*(r[0] for r in results), taxi, results[1][1], results[1][2]])
+
+
+def waypoint(lat0, lon0, lat1, lon1, f):
+    """Spherical linear interpolation, including antimeridian crossings."""
+
+    def xyz(lat, lon):
+        a, b = np.radians(lat), np.radians(lon)
+        return np.array([np.cos(a) * np.cos(b), np.cos(a) * np.sin(b), np.sin(a)])
+
+    p, q = xyz(lat0, lon0), xyz(lat1, lon1)
+    angle = np.arccos(np.clip((p * q).sum(axis=0), -1, 1))
+    # sinc weights avoid division by zero for coincident endpoints.
+    x, y, z = p * (1 - f) * np.sinc((1 - f) * angle / np.pi) + q * f * np.sinc(
+        f * angle / np.pi
+    )
+    return np.degrees(np.arctan2(z, np.hypot(x, y))), np.degrees(np.arctan2(y, x))
+
+
+def intervals(points, repaired=None):
+    """Subdivide long airborne gaps on a great circle, returning flat model inputs."""
+    group, t, lat, lon, tas, alt, vs = points
+    end = np.flatnonzero(np.diff(group) == 0) + 1
+    dt = (t[end] - t[end - 1]) / 1000
+    n = np.ceil(dt / 120).astype(int)
+    i = np.repeat(end, n)
+    fraction = (np.arange(len(i)) - np.repeat(np.cumsum(n) - n, n) + 0.5) / np.repeat(
+        n, n
+    )
+
+    def interp(values):
+        return values[i - 1] + fraction * (values[i] - values[i - 1])
+
+    cruise = np.repeat(dt > 300, n)
+    j = i[cruise]
+    coords = waypoint(lat[j - 1], lon[j - 1], lat[j], lon[j], fraction[cruise])
+    speed = interp(tas)
+    height = interp(alt)
+    rate = np.where(cruise, 0, interp(vs))
+    if repaired is not None:
+        cruise = cruise | repaired[i] | repaired[i - 1]
+    return (
+        np.stack((group[i], np.repeat(dt / n, n), speed, height, rate)),
+        cruise,
+        coords,
+    )
+
+
+MAX_BAD_POINT_PCT = 5.0
+
+
+def repair_points(points, short_holes):
+    """Repair sparse errors within a leg, counting the original bad pings once.
+
+    Keep times and coordinates unchanged. np.interp holds the nearest valid
+    sample at an unbracketed edge. There is no cross-leg interpolation.
+    """
+    group, t, _, _, tas, alt, vs = points
+    starts = np.r_[0, np.flatnonzero(np.diff(group)) + 1]
+    ends = np.r_[starts[1:], len(group)]
+    masks = (~np.isfinite(tas) | (tas <= 0), ~np.isfinite(alt), ~np.isfinite(vs))
+    invalid = np.logical_or.reduce(masks)
+    observed_bad = invalid | short_holes
+    pct = 100 * np.add.reduceat(observed_bad.astype(int), starts) / (ends - starts)
+    for k in np.flatnonzero((pct > 0) & (pct <= MAX_BAD_POINT_PCT)):
+        sl = slice(starts[k], ends[k])
+        for series, mask in zip((tas, alt, vs), masks, strict=True):
+            bad = mask[sl]
+            if bad.any():
+                times = t[sl]
+                series[sl][bad] = np.interp(times[bad], times[~bad], series[sl][~bad])
+    return pct, observed_bad & np.repeat(pct <= MAX_BAD_POINT_PCT, ends - starts)
+
+
+def estimate(frame, legs, pool, priors, substitutes):
+    """Keep fallback quantities missing pending calibrated or M5 distance inputs."""
+    import polars as pl
+
+    c = pl.col
+    points = frame.filter(~c("is_on_ground")).join(
+        legs.select("leg"), on="leg", maintain_order="left"
+    )
+    output = []
+    for (code,), batch in points.partition_by("type", as_dict=True).items():
+        batch = batch.sort("leg", "ts_epoch_ms")
+        groups = batch["leg"].unique().sort()
+        meta = legs.filter(c("leg").is_in(groups.implode())).sort("leg")
+        arrays = (
+            batch.select(
+                "leg",
+                "ts_epoch_ms",
+                "lat",
+                "lon",
+                "tas_est_kts",
+                "alt_baro_ft",
+                c("vert_rate_fpm").fill_null(0),
+            )
+            .to_numpy(writable=True)
+            .T
+        )
+        pct, repaired = repair_points(
+            arrays, (batch["tas_source"] == "INTERPOLATED").to_numpy()
+        )
+        values, bridge, _ = intervals(arrays, repaired)
+        if not len(values[0]):
+            continue
+        starts = np.r_[0, np.flatnonzero(np.diff(values[0])) + 1]
+        seconds = values[1]
+        share = (
+            100
+            * np.add.reduceat(seconds * bridge, starts)
+            / np.add.reduceat(seconds, starts)
+        )
+        invalid = ~np.isfinite(values).all(axis=0) | (values[2] <= 0)
+        bad = (pct > MAX_BAD_POINT_PCT) | np.logical_or.reduceat(invalid, starts)
+        valid = (~bad).repeat(np.diff(np.r_[starts, len(seconds)]))
+        result = None
+        payload = None
+        reserve = 0.0
+        if code in priors:
+            *weights, reserve = priors[code]
+            payload = np.broadcast_to(
+                np.array(weights)[:, None], (3, int((~bad).sum()))
+            )
+        lineage, solved = pool.submit(
+            solve_with_lineage,
+            code,
+            substitutes.get(code),
+            values[:, valid],
+            meta["taxi_s"].to_numpy()[~bad],
+            payload,
+            reserve,
+        ).result()
+        if solved is not None:
+            result = np.full((6, len(groups)), np.nan)
+            result[:, ~bad] = solved
+        for j, g in enumerate(groups):
+            reason = None
+            if bad[j]:
+                reason = "INCOMPLETE_TRACK"
+            elif result is None:
+                reason = "NO_NATIVE_MODEL"
+            elif not np.isfinite(result[:, j]).all() or np.any(result[:3, j] <= 0):
+                reason = "MODEL_DOMAIN"
+            if reason:
+                output.append(
+                    (
+                        g,
+                        "DISTANCE",
+                        True,
+                        reason,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        float(share[j]),
+                        float(pct[j]),
+                        *lineage,
+                    )
+                )
+            else:
+                low, mid, high, taxi, conv, cap = result[:, j]
+                output.append(
+                    (
+                        g,
+                        "OPENAP",
+                        lineage[0] == "SURROGATE",
+                        None,
+                        mid,
+                        taxi,
+                        low + taxi,
+                        mid + taxi,
+                        high + taxi,
+                        bool(conv),
+                        bool(cap),
+                        float(share[j]),
+                        float(pct[j]),
+                        *lineage,
+                    )
+                )
+    return pl.DataFrame(
+        output,
+        schema={
+            "leg": pl.UInt32,
+            "fuel_model_code": pl.String,
+            "is_fallback": pl.Boolean,
+            "fallback_reason": pl.String,
+            "trip_fuel_airborne_kg": pl.Float64,
+            "taxi_lto_fuel_kg": pl.Float64,
+            "fuel_kg_low": pl.Float64,
+            "fuel_kg_mid": pl.Float64,
+            "fuel_kg_high": pl.Float64,
+            "mass0_converged": pl.Boolean,
+            "is_payload_capped": pl.Boolean,
+            "gap_interpolated_pct": pl.Float64,
+            "bad_point_pct": pl.Float64,
+            "openap_match_mode": pl.String,
+            "openap_typecode": pl.String,
+            "openap_aircraft": pl.String,
+            "openap_drag": pl.String,
+            "openap_wrap": pl.String,
+        },
+        orient="row",
+    )

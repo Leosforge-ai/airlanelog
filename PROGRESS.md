@@ -8,7 +8,7 @@ Mark a milestone done only after its checks pass and Claude approves the final b
 | M1 Pre-Bronze filter and ingest | Done | Stream synthetic split archives without raw storage. Test every exclusion, missing fields, corrupt records, mixed ground altitude and reconciled drop counts. |
 | M2 Schema and 14 QA gates | Done | Exercise all [14 gates](docs/ARCHITECTURE.md) on valid and corrupted fixtures. Verify sentinels, blank disclosure and Gold identity boundaries. |
 | M3 Reference data loaders | Review pending | Verify source terms, versions, hashes, commercial type and designator lists, airport data and official factor references. |
-| M4 Legs and fuel | Planned | Stitch across midnight without duplicates. Test airspeed, convergence, gap handling and separate taxi fuel. |
+| M4 Legs and fuel | Review pending, real gate 2 blocked | Stitch across midnight without duplicates. Test airspeed, convergence, gap handling and separate taxi fuel. |
 | M5 Emissions and allocation | Planned | Verify mass balance, isolated DESNZ comparison and fallback, and combustion-only RFI. |
 | M6 Three-day real run | Planned | Stream three consecutive days locally, verify the central departure day with both neighbours and pass blocking QA. |
 | M7 Outputs, CLI and audit bundle | Planned | Reproduce an approved run from versioned inputs, manifests, code revision and credits. Test restatement without overwrites. |
@@ -123,3 +123,69 @@ type and operator scan. Temporary run output was removed.
 The measured one-day storage lower bound is 0.50 GiB Bronze, 0.36 GiB Silver
 points and about 6 MB for legs plus Gold combined per day. Recheck at M6.
 Iceberg/Basin Catalog, D1 and Modal remain deferred options.
+
+## M4 diagnostic run
+
+The 2026-12-18 prod-0 release matched the M1 SHA-256. With 174 prefixes,
+11,761 aircraft passed (previously 10,899), yielding 25,370,283 Bronze
+points and 15,164,038 Silver points. Of 63,689 traces, first-match drops
+were 7,197 non-ICAO, 5,946 flags, 28,720 category, 4,879 type, 1,615
+callsign and 3,571 prefix. The in-memory flag check and a separate Parquet
+scan across 171 observed prefixes and 67 types found zero business,
+military or state indicators. They cannot establish actual mission purpose.
+
+The one-day build found 53,456 legs. Open edges affected 4,507 (3,318
+start, 1,189 end). These are possible truncations. Only adjacent days
+can confirm them. OpenAP produced 15,597 diagnostic estimates (29.18%).
+The other 37,859 (70.82%) need fallback inputs. There were 15,746 without
+an exact model, 22,045 incomplete tracks and 68 model-domain failures.
+
+**Gate 2 blocked** with 35,355 legs (66.14%) missing at least one airport
+against the 15% threshold. Both endpoints were unknown on 12,854 legs.
+Gates 1 and 14 had zero discrepancies, gate 7 measured 3.52% capped or
+unconverged and gate 9 saw 24 hours. All four passed. The run was marked
+`QA_FAILED`, Gold stayed empty and temporary outputs were removed.
+Investigate fragment coverage and endpoint evidence before publication.
+
+## M4 re-review on the December 17–19 window
+
+For departures on 2026-12-18, the revised builder retained 39,746 legs
+on 11,584 aircraft with 14,608,974 Silver points. It bridged 11,444
+intervals longer than 45 minutes on 8,631 legs. It never extrapolated
+an endpoint. The 15 km radius and global gate thresholds are unchanged.
+
+All percentages use the legs in that row. Exact and synonym columns
+require both airports and a numeric estimate. No calibrated fallback
+was available. The final column includes both known airports but no
+numeric estimate.
+
+| Scope | Legs | Both airports | Both + exact | Both + synonym | Both + fuel | Both awaiting fallback (count) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Global | 39,746 | 54.94% | 26.09% | 22.07% | 48.16% | 2,692 |
+| Europe | 8,123 | 83.18% | 48.57% | 23.87% | 72.44% | 873 |
+| North America | 10,031 | 83.95% | 35.32% | 37.97% | 73.29% | 1,069 |
+| Europe or North America, including crossings | 18,797 | 83.68% | 41.11% | 31.70% | 72.80% | 2,044 |
+
+OpenAP returned 32,925 estimates (82.84%), including 17,844 exact and
+15,081 built-in synonym matches. The 6,821 pending fallbacks comprised
+3,517 incomplete tracks, 3,113 unavailable models and 191 model-domain
+failures. The OD cache, external substitutions and approved load priors
+were empty. Diagnostic quantities remain unsuitable for publication.
+
+- Gate 1 passed with zero duplicates.
+- Gate 2 **blocked** at 45.06% unknown (17,911 legs), above 15%.
+- Gate 7 warned at 13.63% (4,489 estimates unconverged or capped), above
+  the required rate below 5%. Among the 19,143 legs with both airports
+  and fuel, 16,037 (40.35% of all legs) converged without a payload cap.
+- Gate 9 passed with 24 hours. Gate 14 passed with zero discrepancy.
+  Emissions and publication gates await M5. Run status was `QA_FAILED`.
+  Gold stayed empty. Temporary inputs and outputs were removed.
+
+The review's 58.8% endpoint and 51.1% joint estimates merged adjacent
+high-altitude fragments using an upper speed bound. That heuristic still
+flags 4,843 boundaries here, including 4,043 below 150 km/h. Slow returns,
+changed callsigns and excessive total duration can indicate separate
+flights. The revised checks keep these boundaries when continuity fails.
+Using the review's class lists, narrowbody legs per active aircraft-day
+fell from 4.53 to 3.90 and widebody from 4.07 to 2.08. Endpoint inference
+and reporting scope remain owner decisions.

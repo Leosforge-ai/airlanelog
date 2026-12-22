@@ -11,7 +11,7 @@ from importlib.resources import files
 from pathlib import Path
 
 ICAO_PATTERN = re.compile(r"[A-Z]{3}")
-SEED_VERSION = "m3-2"
+SEED_VERSION = "m4-1"
 
 
 @dataclass(frozen=True)
@@ -71,6 +71,13 @@ def load_curated() -> list[Designator]:
     return operators
 
 
+def supplement() -> list[Designator]:
+    return [
+        Designator(r["code"], r["name"], r["country"], r["source"])
+        for r in _seed("supplement")["airlines"]
+    ]
+
+
 def merge(*lists: list[Designator]) -> list[Designator]:
     """Apply the deny list last, even to manually supplied additions."""
     merged = {d.code: d for group in lists for d in group}
@@ -82,7 +89,7 @@ def load_allowlist() -> tuple[tuple[str, ...], dict]:
     data = tomllib.loads(raw.decode())
     codes = tuple(data["codes"])
     approved = _seed("passenger_operators")["operators"] | {
-        d.code: d.name for d in load_curated()
+        d.code: d.name for d in load_curated() + supplement()
     }
     if not codes or len(set(codes)) != len(codes) or set(codes) & exclusions():
         raise ValueError("empty, duplicate or excluded airline designator")
@@ -99,7 +106,7 @@ def load_allowlist() -> tuple[tuple[str, ...], dict]:
 def build_openflights_list(source: Path) -> dict:
     """Return deterministic TOML bytes from a local OpenFlights snapshot and packaged decisions."""
     raw = Path(source).read_bytes()
-    merged = merge(load_openflights(raw), load_curated())
+    merged = merge(load_openflights(raw), load_curated(), supplement())
     lines = [
         f'version = "{SEED_VERSION}"',
         'source = "OpenFlights (ODbL-1.0), passenger and cargo selections minus exclusions. Owner review pending."',

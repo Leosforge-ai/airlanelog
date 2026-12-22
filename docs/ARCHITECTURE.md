@@ -92,7 +92,13 @@ independently before enabling any expiry.
   - Assign an independent random `leg_key` per leg in Silver. Persist the unique surrogate for reuse across calculations.
   - `match_key_15m = (icao24, origin_icao, dest_icao, FLOOR(dep_ts_epoch_s / 900))` is a Silver-only candidate match for re-stitches. Reuse `leg_key` only for confirmed one-to-one matches. Flag ambiguities for review and record confirmed splits or merges as old/new surrogate pairs.
   - `flight_purpose`: `SCHEDULED_PAX_BELLY`, `DEDICATED_FREIGHTER`, `COMBI`, `FERRY_POSITIONING`, `CIRCUIT_TRAINING`, `DIVERSION`. Classify purpose after stitching and exclude non-commercial legs before Gold.
-  - `dep_ts_utc`, `arr_ts_utc`, `origin_icao`, `dest_icao`, `origin_snap_dist_km`, `dest_snap_dist_km`, `track_dist_km`, `gcd_km`, `gap_count`, `max_gap_s`, `completeness_score`, `quality_flags`.
+  - `dep_ts_utc`, `arr_ts_utc`, `origin_icao`, `dest_icao`, `origin_snap_dist_km`, `dest_snap_dist_km`, `track_dist_km`, `gcd_km`, `origin_region`, `dest_region`, `split_reason`, `gap_count`, `gap_durations_s`, `max_gap_s`, `completeness_score`, `quality_flags`.
+
+M4 runs one fresh workspace per departure day. The match tuple stays
+in Silver. Within-build collisions receive `AMBIGUOUS_MATCH`. No cross-build
+matches are automatically confirmed. Historical restitch approval, splits
+and merges are still pending. Silver stores `INTERPOLATED` for bracketed
+short TAS holes. The leg-level source can be `MIXED`.
 
 ### Layer C — `silver_star` (Conformed Star Schema Before Gold)
 
@@ -100,7 +106,7 @@ independently before enabling any expiry.
 - Planned `dim_date` (`date_sk` INT `YYYYMMDD`, `season_iata`, `is_reporting_period_closed`).
 - `dim_airport` (`airport_sk`, `-1` unknown sentinel, `icao_code`, `iata_code`, `country_iso2`, `is_eu_eea`, `is_uk_domestic`, `elev_ft`, `geom_point`).
 - `dim_aircraft_type` holds unverified seat and MTOW priors keyed by type, with registry version and digest. No airframe keys belong here.
-- `dim_aircraft_scd2` (`aircraft_version_sk` (unique per version), `aircraft_sk` (stable per aircraft), `-1` unknown sentinel, `icao24`, `registration`, `doc8643_typecode`, `openap_typecode`, `openap_match_mode` [`EXACT`|`SURROGATE`|`UNSUPPORTED`], `airframe_role`, `is_p2f_conversion`, `seats_installed`, `mtow_kg`, `valid_from_utc`, `valid_to_utc`, `is_current`, `classifier_rule_ver`). Joined `as-of dep_ts_utc`.
+- `dim_aircraft_scd2` (`aircraft_version_sk` (unique per version), `aircraft_sk` (stable per aircraft), `-1` unknown sentinel, `icao24`, `registration`, `doc8643_typecode`, `openap_typecode`, `openap_match_mode` [`EXACT`|`SYNONYM`|`SURROGATE`|`UNSUPPORTED`], `airframe_role`, `is_p2f_conversion`, `seats_installed`, `mtow_kg`, `valid_from_utc`, `valid_to_utc`, `is_current`, `classifier_rule_ver`). Joined `as-of dep_ts_utc`.
 - `dim_operator_scd2` (`operator_sk`, `-1` unknown sentinel, `icao_airline_code`, `operator_name`, `valid_from_utc`, `valid_to_utc`).
 - `airport_source` records the snapshot digest, download date if known, byte count and load time. ICAO codes retain their airport keys.
   A leg reference freezes the dimension row. For new snapping runs, select coordinates from `airport_snapshot` by source digest and airport key.
@@ -114,7 +120,7 @@ independently before enabling any expiry.
 
 **Atomic facts and intended export partitions**
 - `fact_flight_leg` (grain: `(leg_key, leg_build_run_id)`, partitioned by `dep_date_sk`).
-- `fact_leg_fuel_estimate` (grain: `(leg_key, calc_run_id, fuel_model_code)`, partitioned by **`dep_date_sk`** — NOT `run_id`!; separates `trip_fuel_airborne_kg`, `taxi_lto_fuel_kg`, `fuel_kg_low/mid/high`, `mass0_converged`, `is_payload_capped`, `gap_interpolated_pct`, `tas_source`, `fallback_reason`, `input_payload_hash`).
+- `fact_leg_fuel_estimate` (grain: `(leg_key, calc_run_id, fuel_model_code)`, partitioned by **`dep_date_sk`** — NOT `run_id`!; separates `trip_fuel_airborne_kg`, `taxi_lto_fuel_kg`, `fuel_kg_low/mid/high`, `mass0_converged`, `is_payload_capped`, `bad_point_pct`, `gap_interpolated_pct`, `tas_source`, `fallback_reason`, `input_payload_hash`).
 - `fact_leg_emissions_allocation` (grain: `(leg_key, calc_run_id, factor_sk, alloc_rule_sk)`, partitioned by **`dep_month_sk`**; stores `seats_installed` distinct from `pax_carried`, `disclosure_sk DEFAULT 0`, `contains_odbl_derived`, `iso14083_option`, `is_normative`, plus TTW and WTT columns with and without RF. The candidate view derives no-RF WTW).
 - `fact_leg_emissions_defra_cmp` (strictly isolated DESNZ 2026 v1.2 fuel parity check + distance fallback with one row per leg, calculation and basis).
 - `fact_pipeline_qa` (grain: `(calc_run_id, check_name)`).
@@ -162,14 +168,14 @@ for production calculations.
 |---|---|---|---|
 | 1 | `PK_UNIQUENESS` | `[BLOCKING]` | `0` duplicate `(leg_key, calc_run_id, fuel_model_code)` rows in `fact_leg_fuel_estimate` |
 | 2 | `UNKNOWN_SENTINEL_SHARE` | `[WARN >15% BLOCK]` | Percentage of commercial airborne legs with unknown aircraft or either airport. Warn above zero through 15% inclusive, block above 15%. An empty denominator records zero. |
-| 3 | `MASS_BALANCE_ALLOC` | `[BLOCKING]` | `ABS((pax + belly) - total) <= 0.01 kg` of allocated emissions on each `SCHEDULED_PAX_BELLY` row, including comparison rules |
+| 3 | `MASS_BALANCE_ALLOC` | `[BLOCKING]` | `ABS((pax + belly) - total) <= 0.01 kg` of allocated emissions on each `SCHEDULED_PAX_BELLY` or `COMBI` row, including comparison rules |
 | 4 | `RFI_ISOLATION` | `[BLOCKING]` | `wtt_with_rf == wtt_no_rf` and TTW delta matches `(rf_mult - 1) * ttw_co2_kg` within `0.01` kg. Either with-RF field triggers both checks at 1.7. |
 | 5 | `FACTOR_DISAGG_VERIFIED` | `[BLOCKING]` | Every proposed RF row needs verified disaggregation and a recognised combustion basis. Either missing condition blocks before approval. |
-| 6 | `GLEC_VS_DESNZ_PARITY` | `[BLOCKING]` | Absolute median of signed fuel-only no-RF WTW differences in percent of the primary value, at most 1%. Use the default rule only. Missing pairs, zero denominator or no evidence block. |
+| 6 | `GLEC_VS_DESNZ_PARITY` | `[BLOCKING]` | Absolute median of signed fuel-only no-RF WTW differences in percent of the primary value, at most 1%. Use the default rule only. Missing pairs or a zero denominator block. Only a nonempty day with matching, explicitly flagged distance fallbacks on every eligible leg passes without fuel comparisons. |
 | 7 | `OPENAP_CONVERGENCE` | `[WARN]` | Percentage of OPENAP rows unconverged, capped or missing flags must be below 5%. No OPENAP rows warns. |
 | 8 | `INTENSITY_BAND` | `[WARN]` | Count distinct primary default-rule legs with positive freight activity and missing intensity or intensity outside inclusive `250–2,500 g CO2e/tkm` |
 | 9 | `DAY_COVERAGE_HOURS` | `[WARN]` | `coverage_hours_present < 24` in `bronze.ingestion_manifest` |
-| 10 | `NON_AVIATION_EXCLUDE` | `[BLOCKING]` | `0` non-commercial or surface rows in any Gold leg output. Check candidates before publication and reject unexpected Gold column names. Tests verify exact view projections and synthetic values. |
+| 10 | `NON_AVIATION_EXCLUDE` | `[BLOCKING]` | `0` non-commercial or surface rows in any Gold leg output. Check candidates before publication and compare the installed Gold SQL definitions with their trusted baseline, including aliases. Reject extra Gold tables and views. Tests verify exact view projections and synthetic values. |
 | 11 | `DISCLOSURE_ID0_MUST_BE_NULL` | `[BLOCKING]` | Exactly `1` row in `dim_disclosure` with `disclosure_sk = 0` AND `disclosure_value IS NULL` and code `INTENTIONALLY_BLANK` |
 | 12 | `DISCLOSURE_FK_INTEGRITY` | `[BLOCKING]` | `0` null or orphan `disclosure_sk` values in `fact_leg_emissions_allocation` |
 | 13 | `DISCLOSURE_DEFAULT_ZERO_GUARD` | `[BLOCKING]` | All rows use `disclosure_sk = COALESCE(dim_run_manifest.approved_disclosure_sk, 0)` |
@@ -182,3 +188,41 @@ for production calculations.
 Callers configure memory, threads and local spill on their connection.
 M2 needs no spatial extension. When M4 loads it for airport snapping,
 set `geometry_always_xy = true`. Never log SQL containing credentials.
+
+
+## M4 checks and publication binding
+
+`control.fuel_qa` records gates 1, 2, 7, 9 and 14 only. Blocking failures
+raise after recording diagnostics. The M4 manifest uses -1 for a pending
+primary emissions factor. M5 must provide a real calculation before full QA.
+
+Allocation `pax_kg`, `belly_kg` and `total_kg` are WTW no-RF kg CO2e.
+Allocation and comparison rows identify the fuel model and low/mid/high
+scenario. Comparison rows also carry the factor key and applicable distance.
+Full QA saves a SHA-256 digest of ordered row hashes for source and calculation
+metadata (excluding mutable approval status), legs and aircraft, candidates,
+fuel, comparisons and gate results. Gold checks it at read time. Use the same
+time zone for QA and publication. This detects accidental data drift under
+trusted schema administration. M7 still needs immutable publication storage.
+
+
+### M4 fuel lineage and regional coverage
+
+`fact_leg_fuel_estimate` carries the OpenAP model request
+(`openap_typecode`), its resolved properties, drag polar and kinematic
+codes (`openap_aircraft`, `openap_drag`, `openap_wrap`) and the match mode.
+An exact or synonym match describes model availability. A failed track
+may still have a match. Count estimates using the numeric fuel value plus
+`fuel_model_code`, `is_fallback` and `fallback_reason`. Reviewed external
+mappings in `openap_surrogate` require a rationale and review reference.
+The fact preserves `surrogate_review_ref`. No mappings are active by default.
+
+`control.gate2_by_region` reports the same commercial airborne population
+and unknown-key numerator as gate 2. `both_airports_pct` checks airports
+alone. For diagnostics only, label each end by the continent of the nearest
+medium or large OurAirports facility with an ICAO code. Use the first and
+last observed position, including unknown airport endpoints. Only the
+continent is returned. A leg belongs to EU, NA or another continent when
+both ends have that label, otherwise INTERREGIONAL or UNKNOWN. These are
+geographical groups, independent of EU membership. GLOBAL includes them
+all. Publication still requires the unchanged global gate.

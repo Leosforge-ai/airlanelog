@@ -1,0 +1,44 @@
+CREATE TEMP TABLE versions AS
+SELECT row_number() OVER (ORDER BY w.aircraft_sk) AS aircraft_version_sk,
+       w.aircraft_sk,i.icao24,i.registration,w.type AS doc8643_typecode,
+       max(w.openap_typecode) AS openap_typecode, max(w.openap_match_mode) AS openap_match_mode,
+       min(dep_ts_utc) AS valid_from_utc,TRUE AS is_current
+FROM work w JOIN read_parquet($identities) i USING(aircraft_sk)
+GROUP BY w.aircraft_sk,i.icao24,i.registration,w.type;
+INSERT INTO silver_star.dim_aircraft_scd2 BY NAME SELECT * FROM versions;
+
+INSERT INTO silver_stg.flight_legs_stitched BY NAME
+SELECT leg_key,$build AS leg_build_run_id,w.aircraft_sk,$date AS dep_date_utc,dep_ts_utc,arr_ts_utc,
+       origin_icao,dest_icao,origin_region,dest_region,origin_snap_dist_km,dest_snap_dist_km,track_dist_km,gcd_km,gap_count,max_gap_s,gap_durations_s,split_reason,
+       flight_purpose,struct_pack(icao24:=v.icao24,origin_icao:=origin_icao,dest_icao:=dest_icao,bucket:=departure//900000) AS match_key_15m,
+       list_filter([IF(gap_count>0,'GAP_BRIDGED',NULL),
+                    IF($partial AND NOT ground_start AND departure-epoch_ms($date::TIMESTAMP)<=2700000,'OPEN_START',NULL),
+                    IF($partial AND NOT ground_end AND epoch_ms($date::TIMESTAMP)+86400000-arrival<=2700000,'OPEN_END',NULL),
+                    IF(count(*) OVER (PARTITION BY v.icao24,origin_icao,dest_icao,departure//900000)>1,'AMBIGUOUS_MATCH',NULL),
+                    IF(origin_icao IS NULL OR dest_icao IS NULL,'UNKNOWN_AIRPORT',NULL)],lambda s: s IS NOT NULL) AS quality_flags
+FROM work w JOIN versions v ON w.aircraft_sk=v.aircraft_sk AND w.type=v.doc8643_typecode;
+
+INSERT INTO silver_star.fact_flight_leg BY NAME
+SELECT leg_key,$build AS leg_build_run_id,strftime($date,'%Y%m%d')::INT AS dep_date_sk,dep_ts_utc,arr_ts_utc,
+       v.aircraft_version_sk,origin_airport_sk,dest_airport_sk,flight_purpose,TRUE AS is_commercial,
+       FALSE AS is_surface,track_dist_km,gcd_km
+FROM work w JOIN versions v ON w.aircraft_sk=v.aircraft_sk AND w.type=v.doc8643_typecode AND w.dep_ts_utc>=v.valid_from_utc;
+
+INSERT INTO silver_star.fact_leg_fuel_estimate BY NAME
+SELECT leg_key,$run AS calc_run_id,strftime($date,'%Y%m%d')::INT AS dep_date_sk,
+       IF(s.calibration_ref IS NULL,w.fuel_model_code,'OD_TYPE_MEDIAN') AS fuel_model_code,
+       w.is_fallback,w.fallback_reason,s.calibration_ref,
+       w.openap_match_mode,w.openap_typecode,w.openap_aircraft,w.openap_drag,w.openap_wrap,
+       r.review_ref AS surrogate_review_ref,
+       IF(w.fuel_model_code='DISTANCE',NULL,coalesce(p.source_ref,'OPENAP_DIAGNOSTIC')) AS load_prior_ref,
+       coalesce(s.trip_p50,w.trip_fuel_airborne_kg) AS trip_fuel_airborne_kg,
+       coalesce(s.taxi_kg,w.taxi_lto_fuel_kg) AS taxi_lto_fuel_kg,
+       coalesce(s.trip_p10+s.taxi_kg,w.fuel_kg_low) AS fuel_kg_low,
+       coalesce(s.trip_p50+s.taxi_kg,w.fuel_kg_mid) AS fuel_kg_mid,
+       coalesce(s.trip_p90+s.taxi_kg,w.fuel_kg_high) AS fuel_kg_high,
+       mass0_converged,is_payload_capped,gap_interpolated_pct,bad_point_pct,tas_source
+FROM work w LEFT JOIN silver_star.dim_load_prior p ON p.doc8643_typecode=w.type
+LEFT JOIN silver_star.openap_surrogate r ON r.doc8643_typecode=w.type AND w.openap_match_mode='SURROGATE'
+LEFT JOIN silver_star.fuel_surrogate s
+  ON w.fuel_model_code='DISTANCE'  AND w.origin_icao=s.origin_icao AND w.dest_icao=s.dest_icao
+  AND w.type=s.doc8643_typecode;

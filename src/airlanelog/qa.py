@@ -1,11 +1,12 @@
-"""Apply the checkout's DuckDB schema and evaluate a staged calculation once."""
+"""Apply the installed package's DuckDB schema and evaluate a staged calculation once."""
 
+from importlib.resources import files
 from pathlib import Path
 from uuid import UUID
 
 import duckdb
 
-SQL = Path(__file__).resolve().parents[2] / "sql"
+SQL = files("airlanelog").joinpath("sql")
 
 
 class BlockingQAError(RuntimeError):
@@ -45,7 +46,11 @@ def run_qa(db: duckdb.DuckDBPyConnection, run_id: UUID | str) -> None:
         ).fetchone()
         if row != ("STAGED",):
             raise ValueError("QA requires a staged run")
-        db.execute((SQL / "03_gates.sql").read_text(), params)
+        db.execute(
+            "INSERT INTO silver_star.fact_pipeline_qa "
+            + (SQL / "03_gates.sql").read_text(),
+            params,
+        )
         results = db.execute(
             """SELECT gate_id, check_name, severity, passed
                FROM silver_star.fact_pipeline_qa
@@ -62,9 +67,37 @@ def run_qa(db: duckdb.DuckDBPyConnection, run_id: UUID | str) -> None:
                WHERE run_id = $run_id AND run_status = 'STAGED'""",
             {**params, "status": "QA_FAILED" if blocked else "QA_PASSED"},
         )
+        if not blocked:
+            db.execute(
+                "INSERT INTO control.qa_binding SELECT * FROM control.run_digest WHERE calc_run_id=$run_id",
+                params,
+            )
         db.commit()
     except Exception:
         db.rollback()
         raise
     if blocked:
         raise BlockingQAError(", ".join(blocked))
+
+
+def fuel_qa(db, run_id):
+    """Measure only pre-emissions gates. Never authorize publication."""
+    gates = (SQL / "03_gates.sql").read_text().strip().removesuffix(";")
+    db.execute(
+        f"INSERT INTO control.fuel_qa SELECT * FROM ({gates}) WHERE gate_id IN (1,2,7,9,14)",
+        {"run_id": run_id},
+    )
+    rows = db.execute(
+        "SELECT gate_id,severity,measured_value,passed FROM control.fuel_qa WHERE calc_run_id=? ORDER BY gate_id",
+        [run_id],
+    ).fetchall()
+    if [r[0] for r in rows] != [1, 2, 7, 9, 14]:
+        raise RuntimeError("incomplete fuel QA")
+    if any(not passed and severity == "BLOCKING" for _, severity, _, passed in rows):
+        db.execute(
+            """UPDATE silver_star.dim_run_manifest SET run_status='QA_FAILED'
+            WHERE run_id=? AND run_status='STAGED'""",
+            [run_id],
+        )
+        raise BlockingQAError(str(rows))
+    return rows

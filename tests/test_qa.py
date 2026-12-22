@@ -74,15 +74,15 @@ def staged(db):
         INSERT INTO fact_leg_emissions_allocation
             (leg_key, calc_run_id, factor_sk, alloc_rule_sk, dep_month_sk, pax_kg, belly_kg, total_kg,
              ttw_co2_kg, ttw_no_rf_kg, wtt_no_rf_kg, ttw_with_rf_kg, wtt_with_rf_kg,
-             intensity_g_per_tkm, freight_tkm)
-        SELECT ?, ?, 1, alloc_rule_sk, 200001, 75, 25, 100, 10, 80, 20, 87, 20, 500, 50
+             intensity_g_per_tkm, freight_tkm,fuel_model_code,fuel_scenario)
+        SELECT ?, ?, 1, alloc_rule_sk, 200001, 75, 25, 100, 10, 80, 20, 87, 20, 500, 50, 'OPENAP','mid'
         FROM dim_allocation_rule
     """,
         [leg, run],
     )
     db.execute(
         """
-        INSERT INTO fact_leg_emissions_defra_cmp VALUES (?, ?, 'FUEL', 100)
+        INSERT INTO fact_leg_emissions_defra_cmp VALUES (?, ?, 'FUEL', 100,1,NULL,'OPENAP','mid')
     """,
         [leg, run],
     )
@@ -288,6 +288,7 @@ def test_distinct_approval_factor_method_and_run(db, staged):
 def test_partial_fuel_comparison_cannot_hide_missing_leg(db, staged):
     db.execute("""
         CREATE TEMP TABLE extra AS SELECT uuid() AS id;
+        INSERT INTO fact_leg_fuel_estimate SELECT * REPLACE ((SELECT id FROM extra) AS leg_key) FROM fact_leg_fuel_estimate;
         INSERT INTO fact_flight_leg SELECT * REPLACE ((SELECT id FROM extra) AS leg_key)
             FROM fact_flight_leg;
         INSERT INTO fact_leg_emissions_allocation SELECT * REPLACE ((SELECT id FROM extra) AS leg_key)
@@ -319,3 +320,33 @@ def test_retention_settings_are_explicit_and_idempotent(db):
             "monthly",
         )
     ]
+
+
+def test_changed_content_loses_publication(db, staged):
+    run_qa(db, staged)
+    db.execute("UPDATE dim_run_manifest SET run_status='APPROVED'")
+    db.execute("INSERT INTO current_release VALUES (20000101,?)", [staged])
+    assert db.execute("SELECT count(*) FROM gold.v_agent_iata_current").fetchone() == (
+        1,
+    )
+    db.execute("UPDATE fact_leg_fuel_estimate SET fuel_kg_mid=77")
+    assert not db.execute("SELECT * FROM gold.v_agent_iata_current").fetchall()
+
+
+def test_alias_cannot_hide_identifier(db, staged):
+    db.execute(
+        "CREATE OR REPLACE VIEW gold.mart_audit_lineage_export AS SELECT icao24 AS leg_key FROM dim_aircraft_scd2"
+    )
+    with pytest.raises(BlockingQAError, match="NON_AVIATION"):
+        run_qa(db, staged)
+
+
+def test_all_distance_fallback(db, staged):
+    db.execute("""
+        UPDATE fact_leg_emissions_defra_cmp SET basis='TKM',distance_km=123,fuel_model_code='DISTANCE';
+        UPDATE dim_factor_set SET basis='TKM';
+        UPDATE fact_leg_fuel_estimate SET fuel_model_code='DISTANCE',is_fallback=TRUE;
+        UPDATE fact_leg_emissions_allocation SET fuel_model_code='DISTANCE',ttw_with_rf_kg=NULL,wtt_with_rf_kg=NULL;
+    """)
+    run_qa(db, staged)
+    assert results(db, staged)[5][-1]
