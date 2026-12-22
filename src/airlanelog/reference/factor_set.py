@@ -1,24 +1,4 @@
-"""Map parsed DESNZ rows and GLEC placeholder rows into ``dim_factor_set``.
-
-The DuckDB schema stores TTW and WTT factors per *unit* where the unit is
-the factor-set ``basis`` (FUEL means per kg of fuel). The DESNZ flat file
-publishes aviation turbine fuel per ``tonnes``, ``litres`` and ``kWh``, so
-this mapper states the conversion explicitly instead of hiding it:
-
-* ``basis = 'FUEL'`` rows are normalised to **kg of fuel**. A per-tonne
-  value is divided by 1000; a per-litre value is *not* converted (the
-  owner must supply the fuel density before a per-litre basis is used), so
-  per-litre and per-kWh rows are skipped by default and recorded as
-  available-but-unused in the data-source register.
-* TKM / PKM rows keep the published per-tonne-km / per-passenger-km value.
-
-GLEC and other methodology rows never copy a table into the repo. Only
-rows the docs permit are loaded, always with
-``is_disaggregation_verified = FALSE`` until an owner checks them against
-the official PDF.
-"""
-
-from __future__ import annotations
+"""DESNZ 2026 no-RF factors. Gas contributions in the workbook are CO2e."""
 
 from dataclasses import dataclass
 
@@ -32,159 +12,116 @@ DESNZ_DOC_ID = "ghg-conversion-factors-2026-flat-format-revised"
 @dataclass(frozen=True)
 class FactorRow:
     factor_sk: int
-    standard_id: str
-    version: str
     basis: str
-    distance_band: str | None
-    gwp_basis: str | None
-    fuel_pathway: str | None
-    lhv_mj_per_kg: float | None
-    ttw_co2_kg_per_unit: float | None
-    ttw_ch4_kg_per_unit: float | None
-    ttw_n2o_kg_per_unit: float | None
-    wtt_co2e_kg_per_unit: float | None
-    co2_biogenic_kg_per_unit: float | None
-    rf_co2_multiplier: float | None
-    is_disaggregation_verified: bool
-    rfi_co2_basis: str
-    source_doc_id: str
     source_row_ref: str
-    effective_from: str | None = None
-    effective_to: str | None = None
+    ttw_co2e_kg_per_unit: float
+    wtt_co2e_kg_per_unit: float | None
+    wtt_source_row_ref: str | None
+    distance_band: str | None = None
+    ttw_co2_kg_per_unit: float | None = None
+    ttw_ch4_co2e_kg_per_unit: float | None = None
+    ttw_n2o_co2e_kg_per_unit: float | None = None
+    rf_co2_multiplier: float | None = None
+    is_disaggregation_verified: bool = False
+    rfi_co2_basis: str = "UNAVAILABLE"
+    gwp_basis: str | None = None
+    standard_id: str = STANDARD_ID_DESNZ
+    version: str = DESNZ_VERSION
+    source_doc_id: str = DESNZ_DOC_ID
 
 
-def _aviation_turbine_fuel_rows(factors: list[Factor]) -> dict:
-    """Group the 20 aviation-turbine-fuel cells by UOM and gas."""
-    grouped: dict[str, dict[str, Factor]] = {}
-    for f in factors:
-        if f.level3.lower() != "aviation turbine fuel":
-            continue
-        if f.scope != "Scope 1":
-            # Scope 3 WTT is handled separately below.
-            continue
-        bucket = grouped.setdefault(f.uom, {})
-        bucket[f.ghg_unit] = f
-    return grouped
+# Source ID and unscaled cell value checked against the revised workbook.
+# Do not confer verification on a different revision or an incomplete split.
+_FUEL = {
+    "kg CO2e": ("1_101_1009_15_1", 3178.3652),
+    "kg CO2e of CO2 per unit": ("1_101_1009_15_2", 3149.67),
+    "kg CO2e of CH4 per unit": ("1_101_1009_15_3", 2.1952),
+    "kg CO2e of N2O per unit": ("1_101_1009_15_4", 26.5),
+    "WTT": ("11_101_1009_15_1", 661.79468),
+}
 
 
 def desnz_rows(factors: list[Factor], start_sk: int = 1) -> list[FactorRow]:
-    """Build FUEL-basis factor rows from the verified Scope-1 turbine cells.
+    """One FUEL key carries Scope 1 and upstream Scope 3 per kg of fuel."""
+    cells = {}
+    for f in factors:
+        if f.level3 != "Aviation turbine fuel" or f.uom != "tonnes" or f.column_text:
+            continue
+        if (f.scope, f.level1) == ("Scope 1", "Fuels"):
+            key = f.ghg_unit
+        elif (f.scope, f.level1, f.ghg_unit) == ("Scope 3", "WTT- fuels", "kg CO2e"):
+            key = "WTT"
+        else:
+            continue
+        if key in cells:
+            raise ValueError("duplicate turbine cell")
+        cells[key] = (f.source_row_ref, f.factor_2026)
+    if not cells:
+        return []
+    if cells != _FUEL:
+        raise ValueError("incomplete or changed turbine cells require verification")
 
-    Only the per-``tonnes`` UOM is normalised to kg. Per-litre and per-kWh
-    rows are intentionally not emitted; they are listed in the data-source
-    register as present in the source but unused pending an owner decision.
-    """
-    rows: list[FactorRow] = []
-    sk = start_sk
-    grouped = _aviation_turbine_fuel_rows(factors)
-    tonnes = grouped.get("tonnes")
-    if not tonnes:
-        return rows
-    co2 = tonnes.get("kg CO2e of CO2 per unit")
-    ch4 = tonnes.get("kg CO2e of CH4 per unit")
-    n2o = tonnes.get("kg CO2e of N2O per unit")
+    def per_kg(gas):
+        return cells[gas][1] / 1000
 
-    def per_kg(cell: Factor | None) -> tuple[float | None, str | None]:
-        if cell is None:
-            return None, None
-        return cell.factor_2026 / 1000.0, cell.source_row_ref
-
-    ttw_co2, ref_co2 = per_kg(co2)
-    ttw_ch4, _ = per_kg(ch4)
-    ttw_n2o, _ = per_kg(n2o)
-    if ttw_co2 is None:
-        return rows
-    rows.append(
+    return [
         FactorRow(
-            factor_sk=sk,
-            standard_id=STANDARD_ID_DESNZ,
-            version=DESNZ_VERSION,
+            factor_sk=start_sk,
             basis="FUEL",
-            distance_band=None,
-            gwp_basis="AR5_100",
-            fuel_pathway="JET_A1_FOSSIL",
-            lhv_mj_per_kg=None,
-            ttw_co2_kg_per_unit=ttw_co2,
-            ttw_ch4_kg_per_unit=ttw_ch4,
-            ttw_n2o_kg_per_unit=ttw_n2o,
-            wtt_co2e_kg_per_unit=None,
-            co2_biogenic_kg_per_unit=None,
-            rf_co2_multiplier=None,
+            source_row_ref=cells["kg CO2e of CO2 per unit"][0],
+            wtt_source_row_ref=cells["WTT"][0],
+            ttw_co2e_kg_per_unit=per_kg("kg CO2e"),
+            ttw_co2_kg_per_unit=per_kg("kg CO2e of CO2 per unit"),
+            ttw_ch4_co2e_kg_per_unit=per_kg("kg CO2e of CH4 per unit"),
+            ttw_n2o_co2e_kg_per_unit=per_kg("kg CO2e of N2O per unit"),
+            wtt_co2e_kg_per_unit=per_kg("WTT"),
             is_disaggregation_verified=True,
             rfi_co2_basis="SOURCE_EXACT",
-            source_doc_id=DESNZ_DOC_ID,
-            source_row_ref=ref_co2 or "",
+            rf_co2_multiplier=1.7,
         )
-    )
-    return rows
+    ]
 
 
-def desnz_wtt_rows(factors: list[Factor], start_sk: int = 100) -> list[FactorRow]:
-    """WTT (well-to-tank) aviation turbine fuel row, Scope 3, per tonnes."""
-    rows: list[FactorRow] = []
-    for f in factors:
-        if (
-            f.scope == "Scope 3"
-            and f.level3.lower() == "aviation turbine fuel"
-            and f.uom == "tonnes"
-            and f.ghg_unit == "kg CO2e"
-        ):
-            rows.append(
-                FactorRow(
-                    factor_sk=start_sk,
-                    standard_id=STANDARD_ID_DESNZ,
-                    version=DESNZ_VERSION,
-                    basis="FUEL",
-                    distance_band=None,
-                    gwp_basis="AR5_100",
-                    fuel_pathway="JET_A1_FOSSIL",
-                    lhv_mj_per_kg=None,
-                    ttw_co2_kg_per_unit=None,
-                    ttw_ch4_kg_per_unit=None,
-                    ttw_n2o_kg_per_unit=None,
-                    wtt_co2e_kg_per_unit=f.factor_2026 / 1000.0,
-                    co2_biogenic_kg_per_unit=None,
-                    rf_co2_multiplier=None,
-                    is_disaggregation_verified=True,
-                    rfi_co2_basis="UNAVAILABLE",
-                    source_doc_id=DESNZ_DOC_ID,
-                    source_row_ref=f.source_row_ref,
-                )
-            )
-    return rows
+_BANDS = (
+    "Domestic, to/from UK",
+    "Short-haul, to/from UK",
+    "Long-haul, to/from UK",
+    "International, to/from non-UK",
+)
 
 
 def defra_freight_rows(factors: list[Factor], start_sk: int = 200) -> list[FactorRow]:
-    """Freight-flight TKM rows (without RF) for the parity comparison table."""
-    rows: list[FactorRow] = []
-    sk = start_sk
+    """One aggregate CO2e fallback per band. No gas mass or RF eligibility."""
+    cells = {}
     for f in factors:
-        if f.level2.lower() != "freight flights":
+        if (f.scope, f.column_text, f.uom, f.ghg_unit) != (
+            "Scope 3",
+            "Without RF",
+            "tonne.km",
+            "kg CO2e",
+        ):
             continue
-        if f.uom != "tonne.km" or f.ghg_unit != "kg CO2e":
+        if f.level2 not in ("Freight flights", "WTT- freight flights"):
             continue
-        band = f.level3 or None
+        key = (f.level2, f.level3)
+        if key in cells or f.level3 not in _BANDS:
+            raise ValueError("ambiguous freight band")
+        cells[key] = f
+    rows = []
+    for index, band in enumerate(_BANDS):
+        ttw = cells.get(("Freight flights", band))
+        if ttw is None:
+            continue
+        wtt = cells.get(("WTT- freight flights", band))
         rows.append(
             FactorRow(
-                factor_sk=sk,
-                standard_id=STANDARD_ID_DESNZ,
-                version=DESNZ_VERSION,
+                factor_sk=start_sk + index,
                 basis="TKM",
                 distance_band=band,
-                gwp_basis="AR5_100",
-                fuel_pathway="JET_A1_FOSSIL",
-                lhv_mj_per_kg=None,
-                ttw_co2_kg_per_unit=f.factor_2026,
-                ttw_ch4_kg_per_unit=None,
-                ttw_n2o_kg_per_unit=None,
-                wtt_co2e_kg_per_unit=None,
-                co2_biogenic_kg_per_unit=None,
-                rf_co2_multiplier=None,
-                is_disaggregation_verified=True,
-                rfi_co2_basis="SOURCE_EXACT",
-                source_doc_id=DESNZ_DOC_ID,
-                source_row_ref=f.source_row_ref,
+                source_row_ref=ttw.source_row_ref,
+                ttw_co2e_kg_per_unit=ttw.factor_2026,
+                wtt_co2e_kg_per_unit=wtt.factor_2026 if wtt else None,
+                wtt_source_row_ref=wtt.source_row_ref if wtt else None,
             )
         )
-        sk += 1
     return rows

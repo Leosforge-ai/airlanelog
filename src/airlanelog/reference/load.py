@@ -70,34 +70,22 @@ def load_factor_set(
     include_freight: bool = True,
 ) -> int:
     """Load DESNZ fuel, WTT and freight rows into ``dim_factor_set``."""
-    rows = (
-        factor_set_mod.desnz_rows(factors)
-        + factor_set_mod.desnz_wtt_rows(factors)
-        + (factor_set_mod.defra_freight_rows(factors) if include_freight else [])
-    )
-    frame = pl.DataFrame([r.__dict__ for r in rows])
-    path = _parquet_path(frame)
-    db.execute(
-        """
-        INSERT INTO silver_star.dim_factor_set
-            (factor_sk, standard_id, version, basis, distance_band, gwp_basis,
-             fuel_pathway, lhv_mj_per_kg, ttw_co2_kg_per_unit,
-             ttw_ch4_kg_per_unit, ttw_n2o_kg_per_unit, wtt_co2e_kg_per_unit,
-             co2_biogenic_kg_per_unit, rf_co2_multiplier,
-             is_disaggregation_verified, rfi_co2_basis, source_doc_id,
-             source_row_ref, effective_from, effective_to)
-        SELECT factor_sk, standard_id, version, basis, distance_band, gwp_basis,
-               fuel_pathway, lhv_mj_per_kg, ttw_co2_kg_per_unit,
-               ttw_ch4_kg_per_unit, ttw_n2o_kg_per_unit, wtt_co2e_kg_per_unit,
-               co2_biogenic_kg_per_unit, rf_co2_multiplier,
-               is_disaggregation_verified, rfi_co2_basis, source_doc_id,
-               source_row_ref, effective_from, effective_to
-        FROM read_parquet(?)
-        ON CONFLICT DO NOTHING
-        """,
-        [str(path)],
-    )
-    path.unlink(missing_ok=True)
+    rows = factor_set_mod.desnz_rows(factors)
+    if include_freight:
+        rows.extend(factor_set_mod.defra_freight_rows(factors))
+    if rows:
+        path = _parquet_path(pl.DataFrame([r.__dict__ for r in rows]))
+        try:
+            db.execute(
+                """
+                INSERT INTO silver_star.dim_factor_set BY NAME
+                SELECT * FROM read_parquet(?)
+                ON CONFLICT (factor_sk) DO NOTHING
+            """,
+                [str(path)],
+            )
+        finally:
+            path.unlink(missing_ok=True)
     return db.execute(
         "SELECT count(*) FROM silver_star.dim_factor_set WHERE standard_id = ?",
         [factor_set_mod.STANDARD_ID_DESNZ],

@@ -230,29 +230,63 @@ def test_factor_rows_normalise_to_kg_basis():
     assert row.ttw_co2_kg_per_unit == pytest.approx(3.14967)
     assert row.source_row_ref == "1_101_1009_15_2"
     assert row.is_disaggregation_verified is True
-    # WTT row stays a separate row with no combustion CO2.
-    wtt = factor_set.desnz_wtt_rows(parsed)
-    assert len(wtt) == 1
-    assert wtt[0].wtt_co2e_kg_per_unit == pytest.approx(0.66179468)
-    assert wtt[0].ttw_co2_kg_per_unit is None
-    # Freight TKM rows keep the published band and value.
+    assert row.wtt_co2e_kg_per_unit == pytest.approx(0.66179468)
+    assert row.wtt_source_row_ref == "11_101_1009_15_1"
+    assert row.gwp_basis is None
     freight = factor_set.defra_freight_rows(parsed)
-    assert {r.distance_band for r in freight} == {
-        "Domestic, to/from UK",
-        "Short-haul, to/from UK",
+    assert {r.source_row_ref for r in freight} == {
+        "27_317_3153_14_1",
+        "27_317_3155_14_1",
     }
+    assert all(
+        r.ttw_co2_kg_per_unit is None
+        and r.rfi_co2_basis == "UNAVAILABLE"
+        and not r.is_disaggregation_verified
+        and r.rf_co2_multiplier is None
+        for r in freight
+    )
+    assert freight[0].ttw_co2e_kg_per_unit == pytest.approx(2.71931)
+    with pytest.raises(ValueError, match="verification"):
+        factor_set.desnz_rows(parsed[1:])
 
 
 def test_factor_set_loads_into_dimension(db):
     parsed = factors.parse(FIXTURES / "desnz_flat_excerpt.xlsx")
-    count = load.load_factor_set(db, parsed)
-    assert count == len(factor_set.desnz_rows(parsed)) + len(
-        factor_set.desnz_wtt_rows(parsed)
-    ) + len(factor_set.defra_freight_rows(parsed))
+    assert load.load_factor_set(db, parsed) == 3
     assert db.execute(
-        "SELECT source_row_ref FROM silver_star.dim_factor_set "
-        "WHERE basis='FUEL' AND ttw_co2_kg_per_unit IS NOT NULL"
-    ).fetchone() == ("1_101_1009_15_2",)
+        "SELECT source_row_ref,wtt_source_row_ref FROM dim_factor_set WHERE basis='FUEL'"
+    ).fetchall() == [("1_101_1009_15_2", "11_101_1009_15_1")]
+    assert db.execute(
+        "SELECT count(*) FROM dim_factor_set WHERE basis='TKM' AND ttw_co2_kg_per_unit IS NULL AND rf_co2_multiplier IS NULL AND NOT is_disaggregation_verified"
+    ).fetchone() == (2,)
+
+
+@pytest.mark.skipif(
+    not (REFERENCE / "desnz-2026-flat.xlsx").exists(),
+    reason="optional official DESNZ workbook",
+)
+def test_official_layout_no_rf_only(db):
+    source = REFERENCE / "desnz-2026-flat.xlsx"
+    assert (
+        factors.reference_for(source)["sha256"]
+        == "a9a455ab396dae226d510c7be6233748416d490c41a5d20f3dc7a0c45feecd5e"
+    )
+    parsed = factors.parse(source)
+    assert len(parsed) == 7035
+    assert load.load_factor_set(db, parsed) == 5
+    cells = {f.source_row_ref: f for f in parsed}
+    pairs = db.execute(
+        "SELECT source_row_ref, wtt_source_row_ref, ttw_co2e_kg_per_unit, wtt_co2e_kg_per_unit FROM dim_factor_set WHERE basis='TKM'"
+    ).fetchall()
+    assert len(pairs) == 4
+    for direct, upstream, total, wtt in pairs:
+        assert cells[direct].column_text == cells[upstream].column_text == "Without RF"
+        assert cells[direct].ghg_unit == cells[upstream].ghg_unit == "kg CO2e"
+        assert cells[direct].level3 == cells[upstream].level3
+        assert (total, wtt) == (cells[direct].factor_2026, cells[upstream].factor_2026)
+    assert db.execute(
+        "SELECT count(*) FROM dim_factor_set WHERE is_disaggregation_verified AND rfi_co2_basis='SOURCE_EXACT' AND basis='FUEL'"
+    ).fetchone() == (1,)
 
 
 # --- GLEC isolation -------------------------------------------------------
