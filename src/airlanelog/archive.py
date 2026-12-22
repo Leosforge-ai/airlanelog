@@ -1,0 +1,109 @@
+"""One-pass access to byte-split readsb tar archives."""
+
+import gzip
+import hashlib
+import io
+import re
+import tarfile
+import zlib
+from collections import Counter
+from pathlib import Path, PurePosixPath
+from urllib.request import urlopen
+
+import msgspec
+
+from .traces import decode
+
+BLOCK = 1024 * 1024
+MAX_TRACE = 32 * BLOCK
+
+
+def chunks(parts):
+    for part in parts:
+        with (
+            part.open("rb") if isinstance(part, Path) else urlopen(part, timeout=90)
+        ) as f:
+            expected = None
+            if not isinstance(part, Path):
+                if f.status != 200:
+                    raise OSError("incomplete HTTP response")
+                expected = f.headers.get("Content-Length")
+            size = 0
+            while block := f.read(BLOCK):
+                size += len(block)
+                yield block
+            if not size or (expected is not None and size != int(expected)):
+                raise OSError("empty or incomplete archive part")
+
+
+class DayStream(io.RawIOBase):
+    """Hash every byte exactly once, including padding following the tar EOF."""
+
+    def __init__(self, parts):
+        self.blocks = chunks(parts)
+        self.pending = memoryview(b"")
+        self.digest = hashlib.sha256()
+        self.size = 0
+        self.trace_count = 0
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        if not self.pending:
+            self.pending = memoryview(next(self.blocks, b""))
+            self.digest.update(self.pending)
+            self.size += len(self.pending)
+        n = min(len(buffer), len(self.pending))
+        buffer[:n] = self.pending[:n]
+        self.pending = self.pending[n:]
+        return n
+
+    def close(self):
+        self.blocks.close()
+        super().close()
+
+
+def batches(stream, drops: Counter):
+    """One compressed JSON document per trace. Archive/transport errors are fatal."""
+    batch = []
+    count = 0
+    with tarfile.open(fileobj=stream, mode="r|", bufsize=BLOCK) as tar:
+        for member in tar:
+            tar.members.clear()  # Python 3.12 otherwise caches every member name.
+            path = PurePosixPath(member.name)
+            if (
+                not member.isfile()
+                or "heatmap" in path.parts
+                or not re.fullmatch(r"trace_[^/]+\.json(?:\.gz)?", path.name)
+            ):
+                continue
+            stream.trace_count += 1
+            with tar.extractfile(member) as raw:
+                try:
+                    with gzip.GzipFile(fileobj=raw) as gz:
+                        payload = gz.read(MAX_TRACE + 1)
+                except (gzip.BadGzipFile, EOFError, zlib.error):
+                    drops["corrupt_gzip"] += 1
+                    continue
+            if len(payload) > MAX_TRACE:
+                drops["oversize"] += 1
+                continue
+            try:
+                trace = decode(payload)
+            except msgspec.DecodeError:
+                drops["corrupt_json"] += 1
+                continue
+            if not trace.trace:
+                drops["empty"] += 1
+                continue
+            batch.append(trace)
+            count += len(trace.trace)
+            if count >= 100_000 or len(batch) >= 512:
+                yield batch
+                batch = []
+                count = 0
+    while stream.read(BLOCK):
+        pass
+    if batch:
+        yield batch
