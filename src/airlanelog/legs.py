@@ -28,7 +28,12 @@ def batch(db, frame, day, digest, tmp, pool, oceanic):
     ]
     freighters = [r["code"] for r in load_types()[1] if r["role"] == "FREIGHTER"]
     convertible = [r["code"] for r in load_types()[1] if r["role"] == "PAX_FREIGHTER"]
-    estimates = fuel.estimate(frame, legs, pool)
+    priors = {
+        code: weights
+        for code, *weights in db.execute("""SELECT doc8643_typecode,
+        payload_low_kg,payload_mid_kg,payload_high_kg,reserve_fuel_kg FROM silver_star.dim_load_prior""").fetchall()
+    }
+    estimates = fuel.estimate(frame, legs, pool, priors)
     if estimates.height != legs.height:
         raise ValueError("incomplete fuel coverage")
     legs = legs.join(estimates, on="leg", validate="1:1").with_columns(

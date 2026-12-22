@@ -46,7 +46,11 @@ def run_qa(db: duckdb.DuckDBPyConnection, run_id: UUID | str) -> None:
         ).fetchone()
         if row != ("STAGED",):
             raise ValueError("QA requires a staged run")
-        db.execute((SQL / "03_gates.sql").read_text(), params)
+        db.execute(
+            "INSERT INTO silver_star.fact_pipeline_qa "
+            + (SQL / "03_gates.sql").read_text(),
+            params,
+        )
         results = db.execute(
             """SELECT gate_id, check_name, severity, passed
                FROM silver_star.fact_pipeline_qa
@@ -78,15 +82,11 @@ def run_qa(db: duckdb.DuckDBPyConnection, run_id: UUID | str) -> None:
 
 def fuel_qa(db, run_id):
     """Measure only pre-emissions gates. Never authorize publication."""
-    sql = (
-        (SQL / "03_gates.sql")
-        .read_text()
-        .replace(
-            "INSERT INTO silver_star.fact_pipeline_qa", "INSERT INTO control.fuel_qa"
-        )
-        .replace("FROM measures ORDER", "FROM measures WHERE id IN (1,2,7,9,14) ORDER")
+    gates = (SQL / "03_gates.sql").read_text().strip().removesuffix(";")
+    db.execute(
+        f"INSERT INTO control.fuel_qa SELECT * FROM ({gates}) WHERE gate_id IN (1,2,7,9,14)",
+        {"run_id": run_id},
     )
-    db.execute(sql, {"run_id": run_id})
     rows = db.execute(
         "SELECT gate_id,severity,measured_value,passed FROM control.fuel_qa WHERE calc_run_id=? ORDER BY gate_id",
         [run_id],
@@ -94,5 +94,10 @@ def fuel_qa(db, run_id):
     if [r[0] for r in rows] != [1, 2, 7, 9, 14]:
         raise RuntimeError("incomplete fuel QA")
     if any(not passed and severity == "BLOCKING" for _, severity, _, passed in rows):
+        db.execute(
+            """UPDATE silver_star.dim_run_manifest SET run_status='QA_FAILED'
+            WHERE run_id=? AND run_status='STAGED'""",
+            [run_id],
+        )
         raise BlockingQAError(str(rows))
     return rows

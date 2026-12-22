@@ -1,5 +1,4 @@
 -- Scope every measurement to one calculation, its build and its source manifest.
-INSERT INTO silver_star.fact_pipeline_qa
 WITH run AS (
     SELECT * FROM silver_star.dim_run_manifest WHERE run_id = $run_id
 ), source AS (
@@ -99,7 +98,7 @@ WITH run AS (
                          - coalesce(list_sum(map_values(dropped)), 0)::HUGEINT) END,
            '=', 0 FROM source
 )
-SELECT $run_id, id, name, severity, value_measured, op, limit_value,
+SELECT $run_id AS calc_run_id, id AS gate_id, name, severity, value_measured, op, limit_value,
        coalesce(CASE op WHEN '=' THEN value_measured = limit_value
                         WHEN '<' THEN value_measured < limit_value
                         WHEN '<=' THEN value_measured <= limit_value END, FALSE)

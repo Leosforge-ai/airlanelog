@@ -116,7 +116,7 @@ def intervals(points):
     )
 
 
-def estimate(frame, legs, pool):
+def estimate(frame, legs, pool, priors):
     """Keep fallback quantities missing pending calibrated or M5 distance inputs."""
     import polars as pl
 
@@ -157,8 +157,20 @@ def estimate(frame, legs, pool):
         valid = (~bad).repeat(np.diff(np.r_[starts, len(seconds)]))
         result = None
         if valid.any():
+            payload = None
+            reserve = 0.0
+            if code in priors:
+                *weights, reserve = priors[code]
+                payload = np.broadcast_to(
+                    np.array(weights)[:, None], (3, int((~bad).sum()))
+                )
             solved = pool.submit(
-                solve, code, values[:, valid], meta["taxi_s"].to_numpy()[~bad]
+                solve,
+                code,
+                values[:, valid],
+                meta["taxi_s"].to_numpy()[~bad],
+                payload,
+                reserve,
             ).result()
             if solved is not None:
                 result = np.full((6, len(groups)), np.nan)

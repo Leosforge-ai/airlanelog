@@ -16,7 +16,8 @@ from airlanelog.reference import load
 AIRPORTS = Path(__file__).parent / "fixtures/airports_excerpt.csv"
 
 
-def test_midnight_and_unknown_model(tmp_path):
+@pytest.mark.parametrize("calibrated", [False, True])
+def test_midnight_and_unknown_model(tmp_path, calibrated):
     root = tmp_path / "local"
     start = trace()["timestamp"] - 1799
     for offset in (-1, 0, 1):
@@ -45,6 +46,14 @@ def test_midnight_and_unknown_model(tmp_path):
             )
         ingest(DAY + timedelta(days=offset), parts(tmp_path, pack(entries)), root)
     with duckdb.connect() as db:
+        if calibrated:
+            qa.apply_schema(db)
+            db.execute(
+                "INSERT INTO silver_star.dim_load_prior VALUES ('A320','SYNTHETIC',5000,7000,9000,1000)"
+            )
+            db.execute(
+                "INSERT INTO silver_star.fuel_surrogate VALUES ('EDDF','EGLL','AT72','SYNTHETIC',400,500,600,25)"
+            )
         legs.build(db, root, DAY, AIRPORTS, shards=1)
         assert (
             db.execute("""SELECT count(*),min(epoch(arr_ts_utc-dep_ts_utc)),min(gcd_km),
@@ -60,10 +69,16 @@ def test_midnight_and_unknown_model(tmp_path):
         assert not db.execute(
             "SELECT * FROM gold.mart_leg_emissions_current"
         ).fetchall()
+        ref = db.execute(
+            "SELECT load_prior_ref FROM silver_star.fact_leg_fuel_estimate WHERE NOT is_fallback"
+        ).fetchone()[0]
+        assert ref == ("SYNTHETIC" if calibrated else "OPENAP_DIAGNOSTIC")
         f = db.execute(
             "SELECT fuel_model_code,is_fallback,trip_fuel_airborne_kg FROM silver_star.fact_leg_fuel_estimate ORDER BY 1"
         ).fetchall()
-        assert f[0] == ("DISTANCE", True, None)
+        assert f[0] == (
+            ("OD_TYPE_MEDIAN", True, 500) if calibrated else ("DISTANCE", True, None)
+        )
         assert f[1][:2] == ("OPENAP", False) and 500 < f[1][2] < 5000
         assert "pandas" not in sys.modules
 

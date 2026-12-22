@@ -26,6 +26,16 @@ FROM work w JOIN versions v ON w.aircraft_sk=v.aircraft_sk AND w.type=v.doc8643_
 
 INSERT INTO silver_star.fact_leg_fuel_estimate BY NAME
 SELECT leg_key,$run AS calc_run_id,strftime($date,'%Y%m%d')::INT AS dep_date_sk,
-       fuel_model_code,is_fallback,fallback_reason,trip_fuel_airborne_kg,taxi_lto_fuel_kg,
-       fuel_kg_low,fuel_kg_mid,fuel_kg_high,mass0_converged,is_payload_capped,gap_interpolated_pct,tas_source
-FROM work;
+       IF(s.calibration_ref IS NULL,w.fuel_model_code,'OD_TYPE_MEDIAN') AS fuel_model_code,
+       w.is_fallback,w.fallback_reason,s.calibration_ref,
+       IF(w.is_fallback,NULL,coalesce(p.source_ref,'OPENAP_DIAGNOSTIC')) AS load_prior_ref,
+       coalesce(s.trip_p50,w.trip_fuel_airborne_kg) AS trip_fuel_airborne_kg,
+       coalesce(s.taxi_kg,w.taxi_lto_fuel_kg) AS taxi_lto_fuel_kg,
+       coalesce(s.trip_p10+s.taxi_kg,w.fuel_kg_low) AS fuel_kg_low,
+       coalesce(s.trip_p50+s.taxi_kg,w.fuel_kg_mid) AS fuel_kg_mid,
+       coalesce(s.trip_p90+s.taxi_kg,w.fuel_kg_high) AS fuel_kg_high,
+       mass0_converged,is_payload_capped,gap_interpolated_pct,tas_source
+FROM work w LEFT JOIN silver_star.dim_load_prior p ON p.doc8643_typecode=w.type
+LEFT JOIN silver_star.fuel_surrogate s
+  ON w.is_fallback AND w.origin_icao=s.origin_icao AND w.dest_icao=s.dest_icao
+  AND w.type=s.doc8643_typecode;
