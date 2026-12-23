@@ -26,8 +26,6 @@ from .reference import load
 from .reference.factor_set import STANDARD_ID_DESNZ
 from .reference.iso14083 import STANDARD_ID_ISO
 
-STEPS = ("ingest", "build", "emissions", "qa", "publish")
-
 
 def release_tag(day: date) -> str:
     return f"v{day:%Y.%m.%d}-planes-readsb-prod-0"

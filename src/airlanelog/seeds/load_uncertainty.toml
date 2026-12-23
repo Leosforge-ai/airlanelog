@@ -1,5 +1,5 @@
 # How far each layer of the load priors is from the finest cells, measured on the BTS T-100 data of 2025-10 to 2026-09
-# (python -m airlanelog.loadpriors measure, tests in tests/test_loadpriors.py). Cells are carrier x route x type with 20 or more
+# (`loadpriors.measure_errors` and `measure_seat_bias`, run by hand on the T-100 tables built by `build_t100`). Cells are carrier x route x type with 20 or more
 # departures. Each figure is the 68th percentile of the absolute error, in load-factor points, or kilograms of cargo per departure.
 # The month-to-month spread inside a cell stands in for flight-to-flight variation, which T-100 does not publish.
 version = "m8b-1"

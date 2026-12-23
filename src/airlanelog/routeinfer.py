@@ -13,7 +13,6 @@ from dataclasses import dataclass
 from itertools import pairwise
 
 R_KM = 6371.0
-SOURCE = "CALLSIGN_ROUTE_TABLE"
 MODES = ("ORIGIN_OBSERVED", "DEST_OBSERVED", "NEITHER_OBSERVED")
 
 
@@ -267,32 +266,3 @@ def apply(db, path, *, params=None, record=True):
                  json.dumps(base, sort_keys=True)],
             )
     return len(updates), digest
-
-
-def calibrate(db, path, cross_track_km, bearing_deg, params=None):
-    """Hold-out precision for each mode over a grid of thresholds, on the temp table ``work``."""
-    from .reference.routes import load_params, load_routes
-
-    params = params or load_params()
-    routes, _ = load_routes(path, params["table"]["sha256"])
-    coords, _ = _airports(db)
-    rows = [
-        ((f or "").strip().upper(), o, d, (x, y), (u, v))
-        for f, x, y, u, v, o, d in db.execute(
-            "SELECT flight, x, y, u, v, origin_icao, dest_icao FROM work"
-        ).fetchall()
-    ]
-    out, base = [], None
-    for xt in cross_track_km:
-        for brg in bearing_deg:
-            trial = {
-                "modes": {
-                    m: {"enabled": True, "max_cross_track_km": xt, "max_bearing_diff_deg": brg}
-                    for m in MODES
-                },
-                "geometry": params["geometry"],
-            }
-            measured, base = evaluate(rows, routes, coords, trial)
-            for mode, c in measured.items():
-                out.append({"mode": mode, "xt": xt, "brg": brg, **{k: c[k] for k in ("tested", "accepted", "correct")}})
-    return out, base

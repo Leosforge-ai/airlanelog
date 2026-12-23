@@ -213,14 +213,6 @@ def test_factor_parser_keeps_source_row_ref_verbatim():
     assert co2.factor_2026 == pytest.approx(3149.67)
 
 
-def test_aviation_and_freight_selection():
-    parsed = factors.parse(FIXTURES / "desnz_flat_excerpt.xlsx")
-    selected = factors.aviation_factors(parsed)
-    level2 = {f.level2 for f in selected}
-    assert "Liquid fuels" in level2
-    assert "Freight flights" in level2
-
-
 def test_factor_rows_normalise_to_kg_basis():
     parsed = factors.parse(FIXTURES / "desnz_flat_excerpt.xlsx")
     rows = factor_set.desnz_rows(parsed)

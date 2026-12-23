@@ -10,12 +10,9 @@ registry and no per-airframe data is read.
 from __future__ import annotations
 
 import hashlib
-import re
 from pathlib import Path
 
 import polars as pl
-
-ICAO_CODE = re.compile(r"[A-Z0-9]{4}")
 
 # OurAirports columns we read. Keep the projection explicit so a schema
 # change upstream fails loudly instead of silently shifting columns.

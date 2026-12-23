@@ -2,9 +2,9 @@
 
 | Role | Responsibility |
 | --- | --- |
-| Codex (OpenAI) | Implement complex work including privacy, schema, physics, calculations and QA. |
-| Claude Sonnet (Anthropic) | Implements M5 only, after the owner moved it from Codex on 2026-12-22 because Codex hit its usage limit. A separate Claude reviewer still reviews and merges it. |
-| DeepSeek | Implement simpler, isolated changes using only code and synthetic fixtures. |
+| Codex (OpenAI) | Implemented M2 (schema and gates), M4 (legs and fuel) and the M5 start. Policy: complex work including privacy, schema, physics, calculations and QA. Not in use since 2026-12-22 (usage limit). |
+| Claude Sonnet (Anthropic) | Implemented M5, M5b, M7, M7b and M8a and their fixes, after the owner moved implementation from Codex on 2026-12-22. A separate Claude reviewer reviews every branch and merges it. |
+| DeepSeek | Implemented part of M3 (reference loaders). Policy: simpler, isolated changes using only code and synthetic fixtures. |
 | Claude (Anthropic) | Independently review every milestone branch, including fixes, before merge. |
 | H-01, maintainer | Resolve escalations, approve factors, disclosures and releases, and authorise local merges. |
 | H-02, legal and privacy review | Review publication, licensing and data protection before launch. |
