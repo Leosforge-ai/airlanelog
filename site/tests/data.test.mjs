@@ -32,7 +32,7 @@ test('the fixture carries no identifier key, no leg key and no exact time anywhe
   for (const [name, part] of Object.entries(parts)) assert.deepEqual(forbiddenKeys(part), [], name)
   const legs = JSON.stringify(parts.legs)
   assert.doesNotMatch(legs, /2026-12-18T|T\d\d:\d\d|leg_key|aircraft/)
-  assert.deepEqual(Object.keys(parts.legs.columns).filter((k) => /time|ts|airport|icao|date/.test(k)), [])
+  assert.deepEqual(Object.keys(parts.legs.columns).filter((k) => /time|ts|hour|airport|icao|date/.test(k)), [])
 })
 
 test('legs decode: kinds from the bit mask, columns checked against their dictionaries', () => {
@@ -44,7 +44,7 @@ test('legs decode: kinds from the bit mask, columns checked against their dictio
   assert.deepEqual(checkLegs(parts.legs), [])
   const broken = structuredClone(parts.legs)
   broken.columns.grade[0] = 9
-  broken.columns.hour = broken.columns.hour.slice(1)
+  broken.columns.wtw_kg = broken.columns.wtw_kg.slice(1)
   broken.columns.kinds[0] = 2 ** 20
-  assert.deepEqual(checkLegs(broken).sort(), ['column hour has 1 entries, expected 2', 'grade index out of range', 'kind mask out of range'].sort())
+  assert.deepEqual(checkLegs(broken).sort(), ['column wtw_kg has 1 entries, expected 2', 'grade index out of range', 'kind mask out of range'].sort())
 })

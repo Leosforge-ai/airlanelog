@@ -57,10 +57,12 @@ export default function Sources() {
       <WithDay>{(data) => (
         <>
           <ul>{data.summary.attribution.map((a) => <li key={a.id}><strong>{a.id}</strong> ({a.licence}): {a.text}</li>)}</ul>
-          <p className="muted">
-            The credit of the factor set ISO14083_CORSIA in the file of the day says it is not yet verified. That text is older than the verification: the owner verified the constants on 2026-12-23, see the
-            record on the <a href="/disclosures#factors">disclosures page</a>. A published file is not changed afterwards.
-          </p>
+          {data.summary.attribution.some((a) => a.id === 'ISO14083_CORSIA' && /not yet verified/i.test(a.text)) && data.summary.factors.every((f) => f.is_factor_verified) && (
+            <p className="muted">
+              The credit of the factor set ISO14083_CORSIA in the file of this day says it is not yet verified. That text is older than the verification: the owner verified the constants on 2026-12-23, and this
+              day was published with the verified set (see the record on the <a href="/disclosures#factors">disclosures page</a>). A published file is not changed afterwards.
+            </p>
+          )}
         </>
       )}</WithDay>
     </main>

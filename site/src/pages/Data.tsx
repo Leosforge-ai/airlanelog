@@ -86,9 +86,8 @@ function Types({ rows }: { rows: TypeRow[] }) {
 function Legs({ data }: { data: DayData }) {
   const rows = useMemo(() => allRows(data.legs), [data.legs])
   const cols: Col<LegRow>[] = [
-    { key: 'hour', head: 'Hour (UTC)', left: true, value: (r) => r.hour, show: (r) => `${String(r.hour).padStart(2, '0')}:00` },
-    { key: 'wtw', head: 'CO2e', value: (r) => r.wtwKg, show: (r) => `${dec(r.wtwKg, 0)} kg` },
-    { key: 'range', head: 'Range (empty to full)', value: (r) => r.lowKg, show: (r) => `${dec(r.lowKg, 0)} to ${dec(r.highKg, 0)} kg` },
+    { key: 'wtw', head: 'CO2e (about)', value: (r) => r.wtwKg, show: (r) => `${dec(r.wtwKg, 0)} kg` },
+    { key: 'range', head: 'Range (empty to full, about)', value: (r) => r.lowKg, show: (r) => `${dec(r.lowKg, 0)} to ${dec(r.highKg, 0)} kg` },
     { key: 'grade', head: 'Grade', left: true, value: (r) => r.grade, show: (r) => r.grade },
     { key: 'cov', head: 'Coverage', left: true, value: (r) => r.coverage, show: (r) => (r.coverage === 'FULL_LEG' ? 'whole flight' : 'part only') },
     { key: 'pkm', head: 'g per passenger-km', value: (r) => r.gPerPkm, show: (r) => (r.gPerPkm == null ? (r.nullReason ? `none (${r.nullReason.toLowerCase().replaceAll('_', ' ')})` : 'none') : grams(r.gPerPkm)) },
@@ -99,8 +98,8 @@ function Legs({ data }: { data: DayData }) {
   return (
     <Figure id="table-legs">
       <p className="muted">
-        One row is one flight of the day in the open regions: {int(rows.length)} rows. A single flight carries <strong>no airport, airline, aircraft, flight number or exact time</strong>, only the hour of departure, so that it cannot be matched
-        to a tracker (see the {link('/datenschutz', 'privacy notice')}). The aggregates above carry the airports.
+        One row is one flight of the day in the open regions: {int(rows.length)} rows. A single flight carries <strong>no airport, airline, aircraft, flight number or time of day</strong>, and its CO2e is rounded to two significant digits,
+        so that it cannot be matched to a tracker, a timetable or a route with a single flight (see the {link('/datenschutz', 'privacy notice')}). The aggregates above carry the airports, and they hold the exact figures.
       </p>
       <Table rows={rows} cols={cols} caption="Single flights (anonymous)" initialSort={{ key: 'wtw', desc: true }} pageSize={25} />
     </Figure>

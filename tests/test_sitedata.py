@@ -61,7 +61,7 @@ def build_release(tmp_path):
             {"region": "EU", "legs": 100, "pct_observed": 20.0, "pct_with_inferred": 10.0, "threshold_pct": 15.0, "gate_basis": "OBSERVED_PLUS_INFERRED", "open": True, "pct_without_neither": 11.0},
             {"region": "AS", "legs": 200, "pct_observed": 80.0, "pct_with_inferred": 60.0, "threshold_pct": 15.0, "gate_basis": "OBSERVED_PLUS_INFERRED", "open": False, "pct_without_neither": 62.0},
         ],
-        "disclosure": disclosure, "attribution": [], "factors": [], "units": "kg CO2e", "load_note": "x", "routes_listed": 1, "routes_total": 2, "totals_note": "x",
+        "disclosure": disclosure, "attribution": [], "factors": [{"factor_standard": "ISO14083_CORSIA", "factor_version": "t", "is_factor_verified": True}], "units": "kg CO2e", "load_note": "x", "routes_listed": 1, "routes_total": 2, "totals_note": "x",
     }
     for name, value in {
         "summary.json": summary,
@@ -99,12 +99,18 @@ def test_the_export_writes_every_file_of_the_day_and_an_index(release, tmp_path)
     )
 
 
-def test_legs_carry_the_hour_and_the_figures_but_no_identifier_airport_or_exact_time(release, tmp_path):
+def test_legs_carry_rounded_figures_but_no_identifier_airport_or_time_of_day(release, tmp_path):
     out = tmp_path / "site-data"
     sitedata.export_site_data(release, out)
     legs = json.loads((out / "days" / DAY / "legs.json").read_text())
-    assert legs["n"] == 2 and set(legs["columns"]) == set(sitedata.LEG_COLUMNS)
-    assert legs["columns"]["hour"] == [7, 7] and legs["columns"]["wtw_kg"] == [500.0, 1000.2]
+    assert legs["n"] == 2 and set(legs["columns"]) == set(sitedata.LEG_COLUMNS) and "hour" not in legs["columns"] and "by_hour" not in legs
+    # two significant digits: 1000.2 kg cannot be matched exactly to an airport or route with a single flight
+    assert legs["columns"]["wtw_kg"] == [500.0, 1000.0]
+    # the hour of departure only summed over all flights, with the exact figures
+    analysis = json.loads((out / "days" / DAY / "analysis.json").read_text())
+    hours = {h["hour"]: h for h in analysis["by_hour"] if h["legs"]}
+    assert list(hours) == [7] and hours[7]["legs"] == 2 and len(analysis["by_hour"]) == 24
+    assert hours[7]["full_leg_kg"] == 1000.2  # the exact Gold figure of the fully observed leg
     text = (out / "days" / DAY / "legs.json").read_text()
     for forbidden in ("leg_key", "aircraft", "airport", "07:15", "07:45", "2026-12-18T"):
         assert forbidden not in text
@@ -186,3 +192,12 @@ def test_the_fixture_of_the_site_tests_is_what_the_exporter_writes(release, tmp_
     assert produced == sorted(p.relative_to(fixture) for p in fixture.rglob("*.json"))
     for rel in produced:
         assert json.loads((out / rel).read_text()) == json.loads((fixture / rel).read_text()), f"{rel} differs: regenerate with tests/make_site_fixture.py"
+
+
+def test_a_day_with_an_unverified_factor_set_is_refused(release, tmp_path):
+    summary = next(release.glob("static/*/*/summary.json"))
+    data = json.loads(summary.read_text())
+    for factors in ([], [{"factor_standard": "ISO14083_CORSIA", "factor_version": "t", "is_factor_verified": False}]):
+        summary.write_text(json.dumps({**data, "factors": factors}))
+        with pytest.raises(SafeError, match="not verified"):
+            sitedata.export_site_data(release, tmp_path / "out")

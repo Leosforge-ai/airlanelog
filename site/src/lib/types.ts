@@ -182,14 +182,15 @@ export interface Analysis {
     routes: number
   }
   by_body_class: { body_class: string; legs: number; full_leg_kg: number; low_kg: number; high_kg: number; partial_legs: number; partial_kg: number }[]
+  /** Flights and exact CO2e of fully observed flights by hour of departure (UTC), summed over all flights: the hour is not in the per-leg file. */
+  by_hour: { hour: number; legs: number; full_leg_kg: number }[]
 }
 
-/** Per-leg columns: one array per field, row i is one leg. No identifier, airport or exact time. */
+/** Per-leg columns: one array per field, row i is one leg. No identifier, airport or time of day; CO2e rounded to two significant digits. */
 export interface LegsFile {
   n: number
   dictionaries: { grade: string[]; coverage: string[]; kinds: string[]; load_layer: string[]; fuel_class: string[]; null_reason: string[] }
   columns: {
-    hour: number[]
     wtw_kg: (number | null)[]
     low_kg: (number | null)[]
     high_kg: (number | null)[]

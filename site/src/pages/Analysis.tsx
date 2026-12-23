@@ -62,9 +62,9 @@ function Grades({ data }: { data: DayData }) {
 }
 
 function Hours({ data }: { data: DayData }) {
-  const rows = useMemo(() => allRows(data.legs), [data.legs])
-  const perHour = Array.from({ length: 24 }, (_, h) => ({ from: h, to: h + 1, count: rows.filter((r) => r.hour === h).length }))
-  const kgHour = Array.from({ length: 24 }, (_, h) => ({ from: h, to: h + 1, count: Math.round(sum(rows.filter((r) => r.hour === h && r.coverage === 'FULL_LEG').map((r) => r.wtwKg)) / 1000) }))
+  const hours = data.analysis.by_hour
+  const perHour = hours.map((h) => ({ from: h.hour, to: h.hour + 1, count: h.legs }))
+  const kgHour = hours.map((h) => ({ from: h.hour, to: h.hour + 1, count: Math.round(h.full_leg_kg / 1000) }))
   return (
     <Figure id="chart-hours">
       <h3 style={{ margin: 0 }}>Flights by hour of departure (UTC)</h3>

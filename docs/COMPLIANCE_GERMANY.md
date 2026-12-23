@@ -46,7 +46,7 @@ notes pending verification against current official texts.
 
 ### The public site
 
-The site shows aggregates by route, airport, airline and aircraft type, and single flights **without** airport, airline, aircraft key, leg key, flight number and exact time (only the hour of departure). It sets no cookies, stores nothing in the browser, loads nothing from third parties and has no analytics. Its Impressum takes the operator details from the build environment
+The site shows aggregates by route, airport, airline and aircraft type, and single flights **without** airport, airline, aircraft key, leg key, flight number and time of day, with CO2e rounded to two significant digits (departures by hour only summed over all flights). It sets no cookies, stores nothing in the browser, loads nothing from third parties and has no analytics. Its Impressum takes the operator details from the build environment
 (`site/.env.production.local`, not in git) and its privacy notice follows the retention periods in `retention.py` (tests compare them). Both are drafts until counsel has seen them and the hosting is real: Cloudflare Pages and Cloudflare Access (with the `CF_Authorization` cookie) are named as processor.
 
 ## 2. Blank-by-Default `dim_disclosure` Policy

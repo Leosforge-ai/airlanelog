@@ -6,7 +6,6 @@ export function decodeKinds(mask: number, kinds: string[]): string[] {
 }
 
 export interface LegRow {
-  hour: number
   wtwKg: number | null
   lowKg: number | null
   highKg: number | null
@@ -26,7 +25,7 @@ export function legRow(file: LegsFile, i: number): LegRow {
   const d = file.dictionaries
   const pick = (dict: string[], idx: number | null) => (idx == null ? null : dict[idx])
   return {
-    hour: c.hour[i], wtwKg: c.wtw_kg[i], lowKg: c.low_kg[i], highKg: c.high_kg[i], grade: d.grade[c.grade[i]], coverage: d.coverage[c.coverage[i]],
+    wtwKg: c.wtw_kg[i], lowKg: c.low_kg[i], highKg: c.high_kg[i], grade: d.grade[c.grade[i]], coverage: d.coverage[c.coverage[i]],
     kinds: decodeKinds(c.kinds[i], d.kinds), loadLayer: pick(d.load_layer, c.load_layer[i]), fuelClass: pick(d.fuel_class, c.fuel_class[i]),
     gPerPkm: c.g_per_pkm[i], gPerTkm: c.g_per_tkm[i], nullReason: pick(d.null_reason, c.null_reason[i]), fuelUncPct: c.fuel_unc_pct[i],
   }
@@ -48,6 +47,5 @@ export function checkLegs(file: LegsFile): string[] {
   if (!within(file.columns.fuel_class, d.fuel_class.length)) problems.push('fuel class index out of range')
   if (!within(file.columns.null_reason, d.null_reason.length)) problems.push('null reason index out of range')
   if (file.columns.kinds.some((m) => !Number.isInteger(m) || m < 0 || m >= 2 ** d.kinds.length)) problems.push('kind mask out of range')
-  if (file.columns.hour.some((h) => !Number.isInteger(h) || h < 0 || h > 23)) problems.push('hour out of range')
   return problems
 }

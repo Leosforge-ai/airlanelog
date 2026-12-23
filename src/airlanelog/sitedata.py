@@ -1,8 +1,10 @@
 """Static data for the public site, built only from the published release of a day: its static JSON and its Gold Parquet.
 
 Never Silver, never positions, never identifiers. The site reads ``site/public/data/`` and nothing else. Per-leg data
-leaves out the aircraft key, the leg key, the airports and the exact time: what remains is the hour of departure and the
-figures and flags of the leg, which cannot be matched to a tracker. Every file is checked against the release record
+leaves out the aircraft key, the leg key, the airports and any time of day: what remains is the figures, rounded to two
+significant digits, and the flags of the leg. Exact figures to 0.1 kg were unique for 98% of the legs and matched the
+airports and routes with a single flight, which with the hour of departure named a scheduled flight; the hour is therefore
+only published summed over all flights (analysis.json), and the per-leg figures are rounded. Every file is checked against the release record
 first, and a file with a field that looks like an identifier stops the export.
 """
 
@@ -26,7 +28,7 @@ GRADES = ("A", "B", "C", "D")
 COVERAGE = ("FULL_LEG", "OBSERVED_SEGMENT_ONLY")
 STATIC_FILES = ("summary.json", "routes.json", "operators.json", "types.json")
 LEG_COLUMNS = (
-    "hour", "wtw_kg", "low_kg", "high_kg", "grade", "coverage", "kinds", "load_layer", "fuel_class",
+    "wtw_kg", "low_kg", "high_kg", "grade", "coverage", "kinds", "load_layer", "fuel_class",
     "g_per_pkm", "g_per_tkm", "null_reason", "fuel_unc_pct",
 )
 
@@ -105,12 +107,17 @@ def _legs(parquet: dict[str, Path], kinds: list[str]) -> dict:
     def r(value, digits):
         return None if value is None or (isinstance(value, float) and math.isnan(value)) else round(float(value), digits)
 
+    def sig2(value):
+        """Two significant digits, so that a leg cannot be matched exactly to an airport or route with one flight."""
+        if value is None or (isinstance(value, float) and math.isnan(value)) or value == 0:
+            return r(value, 1)
+        return round(float(value), 1 - math.floor(math.log10(abs(float(value)))))
+
     cols = {name: [] for name in LEG_COLUMNS}
-    for hour, wtw, low, high, grade, cov, fill, layer, fclass, pkm, tkm, reason, unc in rows:
-        cols["hour"].append(hour)
-        cols["wtw_kg"].append(r(wtw, 1))
-        cols["low_kg"].append(r(low, 1))
-        cols["high_kg"].append(r(high, 1))
+    for _hour, wtw, low, high, grade, cov, fill, layer, fclass, pkm, tkm, reason, unc in rows:
+        cols["wtw_kg"].append(sig2(wtw))
+        cols["low_kg"].append(sig2(low))
+        cols["high_kg"].append(sig2(high))
         cols["grade"].append(GRADES.index(grade))
         cols["coverage"].append(COVERAGE.index(cov))
         cols["kinds"].append(sum(bit[k] for k in fill or []))
@@ -120,8 +127,16 @@ def _legs(parquet: dict[str, Path], kinds: list[str]) -> dict:
         cols["g_per_tkm"].append(r(tkm, 0))
         cols["null_reason"].append(reasons.index(reason) if reason else None)
         cols["fuel_unc_pct"].append(r(unc, 1))
+    by_hour = [{"hour": h, "legs": 0, "full_leg_kg": 0.0} for h in range(24)]
+    for hour, wtw, *_rest in rows:
+        by_hour[hour]["legs"] += 1
+        if _rest[3] == "FULL_LEG":
+            by_hour[hour]["full_leg_kg"] += wtw or 0.0
+    for h in by_hour:
+        h["full_leg_kg"] = round(h["full_leg_kg"], 1)
     return {
         "n": len(rows),
+        "by_hour": by_hour,
         "dictionaries": {"grade": list(GRADES), "coverage": list(COVERAGE), "kinds": kinds, "load_layer": layers, "fuel_class": classes, "null_reason": reasons},
         "columns": cols,
     }
@@ -187,7 +202,7 @@ def coverage(summary: dict) -> dict:
     return {"regions": rows, "basis": "A region is open when at most the limit share of its legs lacks an airport, counting the airports taken from the route table as known."}
 
 
-def analysis(files: dict, legs: dict) -> dict:
+def analysis(files: dict, legs: dict, by_hour: list[dict]) -> dict:
     """Totals and splits for the analysis page, summed from the published rows so that the page does no arithmetic of its own."""
     ops = files["operators.json"]["rows"]
     types = files["types.json"]["rows"]
@@ -217,6 +232,7 @@ def analysis(files: dict, legs: dict) -> dict:
             "routes": files["routes.json"]["total"],
         },
         "by_body_class": sorted(by_body.values(), key=lambda b: -b["full_leg_kg"]),
+        "by_hour": by_hour,
         "legs_in_distribution_files": legs["n"],
     }
 
@@ -235,13 +251,17 @@ def export_site_data(root: Path, out: Path, airports_csv: Path | None = None) ->
         if files["summary.json"]["run_id"] != release["run_id"]:
             raise SafeError(f"the static files of {day} belong to another run than the release record")
         summary = files["summary.json"]
+        # Gold publishes only a verified primary factor; the site refuses anything else as a second line of defence.
+        if not summary.get("factors") or not all(f.get("is_factor_verified") is True for f in summary["factors"]):
+            raise SafeError(f"the factor set of {day} is not verified: nothing of it goes on the site")
         kinds = [k["code"] for k in summary["disclosure"]["kinds"]]
         route_airports = _airports(parquet, airports_csv)
         base = out / "days" / day
         sizes = {name: _write(base / name, value) for name, value in files.items()}
         legs = _legs(parquet, kinds)
+        by_hour = legs.pop("by_hour")  # summed over all flights only, never per leg
         sizes["legs.json"] = _write(base / "legs.json", legs)
-        sizes["analysis.json"] = _write(base / "analysis.json", analysis(files, legs))
+        sizes["analysis.json"] = _write(base / "analysis.json", analysis(files, legs, by_hour))
         sizes["airports.json"] = _write(base / "airports.json", {"day": day, "rows": route_airports})
         sizes["coverage.json"] = _write(base / "coverage.json", coverage(summary))
         days.append(
