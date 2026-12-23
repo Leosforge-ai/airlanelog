@@ -198,6 +198,18 @@ def intervals(points, repaired=None):
 
 
 MAX_BAD_POINT_PCT = 5.0
+# No commercial aircraft of the allowlist flies slower than this over the ground above this barometric altitude: a jet
+# is far above its stall speed there, and even a turboprop in a strong headwind seldom drops below it for more than a few
+# readings. Positions that report it for a stretch of the flight (the signature of spoofed or jammed position data: on
+# 2026-12-18 a constant 54 kt at a median 8,000 ft) are invalid points, repaired when rare and otherwise the leg gets no fuel.
+MIN_AIRBORNE_SPEED_KT = 80.0
+MIN_SPEED_CHECK_ALT_FT = 3000.0
+
+
+def implausible_speed(tas, alt):
+    """Readings that claim a speed no airliner flies at that height."""
+    with np.errstate(invalid="ignore"):
+        return (tas > 0) & (tas < MIN_AIRBORNE_SPEED_KT) & (alt > MIN_SPEED_CHECK_ALT_FT)
 
 
 def repair_points(points, short_holes):
@@ -209,7 +221,7 @@ def repair_points(points, short_holes):
     group, t, _, _, tas, alt, vs = points
     starts = np.r_[0, np.flatnonzero(np.diff(group)) + 1]
     ends = np.r_[starts[1:], len(group)]
-    masks = (~np.isfinite(tas) | (tas <= 0), ~np.isfinite(alt), ~np.isfinite(vs))
+    masks = (~np.isfinite(tas) | (tas <= 0) | implausible_speed(tas, alt), ~np.isfinite(alt), ~np.isfinite(vs))
     invalid = np.logical_or.reduce(masks)
     observed_bad = invalid | short_holes
     pct = 100 * np.add.reduceat(observed_bad.astype(int), starts) / (ends - starts)
@@ -249,6 +261,9 @@ def estimate(frame, legs, pool, priors, substitutes):
             .to_numpy(writable=True)
             .T
         )
+        # Before the repair: how much of each leg claims a speed no airliner flies at that height.
+        first = np.r_[0, np.flatnonzero(np.diff(arrays[0])) + 1]
+        fake = 100 * np.add.reduceat(implausible_speed(arrays[4], arrays[5]).astype(int), first) / np.diff(np.r_[first, arrays.shape[1]])
         pct, repaired = repair_points(
             arrays, (batch["tas_source"] == "INTERPOLATED").to_numpy()
         )
@@ -288,7 +303,7 @@ def estimate(frame, legs, pool, priors, substitutes):
         for j, g in enumerate(groups):
             reason = None
             if bad[j]:
-                reason = "INCOMPLETE_TRACK"
+                reason = "IMPLAUSIBLE_SPEED" if fake[j] > MAX_BAD_POINT_PCT else "INCOMPLETE_TRACK"
             elif result is None:
                 reason = "NO_NATIVE_MODEL"
             elif not np.isfinite(result[:, j]).all() or np.any(result[:3, j] <= 0):

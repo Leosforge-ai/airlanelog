@@ -658,3 +658,36 @@ def test_interpolating_the_default_runs_stays_close_to_solving_again_at_the_load
                 d = fuel.DEFAULT_LOAD_FRACTION
                 quad = low[0] * (lf - d) * (lf - 1) / d + mid[0] * lf * (lf - 1) / (d * (d - 1)) + high[0] * lf * (lf - d) / (1 - d)
                 assert quad == pytest.approx(exact, rel=0.001), (code, lf)  # within 0.1 percent of the exact solve
+
+
+def test_a_leg_with_an_impossible_speed_at_altitude_gets_no_fuel_estimate(tmp_path):
+    """The signature of spoofed or jammed positions: a steady 54 kt over the ground at 8,000 ft."""
+    root = tmp_path / "local"
+    entries = []
+    for i, slow in enumerate((0, 1, 4, 12)):  # readings out of 20 that claim 54 kt at 30,000 ft
+        rows = [
+            [n * 120, 50.026706 + (51.470748 - 50.026706) * n / 19, 8.55835 + (-0.459909 - 8.55835) * n / 19, 30000,
+             54 if n < slow else 420, 270, 0, 0, {"flight": "DLH123"}, "adsb_icao"]
+            for n in range(20)
+        ]
+        entries.append(trace(icao=f"{i + 1:06x}", timestamp=trace()["timestamp"] - 7200, trace=rows))
+    ingest(DAY, parts(tmp_path, pack(entries)), root)
+    with duckdb.connect() as db:
+        legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
+        result = db.execute(
+            """SELECT f.bad_point_pct, f.fuel_kg_mid, f.fallback_reason FROM silver_star.fact_leg_fuel_estimate f
+               JOIN silver_star.fact_flight_leg USING(leg_key) JOIN silver_star.dim_aircraft_scd2 a USING(aircraft_version_sk) ORDER BY a.icao24"""
+        ).fetchall()
+    assert [r[0] for r in result] == [0, 5, 20, 60]
+    assert result[0][2] is None and result[1][2] is None  # none, and one reading in twenty is repaired like any other bad point
+    assert result[1][1] == pytest.approx(result[0][1], rel=0.05)
+    assert [r[2] for r in result[2:]] == ["IMPLAUSIBLE_SPEED", "IMPLAUSIBLE_SPEED"] and result[2][1] is None and result[3][1] is None
+
+
+def test_a_slow_ground_speed_in_the_approach_below_3000_feet_is_not_flagged():
+    from airlanelog import fuel
+
+    tas = np.array([450.0, 60.0, 54.0, 120.0, 54.0])
+    alt = np.array([35000.0, 2500.0, 3000.0, 3001.0, 3001.0])
+    assert fuel.implausible_speed(tas, alt).tolist() == [False, False, False, False, True]
+    assert fuel.implausible_speed(np.array([0.0, np.nan]), np.array([9000.0, 9000.0])).tolist() == [False, False]  # zero and missing are handled elsewhere

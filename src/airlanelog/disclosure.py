@@ -117,6 +117,7 @@ CODES = tuple(k.code for k in KINDS)
 GENERAL_TEXT = (
     "Emissions are estimates in kg CO2e, well to wake, without radiative forcing, calculated from modelled fuel burn.",
     "Flights seen only in part, or with an airport taken from a table, are marked and never mixed into totals of fully observed flights.",
+    "A flight whose reported speed over the ground stays under 80 knots above 3,000 feet for more than 5 percent of its readings looks like spoofed or jammed position data. It gets no fuel estimate and is not in the totals.",
 )
 
 
