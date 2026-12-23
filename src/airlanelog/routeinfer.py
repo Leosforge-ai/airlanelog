@@ -305,22 +305,52 @@ def calibrate(db, path, cross_track_km, bearing_deg, params=None):
 
 
 def main(argv=None) -> int:
-    """``python -m airlanelog.routeinfer calibrate --workspace W.duckdb --routes routes.csv.gz``: print the threshold grid as JSON."""
+    """Build one ingested day in a scratch workspace, calibrate the thresholds on it and print the grid as JSON.
+
+    ``python -m airlanelog.routeinfer calibrate --data-dir DIR --day 2026-12-18 --routes routes.csv.gz``
+
+    The hold-out needs the callsign of every leg, which is never stored in Silver, so the day is rebuilt in a scratch
+    database that exists only for the run and is deleted afterwards (the pattern of ``airlanelog.uncertainty``). The
+    route table must be the one pinned in seeds/route_inference.toml. Needs the Bronze of the day and its two neighbours.
+    """
     import argparse
     import sys
+    from datetime import date
+    from pathlib import Path
 
     import duckdb
 
+    from . import legs as legs_mod
+    from . import qa
+    from .reference import load
+
     parser = argparse.ArgumentParser(prog="python -m airlanelog.routeinfer", description=main.__doc__)
     parser.add_argument("command", choices=["calibrate"])
-    parser.add_argument("--workspace", required=True, help="day workspace.duckdb of a built run (opened read only, needs its work table)")
-    parser.add_argument("--routes", required=True)
+    parser.add_argument("--data-dir", type=Path, default=Path("data"))
+    parser.add_argument("--day", type=date.fromisoformat, default=date(2026, 12, 18))
+    parser.add_argument("--airports", type=Path, default=Path("data/reference/airports.csv"))
+    parser.add_argument("--routes", type=Path, required=True)
     parser.add_argument("--cross-track-km", nargs="+", type=float, default=[25, 50, 100, 200, 500])
     parser.add_argument("--bearing-deg", nargs="+", type=float, default=[10, 20, 30, 45, 60])
     args = parser.parse_args(argv)
-    with duckdb.connect(args.workspace, read_only=True) as db:
-        rows, base = calibrate(db, args.routes, args.cross_track_km, args.bearing_deg)
-    json.dump({"grid": rows, "base": base}, sys.stdout, indent=1, sort_keys=True)
+    scratch = args.data_dir / "routeinfer_scratch.duckdb"
+    for f in args.data_dir.glob("routeinfer_scratch.duckdb*"):
+        f.unlink()
+    try:
+        with duckdb.connect(str(scratch), config={"threads": 3, "memory_limit": "4GB", "temp_directory": str(args.data_dir / "spill")}) as db:
+            qa.apply_schema(db)
+            load.load_allocation_rules(db)
+            load.load_aircraft_types(db)
+            try:
+                legs_mod.build(db, args.data_dir, args.day, args.airports)  # no routes: the hold-out is measured here, not applied
+            except qa.BlockingQAError:
+                pass
+            rows, base = calibrate(db, args.routes, args.cross_track_km, args.bearing_deg)
+    finally:
+        for f in args.data_dir.glob("routeinfer_scratch.duckdb*"):
+            f.unlink()
+    json.dump({"day": str(args.day), "grid": rows, "base": base}, sys.stdout, indent=1, sort_keys=True)
+    sys.stdout.write("\n")
     return 0
 
 
