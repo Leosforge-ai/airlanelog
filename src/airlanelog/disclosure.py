@@ -14,6 +14,7 @@ import json
 from dataclasses import dataclass
 
 from .errors import SafeError
+from .reference import iso14083
 
 
 @dataclass(frozen=True)
@@ -203,8 +204,14 @@ def block(db, run_id) -> dict:
                     f"The raw archive of {day} looked cut short ({', '.join(q.get('reasons', []))}) and was kept on request. "
                     "Flights of that day may be missing."
                 )
+    primary = db.execute(
+        "SELECT f.standard_id FROM silver_star.dim_run_manifest m JOIN silver_star.dim_factor_set f ON f.factor_sk = m.primary_factor_sk WHERE m.run_id = ?",
+        [run_id],
+    ).fetchone()
     return {
-        "version": "m8b-1",
+        "version": "m8c-1",
+        # Who verified the constants of the primary factor set, against which document and page, and what is still open.
+        "factor_verification": iso14083.verification_record() if primary == (iso14083.STANDARD_ID_ISO,) else None,
         "sources": sources,
         "source_notes": notes,
         "legs": legs,
