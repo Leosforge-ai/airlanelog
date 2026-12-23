@@ -323,7 +323,8 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
         "how_to_rebuild": (
             "airlanelog rebuild --day " + day + ": re-ingests the release tags and checks the file_sha256 values "
             "listed under inputs.bronze_manifests, then recalculates with the current code and reference files "
-            "and reports which seeds, references and code revision differ from this run."
+            "and reports which seeds, references, load priors and code revision differ from this run. Pass the load priors file "
+            "with --load-priors (the rebuild refuses to run without it)."
         ),
     }
     for m in bundle["inputs"]["bronze_manifests"]:
