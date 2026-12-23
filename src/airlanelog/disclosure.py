@@ -175,8 +175,8 @@ def verify_gold(db) -> list[str]:
             need("fuel-derived value shown", ("fill_kinds", "fuel_track_coverage") if leg_level else (*pct, "legs_observed_segment_only"))
         if any(c.startswith("intensity_") for c in cols):
             need("intensity shown", ("load_basis",) if leg_level else ("pct_fill_modelled_load",))
-        if cols & {"fuel_low_kg", "fuel_high_kg", "fuel_rel_uncertainty_pct"}:
-            need("uncertainty shown", ("fuel_quality_grade",) if leg_level else ("pct_grade_a",))
+        if cols & {"wtw_low_kg", "wtw_high_kg", "wtw_full_leg_low_kg", "wtw_full_leg_high_kg", "fuel_rel_uncertainty_pct"}:
+            need("uncertainty shown", ("fuel_quality_grade",) if leg_level else ("pct_grade_a", "pct_grade_b", "pct_grade_c", "pct_grade_d"))
     return problems
 
 
@@ -186,7 +186,17 @@ def assert_gold_flags(db) -> None:
         raise SafeError("Gold shows values without their disclosure flags: " + "; ".join(problems))
 
 
-STATIC_ROW_KEYS = ("legs", "legs_observed_segment_only", *(f"pct_fill_{c.lower()}" for c in CODES))
+STATIC_ROW_KEYS = (
+    "legs",
+    "legs_observed_segment_only",
+    "wtw_full_leg_low_kg",
+    "wtw_full_leg_high_kg",
+    "pct_grade_a",
+    "pct_grade_b",
+    "pct_grade_c",
+    "pct_grade_d",
+    *(f"pct_fill_{c.lower()}" for c in CODES),
+)
 
 
 def verify_static(files: dict) -> None:

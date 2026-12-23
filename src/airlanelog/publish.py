@@ -197,7 +197,8 @@ def build_static(db, root: Path, run_id) -> dict:
 
     flags = (
         "pct_fuel_exact, pct_fuel_synonym, pct_fuel_surrogate, pct_fuel_fallback, pct_load_assumed,"
-        " pct_factor_unverified, pct_endpoint_inferred, " + ", ".join(f"pct_fill_{c.lower()}" for c in disclosure.CODES)
+        " pct_factor_unverified, pct_endpoint_inferred, wtw_full_leg_low_kg, wtw_full_leg_high_kg,"
+        " pct_grade_a, pct_grade_b, pct_grade_c, pct_grade_d, " + ", ".join(f"pct_fill_{c.lower()}" for c in disclosure.CODES)
     )
     base = (
         "legs, legs_observed_segment_only, wtw_full_leg_kg, wtw_observed_segment_only_kg, " + flags

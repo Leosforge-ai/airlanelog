@@ -38,7 +38,9 @@ SELECT leg_key,$build AS leg_build_run_id,strftime($date,'%Y%m%d')::INT AS dep_d
        v.aircraft_version_sk,coalesce(o.operator_sk,-1) AS operator_sk,origin_airport_sk,dest_airport_sk,origin_airport_inferred_sk,dest_airport_inferred_sk,
        CASE WHEN origin_icao IS NOT NULL THEN 'OBSERVED_SNAP' WHEN origin_icao_inferred IS NOT NULL THEN 'CALLSIGN_ROUTE_TABLE' END AS origin_source,
        CASE WHEN dest_icao IS NOT NULL THEN 'OBSERVED_SNAP' WHEN dest_icao_inferred IS NOT NULL THEN 'CALLSIGN_ROUTE_TABLE' END AS dest_source,
-       route_table_sha256,json_extract_string(inference_evidence,'$.rule') AS inference_mode,flight_purpose,TRUE AS is_commercial,
+       route_table_sha256,json_extract_string(inference_evidence,'$.rule') AS inference_mode,
+       IF(origin_icao IS NULL AND origin_icao_inferred IS NOT NULL, greatest(0, json_extract(inference_evidence,'$.along_first_km')::DOUBLE), NULL) AS origin_missing_km,
+       IF(dest_icao IS NULL AND dest_icao_inferred IS NOT NULL, greatest(0, json_extract(inference_evidence,'$.length_km')::DOUBLE - json_extract(inference_evidence,'$.along_last_km')::DOUBLE), NULL) AS dest_missing_km,flight_purpose,TRUE AS is_commercial,
        FALSE AS is_surface,track_dist_km,gcd_km
 FROM work w JOIN versions v ON w.aircraft_sk=v.aircraft_sk AND w.type=v.doc8643_typecode AND w.dep_ts_utc>=v.valid_from_utc
 LEFT JOIN silver_star.dim_operator_scd2 o ON o.icao_airline_code=left(w.flight,3);

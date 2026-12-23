@@ -5,6 +5,7 @@ SELECT a.*, m.leg_build_run_id, m.primary_factor_sk, m.approved_disclosure_sk,
        IF(l.origin_airport_sk <> -1, l.origin_airport_sk, coalesce(l.origin_airport_inferred_sk, -1)) AS origin_airport_sk,
        IF(l.dest_airport_sk <> -1, l.dest_airport_sk, coalesce(l.dest_airport_inferred_sk, -1)) AS dest_airport_sk,
        coalesce(l.origin_source, 'NONE') AS origin_source, coalesce(l.dest_source, 'NONE') AS dest_source,
+       l.origin_missing_km, l.dest_missing_km,
        ac.aircraft_sk,
        l.operator_sk, ac.doc8643_typecode, ty.body_class, f.standard_id AS factor_standard, f.version AS factor_version,
        (l.is_commercial AND NOT l.is_surface
@@ -33,8 +34,14 @@ LEFT JOIN silver_star.fact_leg_fuel_estimate fe
   ON fe.leg_key = a.leg_key AND fe.calc_run_id = a.calc_run_id AND fe.fuel_model_code = a.fuel_model_code;
 
 -- Each kind of filled-in value as a flag (see airlanelog.disclosure, the only list).
-CREATE OR REPLACE VIEW silver_star.v_candidate AS
+CREATE OR REPLACE VIEW silver_star.v_candidate_flagged AS
 SELECT *, __FILL_KINDS__ AS fill_kinds FROM silver_star.v_candidate_base;
+
+-- Load envelope (empty to full aircraft), quantified relative uncertainty and quality grade.
+-- Seeded by seeds/fuel_uncertainty.toml. See docs/METHODOLOGY.md, uncertainty and accuracy.
+CREATE OR REPLACE VIEW silver_star.v_candidate AS
+SELECT *,__BAND_COLUMNS__
+FROM silver_star.v_candidate_flagged;
 
 -- Hash typed rows independently, preserving multiplicity regardless of scan order.
 CREATE OR REPLACE VIEW control.run_digest AS
@@ -110,6 +117,7 @@ SELECT c.leg_key, c.aircraft_sk, c.calc_run_id, c.dep_ts_utc,
        c.origin_source, c.dest_source, c.pax_kg, c.pax_km, c.operator_sk, c.doc8643_typecode, c.body_class, c.fuel_model_class,
        c.load_basis, c.load_prior_ref, c.factor_standard, c.factor_version,
        c.is_disaggregation_verified, c.intensity_g_per_tkm, c.intensity_g_per_pkm, c.fill_kinds,
+       c.fuel_quality_grade, c.fuel_rel_uncertainty_pct, c.wtw_low_kg, c.wtw_high_kg, c.fuel_partial_shortfall_pct,
        IF(c.origin_source = 'OBSERVED_SNAP' AND c.dest_source = 'OBSERVED_SNAP', 'FULL_LEG', 'OBSERVED_SEGMENT_ONLY')
            AS fuel_track_coverage
 FROM silver_star.v_candidate c
@@ -130,17 +138,20 @@ WHERE c.run_status = 'APPROVED' AND c.eligible AND c.is_primary AND c.fuel_scena
 
 CREATE OR REPLACE VIEW gold.v_agent_iata_current AS
 SELECT leg_key, aircraft_sk, calc_run_id, dep_ts_utc, origin_airport_sk,
-       dest_airport_sk, origin_source, dest_source, fuel_track_coverage, fill_kinds, wtw_no_rf_kg, disclosure_value
+       dest_airport_sk, origin_source, dest_source, fuel_track_coverage, fill_kinds,
+       fuel_quality_grade, fuel_rel_uncertainty_pct, wtw_low_kg, wtw_high_kg, fuel_partial_shortfall_pct, wtw_no_rf_kg, disclosure_value
 FROM silver_star.v_publishable WHERE rule_code = 'IATA_EQUAL_MASS';
 
 CREATE OR REPLACE VIEW gold.v_agent_icao_cmp AS
 SELECT leg_key, aircraft_sk, calc_run_id, dep_ts_utc, origin_airport_sk,
-       dest_airport_sk, origin_source, dest_source, fuel_track_coverage, fill_kinds, wtw_no_rf_kg, disclosure_value
+       dest_airport_sk, origin_source, dest_source, fuel_track_coverage, fill_kinds,
+       fuel_quality_grade, fuel_rel_uncertainty_pct, wtw_low_kg, wtw_high_kg, fuel_partial_shortfall_pct, wtw_no_rf_kg, disclosure_value
 FROM silver_star.v_publishable WHERE rule_code = 'ICAO_PLUS_50KG_SEAT';
 
 CREATE OR REPLACE VIEW gold.mart_leg_emissions_current AS
 SELECT leg_key, aircraft_sk, calc_run_id, dep_ts_utc, origin_airport_sk,
-       dest_airport_sk, origin_source, dest_source, fuel_track_coverage, fill_kinds, wtw_no_rf_kg, disclosure_value
+       dest_airport_sk, origin_source, dest_source, fuel_track_coverage, fill_kinds,
+       fuel_quality_grade, fuel_rel_uncertainty_pct, wtw_low_kg, wtw_high_kg, fuel_partial_shortfall_pct, wtw_no_rf_kg, disclosure_value
 FROM silver_star.v_publishable WHERE is_default_rule;
 
 CREATE OR REPLACE VIEW gold.mart_route_intensity_monthly AS
@@ -149,24 +160,30 @@ SELECT calc_run_id, date_trunc('month', dep_ts_utc AT TIME ZONE 'UTC') AS dep_mo
        origin_airport_sk, dest_airport_sk, rule_code,
        sum(belly_kg) * 1000 / sum(freight_tkm) AS intensity_g_per_tkm,
        count(*) AS legs, count(*) FILTER (WHERE fuel_track_coverage <> 'FULL_LEG') AS legs_observed_segment_only,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'A') / count(*) AS pct_grade_a,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'B') / count(*) AS pct_grade_b,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'C') / count(*) AS pct_grade_c,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'D') / count(*) AS pct_grade_d,
+       sum(p.wtw_low_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') AS wtw_full_leg_low_kg,
+       sum(p.wtw_high_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') AS wtw_full_leg_high_kg,
        __PCT_FILL_p__
 FROM silver_star.v_publishable p
 WHERE is_default_rule AND freight_tkm > 0 AND belly_kg IS NOT NULL AND fuel_track_coverage = 'FULL_LEG'
 GROUP BY ALL;
 
 CREATE OR REPLACE VIEW gold.mart_iso14083_disclosure AS
-SELECT leg_key, calc_run_id, origin_source, dest_source, fuel_track_coverage, fill_kinds, disclosure_value
+SELECT leg_key, calc_run_id, origin_source, dest_source, fuel_track_coverage, fill_kinds, fuel_quality_grade, disclosure_value
 FROM gold.mart_leg_emissions_current;
 
 CREATE OR REPLACE VIEW gold.mart_defra_reconciliation AS
-SELECT g.leg_key, g.calc_run_id, g.origin_source, g.dest_source, g.fuel_track_coverage, g.fill_kinds,
+SELECT g.leg_key, g.calc_run_id, g.origin_source, g.dest_source, g.fuel_track_coverage, g.fill_kinds, g.fuel_quality_grade,
        g.wtw_no_rf_kg, d.wtw_no_rf_kg AS defra_wtw_no_rf_kg
 FROM gold.mart_leg_emissions_current g
 JOIN silver_star.fact_leg_emissions_defra_cmp d USING (leg_key, calc_run_id)
 WHERE d.basis = 'FUEL';
 
 CREATE OR REPLACE VIEW gold.mart_audit_lineage_export AS
-SELECT leg_key, aircraft_sk, calc_run_id, origin_source, dest_source, fuel_track_coverage, fill_kinds
+SELECT leg_key, aircraft_sk, calc_run_id, origin_source, dest_source, fuel_track_coverage, fill_kinds, fuel_quality_grade
 FROM gold.mart_leg_emissions_current;
 
 -- Estimate flags per leg. Intensities are modelled from priors unless load_basis says
@@ -174,7 +191,8 @@ FROM gold.mart_leg_emissions_current;
 CREATE OR REPLACE VIEW gold.mart_leg_flags_current AS
 SELECT leg_key, aircraft_sk, calc_run_id, wtw_no_rf_kg, fuel_model_class, load_basis,
        load_prior_ref, factor_standard, factor_version, origin_source, dest_source,
-       fuel_track_coverage, fill_kinds,
+       fuel_track_coverage, fill_kinds, fuel_quality_grade, fuel_rel_uncertainty_pct, wtw_low_kg, wtw_high_kg,
+       fuel_partial_shortfall_pct,
        is_disaggregation_verified AS is_factor_verified,
        intensity_g_per_pkm AS intensity_g_per_pkm_modelled,
        intensity_g_per_tkm AS intensity_g_per_tkm_modelled
@@ -193,6 +211,12 @@ SELECT p.calc_run_id, CAST(p.dep_ts_utc AT TIME ZONE 'UTC' AS DATE) AS dep_date,
        100.0 * count(*) FILTER (WHERE p.load_basis <> 'OBSERVED') / count(*) AS pct_load_assumed,
        100.0 * count(*) FILTER (WHERE NOT p.is_disaggregation_verified) / count(*) AS pct_factor_unverified,
        100.0 * count(*) FILTER (WHERE 'CALLSIGN_ROUTE_TABLE' IN (p.origin_source, p.dest_source)) / count(*) AS pct_endpoint_inferred,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'A') / count(*) AS pct_grade_a,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'B') / count(*) AS pct_grade_b,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'C') / count(*) AS pct_grade_c,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'D') / count(*) AS pct_grade_d,
+       sum(p.wtw_low_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') AS wtw_full_leg_low_kg,
+       sum(p.wtw_high_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') AS wtw_full_leg_high_kg,
        __PCT_FILL_p__
 FROM silver_star.v_publishable p
 LEFT JOIN silver_star.dim_operator_scd2 o USING (operator_sk)
@@ -212,6 +236,12 @@ SELECT p.calc_run_id, CAST(p.dep_ts_utc AT TIME ZONE 'UTC' AS DATE) AS dep_date,
        100.0 * count(*) FILTER (WHERE p.load_basis <> 'OBSERVED') / count(*) AS pct_load_assumed,
        100.0 * count(*) FILTER (WHERE NOT p.is_disaggregation_verified) / count(*) AS pct_factor_unverified,
        100.0 * count(*) FILTER (WHERE 'CALLSIGN_ROUTE_TABLE' IN (p.origin_source, p.dest_source)) / count(*) AS pct_endpoint_inferred,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'A') / count(*) AS pct_grade_a,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'B') / count(*) AS pct_grade_b,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'C') / count(*) AS pct_grade_c,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'D') / count(*) AS pct_grade_d,
+       sum(p.wtw_low_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') AS wtw_full_leg_low_kg,
+       sum(p.wtw_high_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') AS wtw_full_leg_high_kg,
        __PCT_FILL_p__
 FROM silver_star.v_publishable p
 LEFT JOIN silver_star.dim_airport oa ON oa.airport_sk = p.origin_airport_sk
@@ -231,6 +261,12 @@ SELECT p.calc_run_id, CAST(p.dep_ts_utc AT TIME ZONE 'UTC' AS DATE) AS dep_date,
        100.0 * count(*) FILTER (WHERE p.load_basis <> 'OBSERVED') / count(*) AS pct_load_assumed,
        100.0 * count(*) FILTER (WHERE NOT p.is_disaggregation_verified) / count(*) AS pct_factor_unverified,
        100.0 * count(*) FILTER (WHERE 'CALLSIGN_ROUTE_TABLE' IN (p.origin_source, p.dest_source)) / count(*) AS pct_endpoint_inferred,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'A') / count(*) AS pct_grade_a,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'B') / count(*) AS pct_grade_b,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'C') / count(*) AS pct_grade_c,
+       100.0 * count(*) FILTER (WHERE p.fuel_quality_grade = 'D') / count(*) AS pct_grade_d,
+       sum(p.wtw_low_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') AS wtw_full_leg_low_kg,
+       sum(p.wtw_high_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') AS wtw_full_leg_high_kg,
        __PCT_FILL_p__,
        sum(p.belly_kg) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG') * 1000
            / nullif(sum(p.freight_tkm) FILTER (WHERE p.fuel_track_coverage = 'FULL_LEG'), 0) AS intensity_g_per_tkm_modelled,

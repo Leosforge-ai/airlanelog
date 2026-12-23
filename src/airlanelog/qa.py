@@ -18,10 +18,10 @@ class BlockingQAError(RuntimeError):
 def apply_schema(db: duckdb.DuckDBPyConnection) -> None:
     db.execute((SQL / "01_schema.sql").read_text())
     load_regions(db)
-    from . import disclosure
+    from . import disclosure, uncertainty
 
     views = (SQL / "02_views.sql").read_text()
-    views = views.replace("__FILL_KINDS__", disclosure.fill_kinds_sql()).replace("__PCT_FILL_p__", disclosure.pct_columns("p"))
+    views = views.replace("__FILL_KINDS__", disclosure.fill_kinds_sql()).replace("__PCT_FILL_p__", disclosure.pct_columns("p")).replace("__BAND_COLUMNS__", uncertainty.band_columns())
     db.execute(views)
 
 

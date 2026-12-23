@@ -64,7 +64,7 @@ before relying on these periods.
 | --- | --- | --- |
 | Filtered Bronze positions | `docs/DATA_MODEL.md:13`, `backend/app/config.py:58-59`, `backend/app/db/lake_flusher.py:205-214,382-387` | 30 days. A partition dated on or before UTC today minus 30 days is deleted (it holds points from 00:00 of its date). Raw source archives are never stored. |
 | Optional hot buffer | `README.md:47,136`, `backend/app/db/lake_flusher.py:316-324,360-376` | 48 hours after observation, only after recorded export. AirLaneLog has no hot buffer today. |
-| Silver cleaned positions | `docs/SILVER_GOLD_RUNBOOK.md:8,19,73`, `backend/app/config.py:62`, `backend/app/db/writer.py:207-227` | 90 days, a hard delete. AirLaneLog does not copy the sibling's snapshot guard: a missing covering Gold snapshot never defers deletion. |
+| Silver cleaned positions | `docs/SILVER_GOLD_RUNBOOK.md:8,19,73`, `backend/app/config.py:62`, `backend/app/db/writer.py:207-227` | 7 days by default (a working input, see M7b), 90 days is the hard upper limit the configuration refuses to exceed. A missing covering Gold snapshot never defers deletion. |
 | Gold records and snapshots | `README.md:49-50`, `backend/app/config.py:62-63`, `backend/app/db/gold.py:812-820`, `backend/app/db/removal.py:176-190` | No fixed end (`NULL`), subject to justified removal. Seven days is the snapshot interval. |
 | Blocklist removals | `README.md:134`, `deploy/systemd/sealanelog-purge.timer:5`, `deploy/systemd/sealanelog-purge.service:8`, `backend/app/blocklist.py:121-130` | Monthly blocklist purge, separate from ordinary age pruning. |
 
@@ -74,9 +74,10 @@ its writer prunes only timestamps before both the age cutoff and the latest
 recorded Gold snapshot, so it can exceed 90 days. AirLaneLog decided
 differently, deliberately:
 
-1. Silver positions are deleted after 90 days with no exception for a
+1. Silver positions are deleted after at most 90 days with no exception for a
    missing Gold snapshot. The privacy statement of at most 90 days is
-   therefore always true. Snapshots must be taken inside that window.
+   therefore always true. The owner later agreed (2026-12-23) that positions are a working input, not an archive,
+   so the default period is 7 days and 90 stays the hard limit.
 2. The Silver identity mapping (`icao24` and registration to `aircraft_sk`)
    is kept for as long as Gold exists, so per-aircraft aggregation stays
    possible. This is a deliberate rule. Blocklist removal still deletes a
@@ -280,7 +281,7 @@ run beside a published one, with `supersedes_run_id` in its release record, and 
 | Path | Content | Life |
 | --- | --- | --- |
 | `bronze/dt=D/` | filtered positions and manifest | 30 days |
-| `silver/positions/flight_date=D/run-<id>-*.parquet` | cleaned positions | hard delete at 90 days |
+| `silver/positions/flight_date=D/run-<id>-*.parquet` | cleaned positions | 7 days by default, 90 at most |
 | `silver/aircraft/*.parquet` | `icao24` and registration to `aircraft_sk` | as long as Gold exists |
 | `runs/<run>/` | Silver leg and fuel facts, `pipeline_manifest.json` | kept |
 | `gold/<mart>/dep_date=D/run-<id>.parquet` | approved Gold, ZSTD | no fixed end |
@@ -318,3 +319,42 @@ holds no positions. As a safety net `purge` deletes the workspace file once its 
 (the small `state.json` stays) and rewrites any younger workspace that still holds an expired position.
 This 90-day life for workspaces is an interim rule pending owner confirmation (OWNER_CHECKLIST_M5). `runs/<run>/`
 keeps the leg and fuel facts, which carry surrogate keys only.
+
+
+### M7b: positions are a working input, rebuilding, and adsb.lol availability
+
+**Retention values.** Bronze defaults to 30 days and may be set lower but never above 30. Silver positions default to
+7 days and may be set lower but never above 90. The configuration refuses a value above either limit
+(`RetentionConfig`). Why 7: a day D needs the positions of D-1, D and D+1, so its run can start only when D+1
+is complete, about two days after D. The remaining five days are margin to repeat a failed or late run before its inputs
+are removed. Legs, fuel, emissions, the Silver ID-link table (`silver/aircraft`) and Gold are not positions and are kept.
+
+**Consequence for recalculation.** After 7 days the cleaned positions of a day are gone, and after 30 days its Bronze
+is gone too. Recalculating an old day after a method change therefore means re-ingesting the day: Bronze if it is still
+there, otherwise a new download of the same adsb.lol release, then all of Silver, fuel, emissions and QA again.
+`airlanelog rebuild --day D` does that from the audit bundle of the latest published run: it re-ingests the recorded release tag
+(through the recorded asset URLs), refuses the rebuild if the archive's SHA-256 differs from the original, runs the day as a new
+run beside the old one (`run --restate`) and reports whether the code revision, seed files or reference files differ from
+the original run. The run manifest and the audit bundle hold what a rebuild needs: release tag and asset list, SHA-256 of
+every part and of the whole day, the code version, and the digests of every reference file and seed.
+
+**adsb.lol gives no availability guarantee.** Its documentation says the data comes "with no accuracy or availability
+guarantee", one person runs the project, and GitHub hosts the releases at its discretion. Observed practice: every day
+since 2023-03-11 is still downloadable and nothing has been deleted, but one day has no prod release (2026-05-06), a few are
+truncated (2026-05-05, 2023-03-31, 2023-04-03; 2026-05-04 has 210 of 256 trace folders), 2025-05-28 to 2025-06-10 exist only
+as `-prod-0tmp`, and older assets carry no GitHub digest. No complete mirror of the original archives exists. What this means:
+(1) a rebuild from a re-download can fail or return a different day, so the digest check is mandatory and a mismatch stops
+the rebuild; (2) release lookup tries `-prod-0`, `-prod-0tmp` and `-staging-0` in that order and records the tag asked for, the
+tag used and the fallback in the day manifest; (3) an archive below half the median of recent days, below an absolute floor or
+with fewer than 256 trace folders is refused unless `--allow-partial-archive` is given, and the manifest records the check;
+(4) every day manifest keeps the asset names, sizes, GitHub digest where one exists, our own SHA-256 of each part and the fetch
+time, durably under `manifests/ingest/` (it outlives Bronze); (5) `airlanelog check-archives` sends one HEAD request per recorded
+asset, compares content length and exits non-zero on any missing or changed asset. Run it monthly. Keeping the filtered Bronze
+of every day behind a published run would remove the dependency on adsb.lol, but Bronze stays at 30 days for now and the owner has
+not decided to extend it.
+
+**The site must show what was filled in.** Owner rule: every value built on filled-in information is disclaimed. A future site has to
+render the `fill_kinds` flags (leg level), the `pct_fill_*` columns (aggregates), the `disclosure` block of each static file
+(plain-language text and share of legs per kind), and the fuel quality grade and uncertainty band, next to the value they qualify, not
+on a separate page. The text lives in `airlanelog.disclosure` and [DISCLOSURES](DISCLOSURES.md). `disclosure.verify_gold` refuses to export a
+Gold view that shows a derived value without its flag, and the static builder refuses rows without them.

@@ -328,3 +328,8 @@ ALTER TABLE bronze.ingestion_manifest ADD COLUMN IF NOT EXISTS fallback VARCHAR;
 ALTER TABLE bronze.ingestion_manifest ADD COLUMN IF NOT EXISTS repository VARCHAR;
 ALTER TABLE bronze.ingestion_manifest ADD COLUMN IF NOT EXISTS assets JSON;
 ALTER TABLE bronze.ingestion_manifest ADD COLUMN IF NOT EXISTS archive_quality JSON;
+
+-- Distance along the route between an inferred airport and the first or last observed position.
+-- It says how much of the flight the fuel estimate does not cover.
+ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS origin_missing_km DOUBLE;
+ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS dest_missing_km DOUBLE;

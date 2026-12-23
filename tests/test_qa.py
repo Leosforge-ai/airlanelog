@@ -11,7 +11,8 @@ import pytest
 from airlanelog import disclosure
 from airlanelog.qa import BlockingQAError, apply_schema, run_qa
 
-FILL = " ".join(f"pct_fill_{c.lower()}" for c in disclosure.CODES)
+GRADES = "pct_grade_a pct_grade_b pct_grade_c pct_grade_d wtw_full_leg_low_kg wtw_full_leg_high_kg"
+FILL = GRADES + " " + " ".join(f"pct_fill_{c.lower()}" for c in disclosure.CODES)
 
 
 @pytest.fixture
@@ -178,16 +179,16 @@ def test_gold_contract(db, staged):
     run_qa(db, staged)
     assert db.execute("SELECT * FROM gold.v_agent_iata_current").fetchall() == []
     db.execute("UPDATE dim_run_manifest SET run_status='APPROVED'")
-    base = "leg_key aircraft_sk calc_run_id dep_ts_utc origin_airport_sk dest_airport_sk origin_source dest_source fuel_track_coverage fill_kinds wtw_no_rf_kg disclosure_value"
+    base = "leg_key aircraft_sk calc_run_id dep_ts_utc origin_airport_sk dest_airport_sk origin_source dest_source fuel_track_coverage fill_kinds fuel_quality_grade fuel_rel_uncertainty_pct wtw_low_kg wtw_high_kg fuel_partial_shortfall_pct wtw_no_rf_kg disclosure_value"
     expected = {
         "v_agent_iata_current": base,
         "v_agent_icao_cmp": base,
         "mart_leg_emissions_current": base,
         "mart_route_intensity_monthly": "calc_run_id dep_month origin_airport_sk dest_airport_sk rule_code intensity_g_per_tkm legs legs_observed_segment_only " + FILL,
-        "mart_iso14083_disclosure": "leg_key calc_run_id origin_source dest_source fuel_track_coverage fill_kinds disclosure_value",
-        "mart_defra_reconciliation": "leg_key calc_run_id origin_source dest_source fuel_track_coverage fill_kinds wtw_no_rf_kg defra_wtw_no_rf_kg",
-        "mart_audit_lineage_export": "leg_key aircraft_sk calc_run_id origin_source dest_source fuel_track_coverage fill_kinds",
-        "mart_leg_flags_current": "leg_key aircraft_sk calc_run_id wtw_no_rf_kg fuel_model_class load_basis load_prior_ref factor_standard factor_version origin_source dest_source fuel_track_coverage fill_kinds is_factor_verified intensity_g_per_pkm_modelled intensity_g_per_tkm_modelled",
+        "mart_iso14083_disclosure": "leg_key calc_run_id origin_source dest_source fuel_track_coverage fill_kinds fuel_quality_grade disclosure_value",
+        "mart_defra_reconciliation": "leg_key calc_run_id origin_source dest_source fuel_track_coverage fill_kinds fuel_quality_grade wtw_no_rf_kg defra_wtw_no_rf_kg",
+        "mart_audit_lineage_export": "leg_key aircraft_sk calc_run_id origin_source dest_source fuel_track_coverage fill_kinds fuel_quality_grade",
+        "mart_leg_flags_current": "leg_key aircraft_sk calc_run_id wtw_no_rf_kg fuel_model_class load_basis load_prior_ref factor_standard factor_version origin_source dest_source fuel_track_coverage fill_kinds fuel_quality_grade fuel_rel_uncertainty_pct wtw_low_kg wtw_high_kg fuel_partial_shortfall_pct is_factor_verified intensity_g_per_pkm_modelled intensity_g_per_tkm_modelled",
         "mart_emissions_by_operator_day": "calc_run_id dep_date operator_sk icao_airline_code legs legs_observed_segment_only wtw_full_leg_kg wtw_observed_segment_only_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified pct_endpoint_inferred " + FILL,
         "mart_emissions_by_route_day": "calc_run_id dep_date origin_airport_sk dest_airport_sk origin_icao dest_icao legs legs_observed_segment_only wtw_full_leg_kg wtw_observed_segment_only_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified pct_endpoint_inferred " + FILL,
         "mart_emissions_by_type_day": "calc_run_id dep_date doc8643_typecode body_class legs legs_observed_segment_only wtw_full_leg_kg wtw_observed_segment_only_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified pct_endpoint_inferred " + FILL + " intensity_g_per_tkm_modelled intensity_g_per_pkm_modelled",
