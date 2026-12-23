@@ -107,7 +107,8 @@ def rows(db, run, where="TRUE"):
 
 def test_iso_constants_arithmetic():
     row, ref = iso14083.load_row()
-    assert not row.is_disaggregation_verified and row.rfi_co2_basis == "UNAVAILABLE"
+    assert row.is_disaggregation_verified and ref["verification"] == "VERIFIED"
+    assert row.rfi_co2_basis == "UNAVAILABLE"  # verified, but with no radiative-forcing basis
     assert row.ttw_co2_kg_per_unit == pytest.approx(3.16)
     wtw = row.ttw_co2e_kg_per_unit + row.wtt_co2e_kg_per_unit
     assert wtw == pytest.approx(89.0 * 43.1 / 1000)
@@ -248,7 +249,7 @@ def test_unknown_factor_is_refused(db, world):
         emissions.calculate(db, run, 999, DESNZ)
 
 
-def test_loaders_flag_everything_unverified(db, tmp_path, monkeypatch):
+def test_glec_rows_stay_unverified_and_the_iso_set_follows_its_record(db, tmp_path, monkeypatch):
     import hashlib
 
     from airlanelog.reference import glec
@@ -266,7 +267,8 @@ def test_loaders_flag_everything_unverified(db, tmp_path, monkeypatch):
         "FROM silver_star.dim_factor_set WHERE standard_id IN (?,?) ORDER BY 1",
         [iso14083.STANDARD_ID_ISO, glec.GLEC_STANDARD_ID],
     ).fetchall()
-    assert [g[1] for g in got] == [False, False]
+    # GLEC rows are always unverified; the ISO 14083/CORSIA set takes its flag from the verification record in its seed.
+    assert {g[0]: g[1] for g in got} == {glec.GLEC_STANDARD_ID: False, iso14083.STANDARD_ID_ISO: True}
     assert got[0][3] == f"GLEC_Framework_v3.3@sha256:{digest}"
     pdf.write_bytes(b"tampered")
     with pytest.raises(ValueError, match="pinned SHA-256"):

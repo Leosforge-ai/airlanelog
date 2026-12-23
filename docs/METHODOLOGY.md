@@ -1,6 +1,6 @@
 # AirLaneLog — Emissions & Physics Methodology
 
-Proposed methodology. All source values, versions and interpretations remain unverified. Target alignment with **GLEC Framework v3.3** (October 2026) and **DIN EN ISO 14083:2024-06**, using **UK DESNZ / DEFRA 2026 v1.2** strictly in an isolated comparison/fallback table.
+Proposed methodology. Source values, versions and interpretations remain unverified unless this document says otherwise (the ISO 14083 / CORSIA constants are owner-verified, see "Factor sets"). Target alignment with **GLEC Framework v3.3** (October 2026) and **DIN EN ISO 14083:2024-06**, using **UK DESNZ / DEFRA 2026 v1.2** strictly in an isolated comparison/fallback table.
 
 ---
 
@@ -46,7 +46,8 @@ of Gold and audit exports. Public tracker linkage remains possible.
 Consult GLEC v3.3 as a methodology reference only. Verify ISO 14083 and
 CORSIA constants against official publications and DESNZ comparison rows
 against the revised workbook. Record units, provenance and gas boundaries.
-Keep `is_disaggregation_verified = FALSE` until visual verification.
+Keep `is_disaggregation_verified = FALSE` until the verification is recorded
+(see the factor sets below).
 Apply the analytical 1.7 multiplier only to verified combustion CO2.
 GLEC v3.3 gives no RF multiplier (pages 35 to 36), so the 1.7 is a project
 choice with no GLEC source, never labelled as GLEC.
@@ -184,11 +185,24 @@ cargo share and combined amount under the same allocation rule.
 **Factor sets.** The primary set is ISO 14083/CORSIA jet kerosene constants
 (`seeds/iso14083_corsia.toml`): lower heating value, the CORSIA combustion
 CO2 factor and the CORSIA baseline life cycle value. Upstream kg per kg is
-derived, not typed. The set is loaded unverified, covers CO2 only and is
-**not** GLEC-verified. GLEC rows load only through `verify_glec_source`, stay
-unverified until the owner checks them against the PDF, and never replace
-the primary set silently. DESNZ is a separate comparator and the only set
-that is currently verified.
+derived, not typed. The set covers CO2 only and carries no radiative-forcing basis
+(`rfi_co2_basis = UNAVAILABLE`), so its RF columns stay empty. It is **not** GLEC-verified. GLEC rows load only through
+`verify_glec_source`, stay unverified until the owner checks them against the PDF, and never replace the primary set silently. DESNZ is a separate comparator.
+
+**Verification of the primary set (owner, 2026-12-23).** The seed holds a structured record (`[verification]` in
+`seeds/iso14083_corsia.toml`): who and when, and for each of the three constants the value as checked, the method, the
+sources (document, edition, page or section) and the caveats. `iso14083.load_row` sets `is_disaggregation_verified` only when the
+record is complete and every checked value equals the value in use; a missing or partial record, or a changed constant, leaves the
+set unverified and Gold stays empty (`gold.v_publishable` requires a verified primary factor). The record is copied into the audit bundle
+(`inputs.factor_verification`) and into the disclosure block of every published file (`factor_verification`). What was checked:
+the combustion CO2 of 3.16 kg per kg fuel against ICAO CORSIA leaflets 9 and 3 and UK SI 2021/534 article 28(5)(a); the baseline life
+cycle value of 89 g CO2e per MJ against ICAO document 07 (7th edition, November 2025, pages 3 and 34) and the ICAO life cycle assessment
+supporting document (version 9, section 1.4.5); the lower heating value of 43.1 MJ per kg by the owner against his copy of GLEC Framework v3.3,
+printed page 87, the jet kerosene row. Caveats, as published: ISO 14083:2023 itself was not read (paywalled); no ICAO document gives a fossil
+jet heating value and other sources give 42.7 to 44.1 MJ per kg (IPCC 2006 44.1, DESNZ 2026 43.905, ICAO's own split implies 42.7), which moves
+well-to-wake emissions by -0.9 to +2.3 percent and the upstream part by -5 to +13 percent, up to about 2 percent on totals; the text of
+ICAO Annex 16 Volume IV, which the ICAO sources repeat, was not opened; the upstream part is the remainder after the combustion CO2 and differs by
+about 6 percent from ICAO's split of the 89 without changing the total. GLEC values are cited by page only and are not copied into the repository.
 
 **Scenario.** Allocation uses the `mid` fuel scenario (trip plus taxi). Low
 and high stay in the fuel fact. This keeps one comparison row per leg and

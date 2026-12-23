@@ -20,6 +20,7 @@ import duckdb
 
 from . import __version__, codeversion, disclosure
 from .errors import SafeError
+from .reference import iso14083
 
 GOLD_VIEWS = (
     "v_agent_iata_current",
@@ -306,6 +307,7 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
             "route_table_sha256": manifest_row.get("route_table_sha256"),
             "glec_source_sha256": manifest_row.get("glec_source_sha256"),
             "load_priors_sha256": manifest_row.get("load_priors_sha256"),
+            "factor_verification": iso14083.verification_record() if manifest_row.get("primary_factor_sk") == str(iso14083.ISO_FACTOR_SK) else None,
             "reference_files": reference,
             "seed_digests": _seed_digests(),
         },

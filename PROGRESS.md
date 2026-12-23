@@ -385,3 +385,9 @@ Allocation, primary factor set: EU 6,815 to 6,643 legs, 90,277 t to 90,178 t WTW
 
 `dim_run_manifest.git_commit_sha` was never filled. The build now records the revision and a `code_dirty` flag (new column) from `airlanelog.codeversion`, the pipeline manifest keeps them under `code`, and approval through `airlanelog run --approval-ref` or `rebuild` is refused when the current checkout is dirty, differs from the build, or either revision is unknown. `--allow-code-mismatch` overrides and records the accepted reasons (`code_override`). The audit bundle and the rebuild comparison use the same function. A run built before this change has no recorded revision and needs the override to be approved.
 
+## Verification of the ISO 14083 / CORSIA factor set (feat/factor-verification)
+
+The owner verified the primary factor set on 2026-12-23: the lower heating value of 43.1 MJ per kg against his copy of GLEC Framework v3.3 (printed page 87, jet kerosene row: "row matches, keep 43.1"), the combustion CO2 of 3.16 kg per kg and the baseline life cycle value of 89 g CO2e per MJ against ICAO sources (evidence report of the same day).
+The record sits in `seeds/iso14083_corsia.toml` as structured data (who, when, per constant the value checked, method, sources with document, edition and page or section, caveats) and `iso14083.load_row` sets `is_disaggregation_verified` only when it is complete and matches the constants in use. It is copied into the audit bundle and the disclosure block of every published file.
+This ends the empty Gold of run a8be8715: `gold.v_publishable` requires a verified primary factor. The 18 December day still has to be rebuilt as a restated run and approved again. Caveats published with the record: ISO 14083:2023 not read, other sources give 42.7 to 44.1 MJ per kg (up to about 2 percent on totals), the text of Annex 16 Volume IV not opened. The radiative-forcing columns of this set stay empty (no basis).
+

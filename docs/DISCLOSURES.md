@@ -27,6 +27,14 @@ measured fuel, because no measured fuel from operators is available.
 | `MODELLED_LOAD` | Passenger and cargo numbers are priors from open statistics, never measurements of this flight. | `load_basis` = `PRIOR`, `load_grain`, `load_source`, `load_ref_period`, `load_sample_departures`, `pct_load_assumed`, `intensity_*_modelled` | Month-to-month spread inside a carrier, route and type cell is 6.2 points (68th percentile), a route's other carriers miss by 6.5, a carrier and type without the cell by 8.1 (T-100, October 2025 to September 2026, 20 or more departures per cell). |
 
 
+## Verification of the emission factors
+
+The primary factor set (ISO 14083 / CORSIA jet kerosene, `seeds/iso14083_corsia.toml`) is verified only through a complete record: who verified it and when,
+and for each constant its value, the method and the source with document, edition and page or section. Gold shows nothing for an unverified set. The record is published in
+`factor_verification` of every disclosure block and in the audit bundle. On 2026-12-23 the owner verified the set, and the published caveats are:
+ISO 14083:2023 was not read (paywalled); the lower heating value of 43.1 MJ per kg rests on GLEC Framework v3.3 (printed page 87) and the owner's check, while other
+sources give 42.7 to 44.1 MJ per kg, which moves totals by up to about 2 percent; the ICAO Annex 16 Volume IV text itself was not opened.
+
 ## Quality grade and uncertainty band
 
 Each leg carries `fuel_quality_grade` (A to D), `fuel_rel_uncertainty_pct`, `wtw_low_kg` and `wtw_high_kg`.

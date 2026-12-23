@@ -1,15 +1,65 @@
-# ISO 14083 / CORSIA jet kerosene constants. NOT verified against the ISO
-# publication and NOT GLEC-verified. Never copied from the GLEC tables.
-version = "m5-1"
+# ISO 14083 / CORSIA jet kerosene constants and the record that verifies them.
+# Never copied from the GLEC tables: the GLEC Framework is cited by document, edition and page only.
+version = "m8c-1"
 
 [jet_kerosene]
-# Lower heating value, MJ per kg. Owner and coordinator instruction of
-# 2026-12-22. Not independently confirmed against an ICAO or ISO page yet.
+# Lower heating value, MJ per kg.
 lhv_mj_per_kg = 43.1
-# Combustion CO2, kg CO2 per kg fuel. ICAO CORSIA jet fuel CO2 factor
-# (the 3.16 stoichiometric reference). Unverified against the document text.
+# Combustion CO2, kg CO2 per kg fuel. ICAO CORSIA jet fuel CO2 factor (Jet-A and Jet-A1).
 ttw_co2_kg_per_kg = 3.16
 # CORSIA baseline life cycle value for jet fuel, g CO2e per MJ (well to wake).
-# ICAO "CORSIA Methodology for Calculating Actual Life Cycle Emissions Values".
 wtw_g_co2e_per_mj = 89.0
-source_ref = "ICAO CORSIA baseline LCA 89 gCO2e/MJ; CO2 factor 3.16; LHV 43.1 (unverified)"
+source_ref = "ICAO CORSIA baseline LCA 89 gCO2e/MJ; CO2 factor 3.16; LHV 43.1 (owner-verified 2026-12-23, see [verification])"
+
+# Verification record. The loader marks the factor set verified only when this record is complete: who and when, and for
+# every constant above its value as checked (it must equal the value above), the method, and at least one source with
+# document, edition and locator (page or section). A missing or partial record leaves the set unverified, and so keeps
+# Gold empty. Changing a constant without updating its record has the same effect.
+[verification]
+verified_by = "Leo Hollnagel de Araújo (owner, H-01)"
+verified_on = "2026-12-23"
+
+[[verification.constant]]
+name = "lhv_mj_per_kg"
+value = 43.1
+unit = "MJ per kg"
+method = "Visual check by the owner against his own copy of the document: the row matches, the value stays (Orca decision of 2026-12-23)."
+caveat = "ISO 14083:2023 itself was not read (paywalled). Only GLEC, which says it follows ISO 14083, gives 43.1 MJ/kg. Other sources give 42.7 (implied by the ICAO split of 3.16 kg per kg and 74.0 g per MJ) to 44.1 MJ/kg (IPCC 2006 Guidelines, volume 2, chapter 1, table 1.2, page 1.18; DESNZ 2026 fuel properties gives 43.905). The combustion CO2 is fixed at 3.16 kg per kg, so this choice moves well-to-wake emissions by -0.9 to +2.3 percent and the upstream part by -5 to +13 percent: up to about 2 percent on totals."
+[[verification.constant.source]]
+document = "Smart Freight Centre, Global Logistics Emissions Council Framework for Logistics Emissions Accounting and Reporting"
+edition = "v3.3, revised and updated (October 2026), SFC-GUID-001 v3.3"
+locator = "printed page 87, table Air Fuel Emission Factors, row Jet Kerosene (Jet A1 and Jet A)"
+
+[[verification.constant]]
+name = "ttw_co2_kg_per_kg"
+value = 3.16
+unit = "kg CO2 per kg fuel"
+method = "Quoted from the published ICAO documents and the UK law that transposes Annex 16 Volume IV (research of 2026-12-23), accepted by the owner."
+caveat = "The sentence of ICAO Annex 16 Volume IV itself, which these sources repeat, was not opened (the Annex is sold by ICAO). The EU ETS monitoring regulation uses 3.15 for jet kerosene (-0.3 percent)."
+[[verification.constant.source]]
+document = "ICAO, Environment At a Glance Series, Leaflet 9: CORSIA Eligible Fuels"
+edition = "based on the first edition of Annex 16 Volume IV, applicable 1 January 2019"
+locator = "page 1, step 2, fuel conversion factor 3.16 for Jet-A and Jet-A1"
+[[verification.constant.source]]
+document = "ICAO, Environment At a Glance Series, Leaflet 3: Emissions Monitoring Options"
+edition = "CORSIA leaflet"
+locator = "page 1, fuel conversion factor 3.16 kg CO2 per kg fuel for Jet-A"
+[[verification.constant.source]]
+document = "UK SI 2021/534, The Air Navigation (Carbon Offsetting and Reduction Scheme for International Aviation) Order 2021"
+edition = "as made"
+locator = "article 28(5)(a)"
+
+[[verification.constant]]
+name = "wtw_g_co2e_per_mj"
+value = 89.0
+unit = "g CO2e per MJ"
+method = "Quoted from the published ICAO CORSIA life cycle documents (research of 2026-12-23), accepted by the owner."
+caveat = "ICAO splits the 89 into about 14.8 upstream and 74.0 combustion g per MJ. The upstream part here is the remainder after the 3.16 kg per kg at the heating value above (15.7 g per MJ), which differs by about 6 percent from ICAO's 14.8 but does not change the well-to-wake total."
+[[verification.constant.source]]
+document = "ICAO document 07, CORSIA Methodology for Calculating Actual Life Cycle Emissions Values"
+edition = "7th edition, November 2025"
+locator = "printed page 3 (list of symbols, LC = 89 gCO2e/MJ) and page 34 (equation 2)"
+[[verification.constant.source]]
+document = "ICAO, CORSIA Supporting Document: CORSIA Eligible Fuels, Life Cycle Assessment Methodology"
+edition = "version 9, November 2026"
+locator = "section 1.4.5, printed pages 25 to 27 (baseline 89 gCO2e/MJ adopted in Annex 16 Volume IV, table 7)"

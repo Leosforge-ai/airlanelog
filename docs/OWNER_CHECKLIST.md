@@ -5,17 +5,17 @@ Open items for the owner, grouped by the milestone that raised them. Items the o
 No factor value appears here. Open the source, find the item, compare it with
 the local database row and confirm. Until you confirm, every row below stays
 `is_disaggregation_verified = FALSE` and no RF row built on it may pass gate 5.
+The primary ISO 14083 / CORSIA set is the exception: the owner verified it on 2026-12-23 and its record is in the seed.
 
 ## GLEC Framework v3.3 (owner PDF, `data/reference/glec/glec-framework-2026.pdf`)
 
 | # | Item | PDF page | Compare with | Why |
 | --- | --- | --- | --- | --- |
-| 1 | Jet kerosene row of the air fuel emission factors: lower heating value, TTW and WTW per MJ and per kg, non-CO2 share | 87 | Local `dim_factor_set` row with `standard_id = GLEC_FRAMEWORK_V3_3`, and `seeds/iso14083_corsia.toml` | Confirms the primary set against GLEC |
-| 2 | Default air freight intensities, Table 1, for the long-haul and short-haul bands | 94 to 95 | The gate 8 band in `03_gates.sql` | The 250 to 2,500 g CO2e/tkm band is a project interval, not a GLEC value |
-| 3 | No RF multiplier given, additional high-altitude effects excluded | 35 to 36 | `rf_co2_multiplier` (1.7) | Confirms the 1.7 has no GLEC source |
-| 4 | Passenger and belly allocation is mass based, 100 kg per passenger | 31, 37, 38, 131 | `dim_allocation_rule` | Confirms equal-mass defaults |
-| 5 | Distance and distance adjustment factor for air | 21, 22, 94 | `distance_km` (great-circle, no uplift) | M5 applies no adjustment |
-| 6 | Worked air example | 131 to 133 | Optional arithmetic cross-check | |
+| 1 | Default air freight intensities, Table 1, for the long-haul and short-haul bands | 94 to 95 | The gate 8 band in `03_gates.sql` | The 250 to 2,500 g CO2e/tkm band is a project interval, not a GLEC value |
+| 2 | No RF multiplier given, additional high-altitude effects excluded | 35 to 36 | `rf_co2_multiplier` (1.7) | Confirms the 1.7 has no GLEC source |
+| 3 | Passenger and belly allocation is mass based, 100 kg per passenger | 31, 37, 38, 131 | `dim_allocation_rule` | Confirms equal-mass defaults |
+| 4 | Distance and distance adjustment factor for air | 21, 22, 94 | `distance_km` (great-circle, no uplift) | M5 applies no adjustment |
+| 5 | Worked air example | 131 to 133 | Optional arithmetic cross-check | |
 
 Then set `is_disaggregation_verified` for the confirmed GLEC row through a
 reviewed change, with the page and your initials in `source_row_ref`.
@@ -23,14 +23,8 @@ Commercial release needs written permission from Smart Freight Centre (page 6).
 
 ## ISO 14083 / CORSIA constants (`seeds/iso14083_corsia.toml`)
 
-| Item | Where to confirm |
-| --- | --- |
-| Lower heating value of jet kerosene | ISO 14083 annex, or the ICAO CORSIA methodology document |
-| Combustion CO2 per kg of jet fuel | ICAO CORSIA (the 3.16 reference) |
-| Baseline life cycle value for jet fuel | ICAO "CORSIA Methodology for Calculating Actual Life Cycle Emissions Values" |
-
-The lower heating value and the combustion factor are unverified. The baseline
-was found through an ICAO methodology snippet but the document was not opened.
+Verified by the owner on 2026-12-23 (record in the seed, published in the disclosure block). Open and optional:
+ISO 14083:2023 itself was not read. If you can open its jet kerosene row, compare it with 43.1 MJ per kg; other sources give 42.7 to 44.1, a spread of up to about 2 percent on totals.
 
 ## DESNZ 2026 workbook (`data/reference/desnz-2026-flat.xlsx`, sheet Factors by Category)
 
