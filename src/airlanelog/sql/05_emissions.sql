@@ -7,6 +7,13 @@ SELECT f.leg_key, f.fuel_model_code, f.fuel_kg_mid AS fuel_kg, f.is_fallback,
             WHEN f.openap_match_mode IN ('EXACT','SYNONYM','SURROGATE') THEN f.openap_match_mode
             ELSE 'FALLBACK' END AS fuel_model_class,
        l.dep_date_sk, l.flight_purpose, l.gcd_km, l.origin_airport_sk, l.dest_airport_sk,
+       -- Why a leg has no intensity. The first rule that applies wins. Kilograms are never affected.
+       CASE WHEN IF(l.origin_airport_sk <> -1, l.origin_airport_sk, l.origin_airport_inferred_sk)
+                 = IF(l.dest_airport_sk <> -1, l.dest_airport_sk, l.dest_airport_inferred_sk) THEN 'SAME_AIRPORT'
+            WHEN l.gcd_km IS NULL OR l.gcd_km < __MIN_INTENSITY_KM__ THEN 'BELOW_MIN_DISTANCE'
+            WHEN l.track_dist_km > __MAX_TRACK_RATIO__ * l.gcd_km THEN 'NOT_POINT_TO_POINT'
+            WHEN l.origin_source IS DISTINCT FROM 'OBSERVED_SNAP' OR l.dest_source IS DISTINCT FROM 'OBSERVED_SNAP' THEN 'OBSERVED_SEGMENT_ONLY'
+       END AS intensity_null_reason,
        lp.seats AS seats, lp.load_source AS load_prior_ref, coalesce(lp.is_observed, FALSE) AS is_observed,
        lp.load_grain, lp.load_source, lp.load_ref_period, lp.load_sample_departures,
        IF(l.flight_purpose = 'DEDICATED_FREIGHTER', lp.freighter_grain, lp.belly_grain) AS cargo_grain,
@@ -62,8 +69,10 @@ SELECT leg_key, $run AS calc_run_id, factor_sk, alloc_rule_sk, dep_date_sk // 10
        ttw_co2::DECIMAL(24,8) AS ttw_co2_kg, ttw::DECIMAL(24,8) AS ttw_no_rf_kg, wtt::DECIMAL(24,8) AS wtt_no_rf_kg,
        IF(rf_ok, (ttw + (rf_co2_multiplier - 1) * ttw_co2)::DECIMAL(24,8), NULL) AS ttw_with_rf_kg,
        IF(rf_ok, wtt::DECIMAL(24,8), NULL) AS wtt_with_rf_kg,
-       IF(belly IS NOT NULL AND cargo_kg * gcd_km > 0, belly * 1000 / (cargo_kg / 1000 * gcd_km), NULL) AS intensity_g_per_tkm,
-       IF(load_ok, cargo_kg / 1000 * gcd_km, NULL) AS freight_tkm,
+       IF(belly IS NOT NULL AND cargo_kg * gcd_km > 0 AND intensity_null_reason IS NULL,
+          belly * 1000 / (cargo_kg / 1000 * gcd_km), NULL) AS intensity_g_per_tkm,
+       -- Transport work only for legs with a transport distance, so a route total never divides by a near-zero distance.
+       IF(load_ok AND coalesce(intensity_null_reason, 'OBSERVED_SEGMENT_ONLY') = 'OBSERVED_SEGMENT_ONLY', cargo_kg / 1000 * gcd_km, NULL) AS freight_tkm,
        fuel_model_code, 'mid' AS fuel_scenario, fuel_model_class,
        IF(load_ok, IF(is_observed, 'OBSERVED', 'PRIOR'), 'MISSING') AS load_basis,
        IF(load_ok, load_prior_ref, NULL) AS load_prior_ref,
@@ -71,8 +80,9 @@ SELECT leg_key, $run AS calc_run_id, factor_sk, alloc_rule_sk, dep_date_sk // 10
        IF(load_ok, load_grain, NULL) AS load_grain, IF(load_ok, cargo_grain, NULL) AS cargo_grain, IF(load_ok, load_source, NULL) AS load_source,
        IF(load_ok, load_ref_period, NULL) AS load_ref_period, IF(load_ok, load_sample_departures, NULL) AS load_sample_departures,
        IF(load_ok, is_default_load, FALSE) AS is_default_load, IF(load_ok, seat_basis, NULL) AS seat_basis,
-       IF(load_ok AND pax_carried > 0, pax_carried * gcd_km, NULL) AS pax_km,
-       IF(load_ok AND pax_carried * gcd_km > 0 AND belly IS NOT NULL,
+       IF(load_ok AND pax_carried > 0 AND coalesce(intensity_null_reason, 'OBSERVED_SEGMENT_ONLY') = 'OBSERVED_SEGMENT_ONLY', pax_carried * gcd_km, NULL) AS pax_km,
+       intensity_null_reason,
+       IF(load_ok AND pax_carried * gcd_km > 0 AND belly IS NOT NULL AND intensity_null_reason IS NULL,
           (total - belly) * 1000 / (pax_carried * gcd_km), NULL) AS intensity_g_per_pkm
 FROM z;
 

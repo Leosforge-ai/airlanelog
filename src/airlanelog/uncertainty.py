@@ -334,7 +334,8 @@ def band_columns(seed: dict | None = None) -> str:
     lf_sigma = f"(CASE load_grain {lf_cases} ELSE {a['load_factor_sigma_points']!r} END)"
     cargo_cases = " ".join(f"WHEN '{g}' THEN {v!r}" for g, v in loads["cargo_sigma_kg_per_departure"].items())
     cargo_sigma = f"(CASE cargo_grain {cargo_cases} ELSE 0.0 END)"
-    seats_sigma = loads["seats"]["openap_abs_p68_pct"]
+    seat_cases = " ".join(f"WHEN '{b}' THEN {v!r}" for b, v in loads["seat_sigma_pct"].items())
+    seats_sigma = f"(CASE seat_basis {seat_cases} ELSE 0.0 END)"
     mass = f"({lf_sigma} / 100.0 * (fe_fuel_kg_high - fe_fuel_kg_low) * 100.0 / nullif(fe_fuel_kg_mid, 0))"
     swap = m["model_swap_abs_p68_pct"]
     by_body = " ".join(f"WHEN '{k.upper()}' THEN {v!r}" for k, v in swap.items() if k != "all")
@@ -357,7 +358,7 @@ def band_columns(seed: dict | None = None) -> str:
           coalesce({start}, 0.0) + coalesce({end}, 0.0)) AS fuel_partial_shortfall_pct,
        IF(pax_km IS NOT NULL AND seats_installed > 0 AND pax_carried > 0,
           sqrt(fuel_rel_uncertainty_pct ^ 2 + ({lf_sigma} / (pax_carried * 1.0 / seats_installed)) ^ 2
-               + IF(seat_basis = 'OPENAP_MAX', {seats_sigma!r} ^ 2, 0.0)), NULL) AS intensity_pkm_rel_uncertainty_pct,
+               + {seats_sigma} ^ 2), NULL) AS intensity_pkm_rel_uncertainty_pct,
        IF(freight_tkm > 0 AND cargo_kg > 0,
           least(sqrt(fuel_rel_uncertainty_pct ^ 2 + ({cargo_sigma} / cargo_kg * 100.0) ^ 2), 999.0), NULL) AS intensity_tkm_rel_uncertainty_pct"""
 

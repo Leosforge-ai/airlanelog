@@ -91,10 +91,11 @@ KINDS = (
     ),
     Kind(
         "ASSUMED_SEATS",
-        "Seat count is the certified maximum",
-        "No reported seats per flight exist for this aircraft type and operator, so the maximum from the aircraft model library was used. "
-        "That is more than most cabins hold, so passenger numbers can be too high.",
-        "seat_basis = 'OPENAP_MAX'",
+        "Seat count is an assumed figure",
+        "No reported seats per flight exist for this aircraft type and operator. The seat count is the maximum from the aircraft model library "
+        "(more than most cabins hold), a US average for the type used outside the United States, or an average for the aircraft class. "
+        "Passenger numbers and per-passenger figures can be off.",
+        "seat_basis IN ('OPENAP_MAX', 'BTS_T100:TYPE_ALL_CARRIERS_NON_US', 'BTS_T100:CLASS_DISTANCE_DEFAULT')",
     ),
     Kind(
         "DEFAULT_LOAD",
@@ -132,6 +133,24 @@ UNCERTAINTY_TEXT = (
     ),
     "The quality grade says what was filled in. It is not a measured accuracy.",
 )
+
+
+def intensity_text() -> list[str]:
+    """What the intensity columns show and when they stay empty, with the numbers of seeds/intensity.toml."""
+    from .emissions import intensity_rules
+
+    r = intensity_rules()
+    return [
+        (
+            "Per-passenger and per-tonne figures of one flight are shown only when the flight has a transport distance. "
+            "intensity_null_reason says why one is empty: SAME_AIRPORT (the flight ends where it began), "
+            f"BELOW_MIN_DISTANCE (first to last position under {r['min_distance_km']:g} km), "
+            f"NOT_POINT_TO_POINT (the track is more than {r['max_track_to_gcd_ratio']:g} times the straight line, as after a hold or an air return) "
+            "and OBSERVED_SEGMENT_ONLY (an airport of the flight was not observed)."
+        ),
+        "Such a flight keeps its fuel and emissions in every total in kilograms. It adds nothing to a per-passenger-km or per-tonne-km total.",
+        f"A value above {r['limit_g_per_tkm']:g} g per tonne-km or {r['limit_g_per_pkm']:g} g per passenger-km stops the release.",
+    ]
 
 
 def fill_kinds_sql(prefix: str = "") -> str:
@@ -185,11 +204,12 @@ def block(db, run_id) -> dict:
                     "Flights of that day may be missing."
                 )
     return {
-        "version": "m8a-1",
+        "version": "m8b-1",
         "sources": sources,
         "source_notes": notes,
         "legs": legs,
         "general": list(GENERAL_TEXT),
+        "intensity_rules": intensity_text(),
         "uncertainty": {
             "text": list(UNCERTAINTY_TEXT),
             "grades": [
@@ -255,9 +275,24 @@ def verify_gold(db) -> list[str]:
         if cols & set(_FUEL_DERIVED):
             need("fuel-derived value shown", ("fill_kinds", "fuel_track_coverage") if leg_level else (*pct, "legs_observed_segment_only"))
         if any(c.startswith("intensity_") for c in cols):
-            need("intensity shown", ("load_basis",) if leg_level else ("pct_fill_modelled_load",))
+            need("intensity shown", ("load_basis", "intensity_null_reason") if leg_level else ("pct_fill_modelled_load",))
+            problems.extend(_extreme_intensities(db, view, cols))
         if cols & {"wtw_low_kg", "wtw_high_kg", "wtw_full_leg_low_kg", "wtw_full_leg_high_kg", "fuel_rel_uncertainty_pct"}:
             need("uncertainty shown", ("fuel_quality_grade",) if leg_level else ("pct_grade_a", "pct_grade_b", "pct_grade_c", "pct_grade_d"))
+    return problems
+
+
+def _extreme_intensities(db, view: str, cols: set[str]) -> list[str]:
+    """No Gold view may show an intensity above the plausibility limits, whatever its flags say."""
+    from .emissions import intensity_rules
+
+    rules = intensity_rules()
+    problems = []
+    for col in sorted(c for c in cols if c.startswith("intensity_g_per_")):
+        limit = rules["limit_g_per_pkm"] if "pkm" in col else rules["limit_g_per_tkm"]
+        (n,) = db.execute(f"SELECT count(*) FROM gold.{view} WHERE {col} > ? OR {col} < 0", [limit]).fetchone()
+        if n:
+            problems.append(f"gold.{view}: {n} rows with {col} above {limit:g} or negative")
     return problems
 
 

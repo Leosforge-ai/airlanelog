@@ -27,3 +27,11 @@ TYPE_ALL_CARRIERS = 78.4           # ASSUMPTION: set equal to the class default
 openap_over_reported_weighted_mean_pct = 19.3
 openap_over_reported_median_pct = 23.3
 openap_abs_p68_pct = 52.5
+
+# Relative error of the seat count in percent (absolute 68th percentile) by seat basis. Seats reported for the carrier and type
+# (BTS_T100:CARRIER_*) carry none.
+[seat_sigma_pct]
+OPENAP_MAX = 52.5                                   # as above
+"BTS_T100:TYPE_ALL_CARRIERS" = 12.8                 # type average over the other carriers against one carrier, 249 carrier and type cells
+"BTS_T100:TYPE_ALL_CARRIERS_NON_US" = 14.7          # the same average against foreign operators that fly to the US, 109 cells. Not measured for operators that never fly to the US (European short-haul cabins), the error there may be larger
+"BTS_T100:CLASS_DISTANCE_DEFAULT" = 14.0            # body class and distance band average against one carrier route and type cell, 16,614 cells

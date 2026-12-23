@@ -69,9 +69,14 @@ WITH run AS (
            100.0 * count(*) FILTER (WHERE mass0_converged IS NOT TRUE OR is_payload_capped IS NOT FALSE)
            / nullif(count(*), 0), '<', 5 FROM fuel WHERE fuel_model_code = 'OPENAP'
     UNION ALL
-    SELECT 8, 'INTENSITY_BAND', 'WARNING',
-           count(DISTINCT leg_key) FILTER (WHERE (intensity_g_per_tkm BETWEEN 250 AND 2500) IS NOT TRUE),
-           '=', 0 FROM candidates WHERE is_primary AND is_default_rule AND freight_tkm > 0
+    -- Legs without an intensity (see intensity_null_reason) are not counted. A value outside the band is a warning;
+    -- a value above the plausibility limits makes the gate BLOCKING and the measured value counts those legs.
+    SELECT 8, 'INTENSITY_BAND',
+           IF(count(DISTINCT leg_key) FILTER (WHERE intensity_g_per_tkm > __LIMIT_TKM__ OR intensity_g_per_pkm > __LIMIT_PKM__) > 0, 'BLOCKING', 'WARNING'),
+           IF(count(DISTINCT leg_key) FILTER (WHERE intensity_g_per_tkm > __LIMIT_TKM__ OR intensity_g_per_pkm > __LIMIT_PKM__) > 0,
+              count(DISTINCT leg_key) FILTER (WHERE intensity_g_per_tkm > __LIMIT_TKM__ OR intensity_g_per_pkm > __LIMIT_PKM__),
+              count(DISTINCT leg_key) FILTER (WHERE intensity_g_per_tkm IS NOT NULL AND intensity_g_per_tkm NOT BETWEEN __BAND_LO__ AND __BAND_HI__)),
+           '=', 0 FROM candidates WHERE is_primary AND is_default_rule
     UNION ALL
     SELECT 9, 'DAY_COVERAGE_HOURS', 'WARNING', coverage_hours_present, '=', 24 FROM source
     UNION ALL

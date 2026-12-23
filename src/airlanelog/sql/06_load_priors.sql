@@ -6,6 +6,7 @@ SELECT l.leg_key, op.icao_airline_code AS operator_icao, a.doc8643_typecode AS t
        l.flight_purpose = 'DEDICATED_FREIGHTER' AS is_freighter,
        least(oa.icao_code, da.icao_code) AS apt_lo, greatest(oa.icao_code, da.icao_code) AS apt_hi,
        IF(oa.country_iso2 = da.country_iso2, oa.country_iso2, NULL) AS domestic_country,
+       coalesce(oa.country_iso2 = 'US' OR da.country_iso2 = 'US', FALSE) AS touches_us,
        CASE WHEN l.gcd_km IS NULL THEN NULL WHEN l.gcd_km < 500 THEN '0-500' WHEN l.gcd_km < 1500 THEN '500-1500'
             WHEN l.gcd_km < 3500 THEN '1500-3500' ELSE '3500+' END AS band,
        CASE WHEN oa.country_iso2 IS NULL OR da.country_iso2 IS NULL OR l.gcd_km IS NULL THEN NULL
@@ -99,7 +100,8 @@ SELECT p.leg_key, $run AS calc_run_id, p.pax_lf, p.pax_lf_grain, p.pax_lf_source
          OR coalesce(p.belly_grain = 'CLASS_DISTANCE_DEFAULT', FALSE)
          OR coalesce(p.freighter_grain IN ('CLASS_DISTANCE_DEFAULT', 'TYPE_ALL_CARRIERS'), FALSE)
          OR (p.t100_seats IS NULL AND g.openap_seats IS NULL AND sc.class_seats IS NOT NULL) AS is_default_load,
-       CASE WHEN p.t100_seats IS NOT NULL THEN 'BTS_T100:' || p.seats_grain WHEN g.openap_seats IS NOT NULL THEN 'OPENAP_MAX'
+       CASE WHEN p.t100_seats IS NOT NULL AND p.seats_grain = 'TYPE_ALL_CARRIERS' AND NOT g.touches_us THEN 'BTS_T100:TYPE_ALL_CARRIERS_NON_US'
+            WHEN p.t100_seats IS NOT NULL THEN 'BTS_T100:' || p.seats_grain WHEN g.openap_seats IS NOT NULL THEN 'OPENAP_MAX'
             WHEN sc.class_seats IS NOT NULL THEN 'BTS_T100:CLASS_DISTANCE_DEFAULT' END AS seat_basis,
        CASE WHEN g.is_freighter THEN p.freighter_grain ELSE p.pax_lf_grain END AS load_grain,
        array_to_string(list_sort(list_distinct(list_filter(

@@ -8,6 +8,7 @@ import duckdb
 import pytest
 
 from airlanelog import loadpriors
+from airlanelog.errors import SafeError
 from airlanelog.qa import apply_schema
 
 CSV_HEADER = "DEPARTURES_PERFORMED,PAYLOAD,SEATS,PASSENGERS,FREIGHT,MAIL,DISTANCE,UNIQUE_CARRIER,CARRIER,ORIGIN,DEST,AIRCRAFT_TYPE,AIRCRAFT_CONFIG,YEAR,MONTH,CLASS\n"
@@ -106,3 +107,24 @@ def test_a_cell_without_any_passengers_is_no_load_factor_prior(db, tmp_path):
         "SELECT count(*) FROM silver_star.dim_allocation_load_prior_v2 WHERE measure = 'PAX_LF' AND grain = 'CARRIER_ROUTE_TYPE'"
     ).fetchone()[0]
     assert got == 0
+
+
+def test_core_airliners_have_a_crosswalk_row_and_the_a321_is_not_the_neo():
+    mapped = loadpriors.bts_crosswalk()
+    assert mapped["699"] == "A321" and mapped["721"] == "A21N"  # BTS labels 699 A321neo XLR, the traffic is the ceo
+    needed = {"A319", "A320", "A321", "A20N", "A21N", "B737", "B738", "B739", "B38M", "B39M", "B752", "B763", "B772", "B77W",
+              "B788", "B789", "A332", "A333", "A359", "E170", "E75L", "CRJ7", "CRJ9", "BCS1", "BCS3", "E190", "E295"}
+    assert needed <= set(mapped.values())
+    assert not (loadpriors.bts_unmapped().keys() & mapped.keys())
+
+
+def test_a_large_unmapped_aircraft_code_stops_the_build(db, tmp_path):
+    path = tmp_path / "t100.csv"
+    # 3,000 departures of a 150-seat code that is neither mapped nor listed, next to a mapped one
+    path.write_text(CSV_HEADER + row(3000, 450000, 360000, 0, 0, 500, "DL", "AAA", "BBB", "999") + row(30, 5100, 4000, 0, 0, 100, "DL", "AAA", "BBB", "614"))
+    with pytest.raises(SafeError, match="999"):
+        loadpriors.build_t100(db, [path], ("2025-10", "2026-09"), {"DL": "DAL"}, 20, "f" * 64)
+    # a listed code, small traffic and a general-aviation seat count do not trigger it
+    path.write_text(CSV_HEADER + row(3000, 9000, 6000, 0, 0, 500, "DL", "AAA", "BBB", "415") + row(30, 5100, 4000, 0, 0, 100, "DL", "AAA", "BBB", "614")
+                    + row(50, 7500, 6000, 0, 0, 500, "DL", "AAA", "BBB", "998"))
+    loadpriors.build_t100(db, [path], ("2025-10", "2026-09"), {"DL": "DAL"}, 20, "f" * 64)

@@ -15,6 +15,7 @@ from uuid import UUID
 
 import duckdb
 
+from .errors import SafeError
 from .qa import SQL
 
 DISTANCE_BANDS = ("0-500", "500-1500", "1500-3500", "3500+")
@@ -97,6 +98,44 @@ def bts_crosswalk() -> dict[str, str]:
     return out
 
 
+# A BTS code with at least this many departures in the window, and a size that looks like an airliner or a freighter
+# (30 or more seats per departure, or 4,000 lb or more payload per freighter departure), must be mapped or listed as
+# deliberately unmapped in the seed. Otherwise its traffic would silently be missing from the priors.
+GAP_MIN_DEPARTURES = 1000.0
+GAP_MIN_SEATS = 30.0
+GAP_MIN_FREIGHTER_PAYLOAD_LB = 4000.0
+
+
+def bts_unmapped() -> dict[str, str]:
+    """BTS codes the seed lists as deliberately unmapped, with the reason."""
+    data = tomllib.loads(files("airlanelog").joinpath("seeds", "bts_aircraft_types.toml").read_text())
+    out = {r["bts_code"]: r["reason"] for r in data.get("unmapped", [])}
+    if not all(out.values()):
+        raise ValueError("an unmapped BTS code needs a reason")
+    if out.keys() & bts_crosswalk().keys():
+        raise ValueError("a BTS code is both mapped and listed as unmapped")
+    return out
+
+
+def crosswalk_gaps(db: duckdb.DuckDBPyConnection) -> list[tuple[str, float, float]]:
+    """Large airliner-like or freighter-like codes in t100_raw that are neither mapped nor listed as unmapped.
+
+    Returns (bts_code, departures, seats per departure) sorted by departures, largest first.
+    """
+    known = list(bts_crosswalk().keys() | bts_unmapped().keys())
+    return db.execute(
+        """SELECT AIRCRAFT_TYPE, sum(DEPARTURES_PERFORMED) AS deps,
+                  sum(SEATS) FILTER (WHERE AIRCRAFT_CONFIG = 1) / nullif(sum(DEPARTURES_PERFORMED) FILTER (WHERE AIRCRAFT_CONFIG = 1), 0)
+           FROM t100_raw WHERE AIRCRAFT_TYPE <> ALL(?)
+           GROUP BY AIRCRAFT_TYPE
+           HAVING sum(DEPARTURES_PERFORMED) >= ?
+              AND (coalesce(sum(SEATS) FILTER (WHERE AIRCRAFT_CONFIG = 1) / nullif(sum(DEPARTURES_PERFORMED) FILTER (WHERE AIRCRAFT_CONFIG = 1), 0), 0) >= ?
+                   OR coalesce(sum(PAYLOAD) FILTER (WHERE AIRCRAFT_CONFIG = 2) / nullif(sum(DEPARTURES_PERFORMED) FILTER (WHERE AIRCRAFT_CONFIG = 2), 0), 0) >= ?)
+           ORDER BY deps DESC""",
+        [known, GAP_MIN_DEPARTURES, GAP_MIN_SEATS, GAP_MIN_FREIGHTER_PAYLOAD_LB],
+    ).fetchall()
+
+
 def iata_to_icao_carrier(airlines_dat: bytes) -> dict[str, str]:
     """IATA code to ICAO designator from OpenFlights, only where exactly one allowlisted active operator carries the IATA code."""
     import csv
@@ -141,6 +180,12 @@ def build_t100(
         WHERE printf('%04d-%02d', YEAR, MONTH) BETWEEN ? AND ? AND DEPARTURES_PERFORMED > 0""",
         [start, end],
     )
+    gaps = crosswalk_gaps(db)
+    if gaps:
+        raise SafeError(
+            "BTS aircraft codes with traffic have no crosswalk row (map them or list them as unmapped with a reason): "
+            + ", ".join(f"{c} ({d:,.0f} departures, {s or 0:.0f} seats)" for c, d, s in gaps)
+        )
     db.execute(
         """CREATE OR REPLACE TEMP TABLE t100 AS
         SELECT c.icao AS operator_icao, least(o.icao_code, d.icao_code) AS apt_lo, greatest(o.icao_code, d.icao_code) AS apt_hi,
@@ -445,6 +490,33 @@ def measure_errors(db: duckdb.DuckDBPyConnection, min_departures: float = 20.0) 
                  WHERE cfg = 1 GROUP BY ALL HAVING sum(deps) >= 4) m
            JOIN m_cells c USING (operator_icao, apt_lo, apt_hi, doc8643)""",
         "belly_kg_CARRIER_ROUTE_TYPE_month_to_month",
+    )
+    # Seats per departure, relative error in percent: the type average over the other carriers against one carrier's own figure
+    # (US carriers only: T-100 has no other cabin data), and the class and distance average against one cell.
+    seat_loo = "abs(c.seats / c.deps / ((g.seats - c.seats) / nullif(g.deps - c.deps, 0)) - 1)"
+    pct(
+        f"""SELECT {seat_loo} AS e FROM (SELECT operator_icao, doc8643, sum(deps) deps, sum(seats) seats FROM m_cells GROUP BY 1, 2) c JOIN
+            (SELECT doc8643, sum(deps) deps, sum(seats) seats FROM m_cells GROUP BY 1) g USING (doc8643)""",
+        "seats_pct_TYPE_ALL_CARRIERS_leave_carrier_out", 100,
+    )
+    pct(
+        f"""SELECT {seat_loo} AS e FROM (SELECT *, {band} AS band FROM m_cells) c JOIN
+            (SELECT body_class, {band} AS band, sum(deps) deps, sum(seats) seats FROM m_cells GROUP BY 1, 2) g USING (body_class, band)""",
+        "seats_pct_CLASS_DISTANCE_DEFAULT_leave_cell_out", 100,
+    )
+    # A US type average used for a foreign operator: carriers that fly no domestic US route (both ends US) against the average of
+    # the carriers that do. T-100 carries no operator country, so this split by behaviour is the closest measurement available.
+    pct(
+        """WITH carrier AS (
+               SELECT t.operator_icao, bool_or(o.country_iso2 = 'US' AND d.country_iso2 = 'US') AS has_domestic_us
+               FROM t100 t LEFT JOIN silver_star.dim_airport o ON o.icao_code = t.apt_lo LEFT JOIN silver_star.dim_airport d ON d.icao_code = t.apt_hi
+               WHERE t.cfg = 1 AND t.operator_icao IS NOT NULL GROUP BY 1),
+            cells AS (SELECT operator_icao, doc8643, sum(deps) deps, sum(seats) seats FROM m_cells GROUP BY 1, 2)
+            SELECT abs(f.seats / f.deps / (u.seats / u.deps) - 1) AS e
+            FROM cells f JOIN carrier cf ON cf.operator_icao = f.operator_icao AND NOT coalesce(cf.has_domestic_us, FALSE)
+            JOIN (SELECT c.doc8643, sum(c.deps) deps, sum(c.seats) seats FROM cells c JOIN carrier k USING (operator_icao)
+                  WHERE k.has_domestic_us GROUP BY 1) u USING (doc8643)""",
+        "seats_pct_TYPE_ALL_CARRIERS_foreign_operator_against_us_average", 100,
     )
     return out
 

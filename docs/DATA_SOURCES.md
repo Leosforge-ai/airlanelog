@@ -179,6 +179,8 @@ The priors file derived from them (`load_priors.parquet`) is small, deterministi
 
 Crosswalks (reviewed seeds): `seeds/bts_aircraft_types.toml` maps 60 BTS aircraft codes to Doc 8643 designators on the commercial allowlist
 (source of codes and names: BTS lookup L_AIRCRAFT_TYPE, SHA-256 `4fdb4909c671582f0267a730b7a486cab218d2405076d95c344e4d4b2f77d4c4`).
+Each row records the departures, seats per departure and top carriers behind it, and a code whose traffic contradicts its BTS label is mapped on the traffic (699 is labelled A321neo XLR and is the A321ceo).
+Large codes that are deliberately not mapped are listed in the same seed under `[[unmapped]]` with a reason.
 BTS IATA carrier codes map to ICAO designators through OpenFlights, only where exactly one allowlisted operator carries the IATA code. Airports map by OurAirports IATA code.
 **Not included:** Japan MLIT domestic routes (the e-Stat file id of the research no longer resolves, the listing is JavaScript and its API needs an application id),
 Brazil ANAC (licence unverified), Colombia Aerocivil (CC BY-SA), UK CAA (no resale), ICAO and IATA publications (non-commercial terms), Australia BITRE and India DGCA (not verified).

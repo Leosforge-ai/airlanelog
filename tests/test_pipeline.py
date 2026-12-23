@@ -341,6 +341,6 @@ def test_layered_load_priors_reach_the_allocation_manifest_audit_and_gold(tmp_pa
     assert len(got) == 2
     for grain, source, period, seats, kinds in got:
         assert (grain, source, period) == ("CLASS_DISTANCE_DEFAULT", "TEST_SOURCE", "2025-10..2026-09")
-        assert seats == "BTS_T100:TYPE_ALL_CARRIERS" and "DEFAULT_LOAD" in kinds and "ASSUMED_SEATS" not in kinds
+        assert seats == "BTS_T100:TYPE_ALL_CARRIERS_NON_US" and "DEFAULT_LOAD" in kinds and "ASSUMED_SEATS" in kinds
     side = json.loads(next((lake / "gold/mart_leg_flags_current/dep_date=2026-12-18").glob("*.disclosure.json")).read_text())
     assert {k["code"]: k["legs"] for k in side["kinds"]}["DEFAULT_LOAD"] == 2

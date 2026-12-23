@@ -2,364 +2,498 @@
 # Source of the codes and names: BTS lookup L_AIRCRAFT_TYPE (transtats.bts.gov, Download_Lookup.asp), see docs/DATA_SOURCES.md.
 # Only codes whose type is on the commercial allowlist (seeds/types.toml) appear. Business, general-aviation and helicopter codes are left out on purpose.
 # Where one BTS code covers several designators, the dominant one in service is used and the note says so.
-version = "m8a-1"
+version = "m8a-2"
 
 [[map]]
 bts_code = "673"
 doc8643 = "E75L"
 bts_name = "Embraer ERJ-175"
 note = "ERJ-175 is E75L (long wing) or E75S, the long-wing version dominates US service"
+evidence = "1,313,864 departures as passenger, 75 seats per departure; 14 departures as freighter; 211 departures as other configuration; top carriers OO 470,286 YX 374,343 MQ 264,599"
 
 [[map]]
 bts_code = "614"
 doc8643 = "B738"
 bts_name = "Boeing 737-800"
 note = ""
+evidence = "1,139,832 departures as passenger, 171 seats per departure; 25,679 departures as freighter; top carriers AA 394,851 WN 326,688 UA 160,106"
 
 [[map]]
 bts_code = "838"
 doc8643 = "B38M"
 bts_name = "Boeing B737 Max 800"
 note = ""
+evidence = "877,836 departures as passenger, 170 seats per departure; 54 departures as freighter; top carriers WN 539,339 UA 141,697 AA 114,494"
 
 [[map]]
 bts_code = "612"
 doc8643 = "B737"
 bts_name = "Boeing 737-700/700LR/Max 7"
 note = "700 series, Max 7 included in the BTS code"
+evidence = "629,766 departures as passenger, 137 seats per departure; 3,407 departures as freighter; top carriers WN 548,696 UA 46,381 AS 22,167"
 
 [[map]]
 bts_code = "699"
-doc8643 = "A21N"
+doc8643 = "A321"
 bts_name = "Airbus A321Neoxlr"
-note = ""
+note = "BTS labels this code A321neo XLR, but 2025-10..2026-09 shows AA, DL, B6, F9 and NK flying it at 190 seats per departure; that volume is the A321ceo fleet, not the XLR. Mapped to A321 on that evidence. A321neo is code 721."
+evidence = "577,558 departures as passenger, 190 seats per departure; 1,479 departures as freighter; top carriers AA 265,093 DL 180,963 B6 57,489"
 
 [[map]]
 bts_code = "694"
 doc8643 = "A320"
 bts_name = "Airbus A320-100/200"
 note = ""
+evidence = "546,183 departures as passenger, 163 seats per departure; 561 departures as other configuration; top carriers B6 152,225 UA 77,326 G4 77,016"
 
 [[map]]
 bts_code = "638"
 doc8643 = "CRJ9"
 bts_name = "Canadair CRJ 900"
 note = ""
+evidence = "483,419 departures as passenger, 75 seats per departure; top carriers 9E 222,137 OH 156,515 OO 79,548"
 
 [[map]]
 bts_code = "888"
 doc8643 = "B739"
 bts_name = "Boeing 737-900ER"
 note = ""
+evidence = "458,246 departures as passenger, 179 seats per departure; top carriers DL 224,121 UA 144,970 AS 89,154"
 
 [[map]]
 bts_code = "721"
 doc8643 = "A21N"
 bts_name = "Airbus A321-200n"
 note = ""
+evidence = "419,404 departures as passenger, 205 seats per departure; top carriers F9 97,740 DL 92,990 AA 91,112"
 
 [[map]]
 bts_code = "698"
 doc8643 = "A319"
 bts_name = "Airbus A319"
 note = ""
+evidence = "392,992 departures as passenger, 130 seats per departure; 161 departures as other configuration; top carriers AA 191,832 UA 88,189 DL 77,297"
 
 [[map]]
 bts_code = "626"
 doc8643 = "B763"
 bts_name = "Boeing 767-300/300ER"
 note = ""
+evidence = "52,591 departures as passenger, 207 seats per departure; 225,106 departures as freighter; 4,401 departures as other configuration; top carriers FX 75,180 5X 72,347 8C 33,216"
 
 [[map]]
 bts_code = "631"
 doc8643 = "CRJ7"
 bts_name = "Canadair RJ-700"
 note = ""
+evidence = "260,665 departures as passenger, 66 seats per departure; top carriers OO 139,442 OH 83,340 9E 37,873"
 
 [[map]]
 bts_code = "839"
 doc8643 = "B39M"
 bts_name = "Boeing B737 Max 900"
 note = ""
+evidence = "260,596 departures as passenger, 178 seats per departure; top carriers UA 159,104 AS 88,114 CM 8,782"
 
 [[map]]
 bts_code = "675"
 doc8643 = "E145"
 bts_name = "Embraer-145"
 note = ""
+evidence = "248,316 departures as passenger, 49 seats per departure; top carriers PT 152,878 C5 81,709 KG 10,139"
 
 [[map]]
 bts_code = "724"
 doc8643 = "BCS3"
 bts_name = "A220-300 BD-500-1A11"
 note = ""
+evidence = "222,229 departures as passenger, 137 seats per departure; top carriers B6 79,096 MX 75,681 DL 45,272"
 
 [[map]]
 bts_code = "608"
 doc8643 = "B712"
 bts_name = "Boeing 717-200"
 note = ""
+evidence = "191,801 departures as passenger, 115 seats per departure; top carriers DL 142,287 AS 36,620 HA 12,894"
 
 [[map]]
 bts_code = "622"
 doc8643 = "B752"
 bts_name = "Boeing 757-200"
 note = ""
+evidence = "105,447 departures as passenger, 183 seats per departure; 71,446 departures as freighter; top carriers DL 79,324 5X 41,865 FX 28,537"
 
 [[map]]
 bts_code = "722"
 doc8643 = "A20N"
 bts_name = "Airbus A320-200n"
 note = ""
+evidence = "153,885 departures as passenger, 184 seats per departure; top carriers F9 91,184 Y4 28,262 NK 15,209"
 
 [[map]]
 bts_code = "629"
 doc8643 = "CRJ2"
 bts_name = "Canadair RJ-200ER /RJ-440"
 note = ""
+evidence = "127,995 departures as passenger, 50 seats per departure; 1,054 departures as freighter; top carriers OO 123,772 ZW 4,223 GFQ 1,054"
 
 [[map]]
 bts_code = "627"
 doc8643 = "B772"
 bts_name = "Boeing 777-200ER/200LR/233LR"
 note = "200LR flights are few, mapped with the ER"
+evidence = "87,567 departures as passenger, 292 seats per departure; 14,563 departures as freighter; top carriers UA 33,715 AA 22,040 BR 11,404"
 
 [[map]]
 bts_code = "677"
 doc8643 = "E170"
 bts_name = "Embraer-Emb-170"
 note = ""
+evidence = "92,480 departures as passenger, 65 seats per departure; 1 departures as freighter; 22 departures as other configuration; top carriers MQ 85,325 YX 3,219 OO 3,124"
 
 [[map]]
 bts_code = "889"
 doc8643 = "B789"
 bts_name = "B787-900 Dreamliner"
 note = ""
+evidence = "85,473 departures as passenger, 266 seats per departure; 37 departures as freighter; 4,954 departures as other configuration; top carriers UA 23,002 AA 14,985 JL 6,566"
 
 [[map]]
 bts_code = "696"
 doc8643 = "A332"
 bts_name = "Airbus A330-200"
 note = ""
+evidence = "65,706 departures as passenger, 261 seats per departure; 11,363 departures as freighter; top carriers AS 16,591 EI 15,003 DL 6,183"
 
 [[map]]
 bts_code = "637"
 doc8643 = "B77W"
 bts_name = "Boeing 777-300/300ER/333ER"
 note = "The 300ER dominates the 777-300 family in service"
+evidence = "67,420 departures as passenger, 309 seats per departure; 1,877 departures as freighter; 1,493 departures as other configuration; top carriers UA 10,240 AA 8,964 AF 7,982"
 
 [[map]]
 bts_code = "691"
 doc8643 = "A306"
 bts_name = "Airbus A300-600/R/CF/RCF"
 note = ""
+evidence = "57,890 departures as freighter; top carriers 5X 39,446 FX 18,444"
 
 [[map]]
 bts_code = "723"
 doc8643 = "BCS1"
 bts_name = "A200-100 BD-500-1A10"
 note = ""
+evidence = "55,698 departures as passenger, 109 seats per departure; top carriers DL 55,696 0UQ 2"
 
 [[map]]
 bts_code = "674"
 doc8643 = "E135"
 bts_name = "Embraer-135"
 note = ""
+evidence = "51,149 departures as passenger, 30 seats per departure; top carriers XE 42,101 LF 9,048"
 
 [[map]]
 bts_code = "683"
 doc8643 = "B77L"
 bts_name = "Boeing B777-F"
 note = "Doc 8643 groups the 777 freighter with the 200LR as B77L"
+evidence = "46,161 departures as freighter; top carriers FX 21,976 3S 4,947 CI 4,861"
 
 [[map]]
 bts_code = "887"
 doc8643 = "B788"
 bts_name = "B787-800 Dreamliner"
 note = ""
+evidence = "40,852 departures as passenger, 243 seats per departure; 109 departures as freighter; 2,775 departures as other configuration; top carriers AA 18,909 UA 5,434 LA 2,701"
 
 [[map]]
 bts_code = "821"
 doc8643 = "B748"
 bts_name = "Boeing B747-8"
 note = ""
+evidence = "5,546 departures as passenger, 331 seats per departure; 27,740 departures as freighter; top carriers 5X 11,378 CX 6,020 5Y 5,598"
 
 [[map]]
 bts_code = "819"
 doc8643 = "B744"
 bts_name = "Boeing 747-400"
 note = ""
+evidence = "4,046 departures as passenger, 218 seats per departure; 26,256 departures as freighter; 886 departures as other configuration; top carriers 5Y 15,965 KAQ 5,579 5X 5,409"
 
 [[map]]
 bts_code = "623"
 doc8643 = "B753"
 bts_name = "Boeing 757-300"
 note = ""
+evidence = "29,996 departures as passenger, 234 seats per departure; top carriers DL 16,054 UA 13,942"
 
 [[map]]
 bts_code = "687"
 doc8643 = "A333"
 bts_name = "Airbus A330-300/333"
 note = ""
+evidence = "24,191 departures as passenger, 281 seats per departure; 44 departures as other configuration; top carriers DL 17,471 VS 2,902 IB 2,586"
 
 [[map]]
 bts_code = "837"
 doc8643 = "B78X"
 bts_name = "Boeing 787-10 Dreamliner"
 note = ""
+evidence = "23,616 departures as passenger, 309 seats per departure; top carriers UA 11,303 KL 4,624 BA 4,154"
 
 [[map]]
 bts_code = "339"
 doc8643 = "A339"
 bts_name = "Airbus A330-900"
 note = ""
+evidence = "22,933 departures as passenger, 281 seats per departure; top carriers DL 22,601 DE 332"
 
 [[map]]
 bts_code = "836"
 doc8643 = "A35K"
 bts_name = "Airbus 350-1000"
 note = ""
+evidence = "22,680 departures as passenger, 327 seats per departure; 1 departures as freighter; top carriers VS 5,325 BA 3,845 QR 3,369"
 
 [[map]]
 bts_code = "359"
 doc8643 = "A359"
 bts_name = "Airbus A350-900"
 note = ""
+evidence = "52,795 departures as passenger, 299 seats per departure; 7 departures as freighter; top carriers DL 16,865 AF 8,296 LH 6,279"
 
 [[map]]
 bts_code = "624"
 doc8643 = "B764"
 bts_name = "Boeing 767-400/ER"
 note = ""
+evidence = "19,849 departures as passenger, 233 seats per departure; top carriers DL 12,174 UA 7,675"
 
 [[map]]
 bts_code = "482"
 doc8643 = "DH8D"
 bts_name = "De Havilland DHC8-400 Dash-8"
 note = ""
+evidence = "19,568 departures as passenger, 78 seats per departure; top carriers P3 11,597 QK 6,490 WS 1,481"
 
 [[map]]
 bts_code = "634"
 doc8643 = "B739"
 bts_name = "Boeing 737-900"
 note = ""
+evidence = "17,731 departures as passenger, 180 seats per departure; top carriers UA 14,095 SY 1,950 FI 1,686"
 
 [[map]]
 bts_code = "820"
 doc8643 = "B744"
 bts_name = "Boeing 747-400F"
 note = "The freighter shares the 747-400 designator"
+evidence = "17,517 departures as freighter; top carriers KJ 3,834 KZ 3,013 CZ 2,450"
 
 [[map]]
 bts_code = "882"
 doc8643 = "A388"
 bts_name = "Airbus A380-800"
 note = ""
+evidence = "14,822 departures as passenger, 442 seats per departure; 4 departures as freighter; top carriers EK 3,897 BA 3,108 LH 1,949"
 
 [[map]]
 bts_code = "824"
 doc8643 = "A339"
 bts_name = "Airbus A330-900neo"
 note = ""
+evidence = "13,778 departures as passenger, 244 seats per departure; 2 departures as freighter; top carriers TP 7,171 VS 3,326 AZ 3,271"
 
 [[map]]
 bts_code = "894"
 doc8643 = "B38M"
 bts_name = "Boeing 737 Max 8-200"
 note = ""
+evidence = "13,184 departures as passenger, 190 seats per departure; top carriers G4 13,184"
 
 [[map]]
 bts_code = "617"
 doc8643 = "B734"
 bts_name = "Boeing 737-400"
 note = ""
+evidence = "5,567 departures as passenger, 156 seats per departure; 6,825 departures as freighter; top carriers 37Q 5,567 KH 4,296 NC 1,710"
 
 [[map]]
 bts_code = "748"
-doc8643 = "E195"
+doc8643 = "E295"
 bts_name = "Embraer EMB195"
-note = "E195 or E295 (E195-E2), the BTS name says EMB195"
+note = "BTS labels this code EMB195. The only carrier is PD (Porter) at 132 seats per departure, which matches Porter's E195-E2 and not an E195 of the first generation (about 118 seats). Mapped to E295 on that evidence; owner to confirm. The first-generation E195 therefore has no T-100 cell."
+evidence = "12,242 departures as passenger, 132 seats per departure; top carriers PD 12,242"
 
 [[map]]
 bts_code = "678"
 doc8643 = "E190"
 bts_name = "Embraer 190"
 note = ""
+evidence = "9,817 departures as passenger, 102 seats per departure; top carriers 5D 5,038 MX 3,724 2T 1,055"
 
 [[map]]
 bts_code = "676"
 doc8643 = "E135"
 bts_name = "Embraer-140"
-note = "The ERJ-140 is covered by the E135 designator"
+note = "BTS lists ERJ-140; Doc 8643 has no separate ERJ-140 designator in the allowlist, E135 is used."
+evidence = "8,818 departures as passenger, 30 seats per departure; top carriers LF 8,818"
 
 [[map]]
 bts_code = "655"
 doc8643 = "MD82"
 bts_name = "McDonnell Douglas DC9 Super 80/MD81/82/83/88"
-note = "Several MD-80 designators in one BTS code, MD82 stands for all"
+note = "BTS code covers MD-81, MD-82, MD-83, MD-88 and DC-9-80; mapped to MD82. MD83 and MD88 get no T-100 cell of their own."
+evidence = "2,596 departures as passenger, 155 seats per departure; 5,747 departures as freighter; top carriers U7 2,998 5V 2,749 WL 2,596"
 
 [[map]]
 bts_code = "619"
 doc8643 = "B733"
 bts_name = "Boeing 737-300"
 note = ""
+evidence = "985 departures as passenger, 144 seats per departure; 4,679 departures as freighter; top carriers KH 3,270 NC 1,032 37Q 1,028"
 
 [[map]]
 bts_code = "740"
 doc8643 = "MD11"
 bts_name = "McDonnell Douglas MD-11"
 note = ""
+evidence = "5,631 departures as freighter; top carriers FX 3,643 5X 1,944 KD 44"
 
 [[map]]
 bts_code = "625"
 doc8643 = "B762"
 bts_name = "Boeing 767-200/ER/EM"
 note = ""
+evidence = "368 departures as passenger, 246 seats per departure; 4,565 departures as freighter; top carriers ABX 3,347 8C 1,218 X9 218"
 
 [[map]]
 bts_code = "432"
 doc8643 = "SB20"
 bts_name = "Saab 2000"
 note = ""
+evidence = "4,266 departures as passenger, 40 seats per departure; top carriers VC 4,266"
 
 [[map]]
 bts_code = "871"
 doc8643 = "A343"
 bts_name = "Airbus A340-300"
 note = ""
+evidence = "4,018 departures as passenger, 289 seats per departure; top carriers LH 2,606 TN 1,318 LX 90"
 
 [[map]]
 bts_code = "442"
 doc8643 = "AT72"
 bts_name = "Aerospatiale/Aeritalia ATR-72"
-note = ""
+note = "ATR 72: AT72 is the first-generation designator, AT76 the -600; the code does not tell them apart and T-100 has very few departures."
+evidence = "174 departures as passenger, 68 seats per departure; 3,541 departures as freighter; top carriers GFQ 1,926 EM 1,615 BW 174"
 
 [[map]]
 bts_code = "874"
 doc8643 = "A346"
 bts_name = "Airbus A340-600"
 note = ""
+evidence = "1,797 departures as passenger, 281 seats per departure; top carriers LH 1,797"
 
 [[map]]
 bts_code = "632"
 doc8643 = "J328"
 bts_name = "Dornier 328 Jet"
 note = ""
+evidence = "985 departures as passenger, 28 seats per departure; top carriers KG 985"
 
 [[map]]
 bts_code = "459"
 doc8643 = "SF34"
 bts_name = "Saab-Fairchild 340/A"
 note = ""
+evidence = "695 departures as freighter; top carriers 7S 695"
 
 [[map]]
 bts_code = "817"
 doc8643 = "B742"
 bts_name = "Boeing 747-200/300"
 note = "The 747-200 and 747-300 share the code, B742 is used"
+evidence = "17 departures as passenger, 243 seats per departure; 560 departures as freighter; top carriers MP 560 LX 17"
 
 [[map]]
 bts_code = "715"
 doc8643 = "B722"
 bts_name = "Boeing 727-200/231A"
 note = ""
+evidence = "920 departures as freighter; top carriers U7 484 GFQ 436"
+
+# Codes with traffic that are deliberately not mapped. A code with more than the audit threshold of departures that is neither
+# mapped nor listed here makes the load-prior build fail (loadpriors.crosswalk_gaps).
+[[unmapped]]
+bts_code = "530"
+reason = "Bombardier CRJ550, 50 seats. The allowlist has no CRJ550 designator and its seats differ from the CRJ7 (66), so it is not folded into CRJ7."
+
+[[unmapped]]
+bts_code = "449"
+reason = "Dornier 328 turboprop: not on the allowlist (only the 328JET, J328, is)."
+
+[[unmapped]]
+bts_code = "441"
+reason = "ATR-42 freighters: AT43, AT45 and AT46 cannot be told apart from the BTS code."
+
+[[unmapped]]
+bts_code = "416"
+reason = "Cessna 208 Caravan: general aviation or feeder cargo, not on the allowlist."
+
+[[unmapped]]
+bts_code = "110"
+reason = "Beech 18: not on the allowlist."
+
+[[unmapped]]
+bts_code = "405"
+reason = "Beech 1900: not on the allowlist."
+
+[[unmapped]]
+bts_code = "412"
+reason = "CASA C-212: not on the allowlist."
+
+[[unmapped]]
+bts_code = "556"
+reason = "Lockheed L-100 Hercules: not on the allowlist."
+
+[[unmapped]]
+bts_code = "430"
+reason = "Convair 580: not on the allowlist."
+
+[[unmapped]]
+bts_code = "421"
+reason = "Cessna 408 SkyCourier: not on the allowlist."
+
+[[unmapped]]
+bts_code = "489"
+reason = "Shorts 360: not on the allowlist."
+
+[[unmapped]]
+bts_code = "131"
+reason = "Britten-Norman Islander: not on the allowlist."
+
+[[unmapped]]
+bts_code = "079"
+reason = "Piper PA-32: general aviation."
+
+[[unmapped]]
+bts_code = "125"
+reason = "Cessna 402: general aviation."
+
+[[unmapped]]
+bts_code = "415"
+reason = "Cessna 208B: general aviation."
+
+[[unmapped]]
+bts_code = "035"
+reason = "Cessna single-engine: general aviation."
+
+[[unmapped]]
+bts_code = "479"
+reason = "Pilatus PC-12: general aviation."
+
+[[unmapped]]
+bts_code = "194"
+reason = "Piper PA-31: general aviation."
