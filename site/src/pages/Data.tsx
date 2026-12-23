@@ -16,7 +16,7 @@ function emissionCols<T extends AggregateRow>(): Col<T>[] {
     { key: 'legs', head: 'Flights', value: (r) => r.legs, show: (r) => int(r.legs) },
     { key: 'full', head: 'CO2e, full flights', value: (r) => r.wtw_full_leg_kg, show: (r) => tonnes(r.wtw_full_leg_kg, 1) },
     { key: 'range', head: 'Range (empty to full)', value: (r) => r.wtw_full_leg_low_kg, show: (r) => (r.wtw_full_leg_low_kg == null ? 'n/a' : `${tonnes(r.wtw_full_leg_low_kg, 1)} to ${tonnes(r.wtw_full_leg_high_kg, 1)}`) },
-    { key: 'partial', head: 'Partial flights', value: (r) => r.legs_observed_segment_only, show: (r) => `${int(r.legs_observed_segment_only)} (${tonnes(r.wtw_observed_segment_only_kg, 1)}, too low)` },
+    { key: 'partial', head: 'Partial flights', value: (r) => r.legs_observed_segment_only, show: (r) => (r.legs_observed_segment_only ? `${int(r.legs_observed_segment_only)} (${tonnes(r.wtw_observed_segment_only_kg, 1)}, too low)` : 'none') },
     { key: 'gradeA', head: 'Grade A', value: (r) => r.pct_grade_a, show: (r) => pct(r.pct_grade_a, 0) },
     { key: 'gradeC', head: 'Grade C+D', value: (r) => r.pct_grade_c + r.pct_grade_d, show: (r) => pct(r.pct_grade_c + r.pct_grade_d, 0) },
     { key: 'inferred', head: 'Airport from route table', value: (r) => r.pct_fill_inferred_airport, show: (r) => pct(r.pct_fill_inferred_airport, 0) },

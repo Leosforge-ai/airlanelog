@@ -49,9 +49,8 @@ export interface BarRow {
 }
 
 /** Horizontal bars with the value written at the end of each bar, and the low to high range as a whisker with end caps. */
-export function HBar({ rows, label, color = OKABE.deepBlue, labelWidth = 150 }: { rows: BarRow[]; label: string; color?: string; labelWidth?: number }) {
+export function HBar({ rows, label, color = OKABE.deepBlue, labelWidth = 150, width = 760 }: { rows: BarRow[]; label: string; color?: string; labelWidth?: number; width?: number }) {
   const rowH = 30
-  const width = 760
   const right = 190
   const max = Math.max(1, ...rows.map((r) => Math.max(r.value, r.high ?? 0)))
   const x = (v: number) => labelWidth + ((width - labelWidth - right) * v) / max

@@ -116,7 +116,7 @@ function Filled({ data }: { data: DayData }) {
   const kinds = [...data.summary.disclosure.kinds].sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0))
   return (
     <Figure id="chart-filled-in">
-      <HBar labelWidth={300} color={OKABE.orange} rows={kinds.map((k) => ({ label: k.title, value: k.pct ?? 0, text: `${pct(k.pct)} (${int(k.legs)})` }))} label="Share of flights by kind of filled-in value" />
+      <HBar width={980} labelWidth={400} color={OKABE.orange} rows={kinds.map((k) => ({ label: k.title, value: k.pct ?? 0, text: `${pct(k.pct)} (${int(k.legs)})` }))} label="Share of flights by kind of filled-in value" />
       <p className="muted">A flight can carry several kinds. The full text and the measured effect of each kind are on the {link('/disclosures', 'disclosures page')}.</p>
     </Figure>
   )
