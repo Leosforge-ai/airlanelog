@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 import time
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -119,6 +120,24 @@ def run_day(
     elif state.data.get("published") and not restate:
         return {**state.data, "note": "already published; use restate to add a new run"}
     state.data.setdefault("day", day.isoformat())
+    # A run without the layered load priors goes on (reviewed per-type priors may still supply loads) but says so, loudly:
+    # here, in the result, in the pipeline manifest and in the audit bundle, so that a blocked gate 3 has an obvious reason.
+    # The warning belongs to the step that loads the priors: a later call that only approves keeps what that step saw.
+    if state.done("emissions"):
+        state.data.setdefault("warnings", [])
+    else:
+        state.data["warnings"] = []
+    if not state.done("emissions") and not (load_priors and Path(load_priors).is_file()):
+        where = f"({load_priors})" if load_priors else "(none given)"
+        state.data["warnings"].append(
+            {
+                "code": "NO_LOAD_PRIORS",
+                "text": f"No load priors file {where}. Passenger load factors, seat counts and cargo are missing for every leg that has no reviewed per-type prior, "
+                "so the allocation stays incomplete and gate 3 (MASS_BALANCE_ALLOC) will stop publication. Build the file with `airlanelog build-priors` and pass it with --load-priors.",
+            }
+        )
+    for warning in state.data["warnings"]:
+        print(f"WARNING {warning['code']}: {warning['text']}", file=sys.stderr)
     started = time.monotonic()
     if state.done("build") and not (work / "workspace.duckdb").exists():
         # The workspace was purged under the retention rules before the run finished. Redo from the build.
@@ -212,8 +231,9 @@ def run_day(
             publish.approve(db, run, approval_ref)
             exported = publish.export_gold(db, root, run)
             static = publish.build_static(db, root, run)
-            publish.build_audit(db, root, run, exported, {"airports": airports, "desnz": desnz, **(references or {})})
-            release = publish.write_release(db, root, run, exported, static, supersedes)
+            override = state.data.get("code_override") or []
+            publish.build_audit(db, root, run, exported, {"airports": airports, "desnz": desnz, **(references or {})}, code_override=override, warnings=state.data["warnings"])
+            release = publish.write_release(db, root, run, exported, static, supersedes, code_override=override)
             state.data["published"] = True
             state.mark("publish", release=str(release.relative_to(root)))
             status = "PUBLISHED"
@@ -222,7 +242,7 @@ def run_day(
         else:
             status = "QA_FAILED"
         if status == "QA_FAILED":
-            publish.build_audit(db, root, run, {"day": day.isoformat(), "files": []}, {"airports": airports, "desnz": desnz, **(references or {})})
+            publish.build_audit(db, root, run, {"day": day.isoformat(), "files": []}, {"airports": airports, "desnz": desnz, **(references or {})}, warnings=state.data["warnings"])
     if status in ("AWAITING_APPROVAL", "PUBLISHED"):
         state.data["bronze_released"] = release_bronze(root, day)
     return _finish(state, root, db_path, run, status, started)

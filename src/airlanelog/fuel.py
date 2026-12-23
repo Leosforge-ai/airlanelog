@@ -6,6 +6,11 @@ from functools import lru_cache
 
 import numpy as np
 
+# Payload fraction of the payload capacity that the solver uses for its middle estimate when no load factor is known.
+# The low and high estimates are always an empty and a full aircraft. A leg with a resolved passenger load factor gets
+# its middle estimate interpolated between these three runs in the emissions step (05_emissions.sql), see METHODOLOGY.
+DEFAULT_LOAD_FRACTION = 0.8
+
 
 @lru_cache
 def model(code):
@@ -121,7 +126,7 @@ def solve(code, intervals, taxi_seconds, payload=None, reserve=0.0):
         # and default load factor. No inferred passenger or cargo counts.
         capacity = max(0, ac["mtow"] - ac["oew"] - ac["mfc"] * 0.8025)
         payload = np.broadcast_to(
-            np.array([0.0, 0.8, 1.0])[:, None] * capacity, (3, len(starts))
+            np.array([0.0, DEFAULT_LOAD_FRACTION, 1.0])[:, None] * capacity, (3, len(starts))
         )
     results = [
         integrate(flow, starts, dt, tas, alt, vs, ac["oew"] + p + reserve)
@@ -129,6 +134,22 @@ def solve(code, intervals, taxi_seconds, payload=None, reserve=0.0):
     ]
     taxi = taxi_seconds * flow.engine["ff_idl"] * ac["engine"]["number"]
     return np.stack([*(r[0] for r in results), taxi, results[1][1], results[1][2]])
+
+
+def solve_at_fraction(code, intervals, taxi_seconds, fraction, reserve=0.0):
+    """The exact middle estimate at a payload fraction of capacity, the reference for the interpolation of the emissions step.
+
+    The emissions step interpolates between the low, default and high runs instead of solving again (05_emissions.sql);
+    this solves again, and is used to measure the error of that shortcut (METHODOLOGY, load priors).
+    """
+    resolved = model(code)
+    if resolved is None:
+        return None
+    ac = resolved[0].aircraft
+    capacity = max(0, ac["mtow"] - ac["oew"] - ac["mfc"] * 0.8025)
+    starts = np.r_[0, np.flatnonzero(np.diff(intervals[0])) + 1]
+    payload = np.broadcast_to(np.array([0.0, fraction, 1.0])[:, None] * capacity, (3, len(starts)))
+    return solve(code, intervals, taxi_seconds, payload, reserve)[1]
 
 
 def waypoint(lat0, lon0, lat1, lon1, f):
@@ -177,9 +198,23 @@ def intervals(points, repaired=None):
 
 
 MAX_BAD_POINT_PCT = 5.0
+# No commercial aircraft of the allowlist flies slower than this over the ground this high above the ground: a jet
+# is far above its stall speed there, and even a turboprop in a strong headwind seldom drops below it for more than a few
+# readings. Positions that report it for a stretch of the flight (the signature of spoofed or jammed position data: on
+# 2026-12-18 a constant 54 kt at a median 8,000 ft) are invalid points, repaired when rare and otherwise the leg gets no fuel.
+# The height is the barometric altitude less the elevation of an airport within 15 km of the reading (tracks.snap), so a
+# take-off roll or taxi reported as airborne at Denver, Quito or La Paz is not mistaken for it; elsewhere it is the altitude.
+MIN_AIRBORNE_SPEED_KT = 80.0
+MIN_SPEED_CHECK_ALT_FT = 3000.0
 
 
-def repair_points(points, short_holes):
+def implausible_speed(tas, alt, ground=0.0):
+    """Readings that claim a speed no airliner flies at that height above a nearby airport (sea level where none is near)."""
+    with np.errstate(invalid="ignore"):
+        return (tas > 0) & (tas < MIN_AIRBORNE_SPEED_KT) & (alt - np.nan_to_num(ground) > MIN_SPEED_CHECK_ALT_FT)
+
+
+def repair_points(points, short_holes, ground=0.0):
     """Repair sparse errors within a leg, counting the original bad pings once.
 
     Keep times and coordinates unchanged. np.interp holds the nearest valid
@@ -188,7 +223,7 @@ def repair_points(points, short_holes):
     group, t, _, _, tas, alt, vs = points
     starts = np.r_[0, np.flatnonzero(np.diff(group)) + 1]
     ends = np.r_[starts[1:], len(group)]
-    masks = (~np.isfinite(tas) | (tas <= 0), ~np.isfinite(alt), ~np.isfinite(vs))
+    masks = (~np.isfinite(tas) | (tas <= 0) | implausible_speed(tas, alt, ground), ~np.isfinite(alt), ~np.isfinite(vs))
     invalid = np.logical_or.reduce(masks)
     observed_bad = invalid | short_holes
     pct = 100 * np.add.reduceat(observed_bad.astype(int), starts) / (ends - starts)
@@ -228,8 +263,12 @@ def estimate(frame, legs, pool, priors, substitutes):
             .to_numpy(writable=True)
             .T
         )
+        # Before the repair: how much of each leg claims a speed no airliner flies at that height.
+        ground = batch["elev_ft"].cast(pl.Float64).to_numpy() if "elev_ft" in batch.columns else 0.0
+        first = np.r_[0, np.flatnonzero(np.diff(arrays[0])) + 1]
+        fake = 100 * np.add.reduceat(implausible_speed(arrays[4], arrays[5], ground).astype(int), first) / np.diff(np.r_[first, arrays.shape[1]])
         pct, repaired = repair_points(
-            arrays, (batch["tas_source"] == "INTERPOLATED").to_numpy()
+            arrays, (batch["tas_source"] == "INTERPOLATED").to_numpy(), ground
         )
         values, bridge, _ = intervals(arrays, repaired)
         if not len(values[0]):
@@ -267,7 +306,7 @@ def estimate(frame, legs, pool, priors, substitutes):
         for j, g in enumerate(groups):
             reason = None
             if bad[j]:
-                reason = "INCOMPLETE_TRACK"
+                reason = "IMPLAUSIBLE_SPEED" if fake[j] > MAX_BAD_POINT_PCT else "INCOMPLETE_TRACK"
             elif result is None:
                 reason = "NO_NATIVE_MODEL"
             elif not np.isfinite(result[:, j]).all() or np.any(result[:3, j] <= 0):

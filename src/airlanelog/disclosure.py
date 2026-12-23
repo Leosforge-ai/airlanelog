@@ -80,8 +80,10 @@ KINDS = (
     Kind(
         "DEFAULT_MASS",
         "Aircraft mass assumed",
-        "Take-off mass is not known. The model assumes a typical payload (80 percent of capacity) and no extra reserve fuel. "
+        "Take-off mass is not known. The model assumes a payload and no extra reserve fuel: the flight's modelled passenger load factor applied to the payload capacity "
+        "where one exists (fuel_load_source RESOLVED_LOAD_FACTOR), otherwise a typical 80 percent of capacity. "
         "The range between an empty and a full aircraft is shown as the low and high estimate.",
+        # Also on legs whose fuel follows the resolved load factor: that payload is a prior, not a known mass.
         "fe_payload_prior_ref IS NULL OR fe_payload_prior_ref = 'OPENAP_DIAGNOSTIC'",
     ),
     Kind(
@@ -108,7 +110,8 @@ KINDS = (
     Kind(
         "MODELLED_LOAD",
         "Passengers and cargo are assumed",
-        "Passenger and cargo numbers are typical values, not measurements. Any per-passenger or per-tonne-kilometre figure is modelled.",
+        "Passenger and cargo numbers are typical values, not measurements. Any per-passenger or per-tonne-kilometre figure is modelled. "
+        "Where a passenger load factor exists for the flight, the fuel estimate also uses it as the payload, so the fuel depends on this assumption.",
         "load_basis = 'PRIOR'",
     ),
 )
@@ -116,6 +119,7 @@ CODES = tuple(k.code for k in KINDS)
 GENERAL_TEXT = (
     "Emissions are estimates in kg CO2e, well to wake, without radiative forcing, calculated from modelled fuel burn.",
     "Flights seen only in part, or with an airport taken from a table, are marked and never mixed into totals of fully observed flights.",
+    "A flight whose reported speed stays under 80 knots more than 3,000 feet above a nearby airport (above sea level away from airports) for more than 5 percent of its readings looks like spoofed or jammed position data. It gets no fuel estimate and is not in the totals.",
 )
 
 

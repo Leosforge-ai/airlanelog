@@ -365,6 +365,13 @@ ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS l
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS is_default_load BOOLEAN DEFAULT FALSE;
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS seat_basis VARCHAR;
 ALTER TABLE silver_star.dim_run_manifest ADD COLUMN IF NOT EXISTS code_dirty BOOLEAN;
+-- Fuel of a leg at the payload its resolved passenger load factor implies. The solver runs only an empty, a default-load and
+-- a full aircraft (fact_leg_fuel_estimate low, mid, high); this interpolates the middle value, low and high stay the envelope.
+CREATE TABLE IF NOT EXISTS silver_star.fact_leg_fuel_load (
+    leg_key UUID NOT NULL, calc_run_id UUID NOT NULL, load_fraction DOUBLE,
+    load_source VARCHAR NOT NULL CHECK (load_source IN ('RESOLVED_LOAD_FACTOR', 'DEFAULT_LOAD_FRACTION')),
+    fuel_kg_mid DOUBLE, PRIMARY KEY (leg_key, calc_run_id)
+);
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS intensity_null_reason VARCHAR;
 ALTER TABLE silver_star.dim_run_manifest ADD COLUMN IF NOT EXISTS load_priors_sha256 VARCHAR;
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS cargo_grain VARCHAR;

@@ -52,13 +52,11 @@ is unverified, so UK short and long-haul freighter legs receive no fallback row.
 ## M7 additions
 
 1. **Approval reference**: `airlanelog run --approval-ref` publishes a run that passed QA. Decide what an approval reference must be (ticket id, signed note) and who may supply it.
-2. **Purge schedule**: the job is manual (`airlanelog purge --execute`). Decide where it runs on a schedule, and when the first execution is allowed.
-3. **Blocklist removal**: the identity-mapping deletion on request is not built. It needs its own process and an owner decision on what else it removes (derived Gold rows keep their `aircraft_sk`).
-4. **Static files**: confirm the fields in `static/dt=D/run-<id>/` may be public, in particular airline codes, route rows and the `OBSERVED_SEGMENT_ONLY` totals.
-5. **R2 layout**: confirm `gold/`, `static/` and `audit/` keys as the later mirror layout.
-6. **Storage options**: choose among the positions footprint variants in PROGRESS.md. The default is unchanged.
-7. **Workspace retention**: day workspaces keep Silver legs and aircraft versions (including `icao24` and the match key). Interim rule: no positions after the build, workspace file deleted after 90 days. Confirm or shorten (for example delete right after publishing).
-8. **Purge frequency**: run `airlanelog purge --execute` at least once a day, because a point can exceed its limit by the time between runs.
+2. **Blocklist removal**: the identity-mapping deletion on request is not built. It needs its own process and an owner decision on what else it removes (derived Gold rows keep their `aircraft_sk`).
+3. **Static files**: confirm the fields in `static/dt=D/run-<id>/` may be public, in particular airline codes, route rows and the `OBSERVED_SEGMENT_ONLY` totals.
+4. **R2 layout**: confirm `gold/`, `static/` and `audit/` keys as the later mirror layout.
+5. **Storage options**: choose among the positions footprint variants in PROGRESS.md. The default is unchanged.
+6. **Workspace retention**: day workspaces keep Silver legs and aircraft versions (including `icao24` and the match key). Interim rule: no positions after the build, workspace file deleted after 90 days. Confirm or shorten (for example delete right after publishing).
 
 ## M7b additions
 
@@ -76,7 +74,6 @@ is unverified, so UK short and long-haul freighter legs receive no fallback row.
 4. **Japan MLIT**: the file could not be fetched (the e-Stat id from the research no longer resolves, the listing is JavaScript, the API needs an application id). Supply the Table 3 workbook or an application id to add it. Brazil ANAC licence, Colombia (CC BY-SA), UK CAA (no resale) and ICAO/IATA stay out.
 5. **Crosswalk review**: `seeds/bts_aircraft_types.toml` (60 BTS codes) and the rule that an IATA carrier code needs exactly one allowlisted operator.
 6. **Eurostat window**: 2024 is the latest complete year the tables offer, 12 to 24 months old. T-100 is about 3 months old.
-7. **Fuel mass**: the fuel solver still assumes 80% load. Feeding the resolved load factor back into the fuel mass is possible but not done.
 
 ## M8a review fixes
 
@@ -84,3 +81,28 @@ is unverified, so UK short and long-haul freighter legs receive no fallback row.
 2. **Same-airport legs**: confirm the leg-builder rules that replaced the 541 same-airport legs of 18 December (ground-flag debounce of 60 s, a flight must climb 1,000 ft over its airport, a same-airport flight needs 60 s in the air; `tracks.py`, METHODOLOGY). What remains of 233 are real flights of 1 to 5 minutes or longer.
 3. **Intensity rules and limits**: confirm 50 km, a track of twice the straight line, and the export limits of 25,000 g/tkm and 2,500 g/pkm (`seeds/intensity.toml`). Gate 8 now blocks above the limits.
 4. **Seat uncertainty outside the US**: the type average is measured against foreign operators that fly to the US only (14.7%). European short-haul cabins are not measured.
+
+## Scheduling the purge (decision for the owner, nothing is installed)
+
+Nothing runs the purge today. `make purge` shows what it would delete (a dry run) and `make purge-execute` deletes expired Bronze and Silver position partitions and expired day workspaces, logs to `<DATA_DIR>/retention_log.jsonl` and is safe to repeat. `DATA_DIR` defaults to `data`.
+It has to run at least once a day, because a point can exceed its limit by the time between runs (Bronze and positions 7 days by default), and it exits non-zero when a partition had to be skipped. Decide where it runs and when the first execution is allowed. Two ways, as examples only:
+
+```text
+# cron (crontab -e), every day at 03:17 local time
+17 3 * * * cd /home/leo/lharaujo/airlanelog && make purge-execute DATA_DIR=data >> data/purge.log 2>&1
+
+# systemd user timer: ~/.config/systemd/user/airlanelog-purge.service
+[Service]
+Type=oneshot
+WorkingDirectory=/home/leo/lharaujo/airlanelog
+ExecStart=/usr/bin/make purge-execute DATA_DIR=data
+# ~/.config/systemd/user/airlanelog-purge.timer
+[Timer]
+OnCalendar=*-*-* 03:17:00
+Persistent=true
+[Install]
+WantedBy=timers.target
+```
+
+Run `make purge` by hand first and check the list. A published run needs no positions or Bronze, but a day that is still waiting for approval keeps both until its neighbours are verified or the limit passes.
+

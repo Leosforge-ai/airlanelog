@@ -684,7 +684,7 @@ def test_each_kind_of_filling_is_flagged_on_the_leg_and_counted_in_the_block(db,
     assert set(got[messy]) == {
         "INFERRED_AIRPORT", "PARTIAL_TRACK", "SYNONYM_MODEL", "INTERPOLATED_GAP", "REPAIRED_POINTS",
         "GROUND_SPEED_AS_AIRSPEED", "DEFAULT_MASS", "UNCONVERGED_OR_CAPPED", "ASSUMED_SEATS", "MODELLED_LOAD",
-    }
+    }  # DEFAULT_MASS although its fuel follows the resolved load factor: that payload is still assumed
     assert set(got[messy]) <= set(disclosure.CODES)
     block = disclosure.block(db, run)
     counts = {k["code"]: (k["legs"], k["pct"]) for k in block["kinds"]}
@@ -939,6 +939,7 @@ def test_load_layer_error_enters_the_fuel_band_and_the_per_passenger_and_per_ton
     db.execute("DELETE FROM silver_star.fact_leg_emissions_defra_cmp")
     db.execute("DELETE FROM silver_star.fact_leg_fallback_status")
     db.execute("DELETE FROM silver_star.fact_leg_load_prior")
+    db.execute("DELETE FROM silver_star.fact_leg_fuel_load")
     assert emissions.calculate(db, run, PRIMARY, DESNZ)
     wider = db.execute("SELECT intensity_pkm_rel_uncertainty_pct FROM silver_star.v_candidate WHERE is_primary AND is_default_rule").fetchone()[0]
     assert wider == pytest.approx(math.hypot(fuel_rel, lf / 0.8, loads["seats"]["openap_abs_p68_pct"]))
@@ -1064,3 +1065,56 @@ def test_a_us_type_average_used_outside_the_united_states_is_an_assumed_seat_cou
     # every seat basis that can occur has an error figure in the seed, carrier-specific seats none
     sigma = load_load_seed()["seat_sigma_pct"]
     assert {"OPENAP_MAX", "BTS_T100:TYPE_ALL_CARRIERS", "BTS_T100:TYPE_ALL_CARRIERS_NON_US", "BTS_T100:CLASS_DISTANCE_DEFAULT"} <= set(sigma)
+
+
+def fuel_load_world(db, world, lf):
+    run, build = world
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    db.execute("UPDATE silver_star.dim_aircraft_type SET body_class='NARROWBODY'")
+    if lf is not None:
+        v2(db, "PAX_LF", "CLASS_DISTANCE_DEFAULT", lf, body_class="NARROWBODY", distance_band="500-1500")
+        v2(db, "BELLY_KG", "CLASS_DISTANCE_DEFAULT", 1500.0, body_class="NARROWBODY", distance_band="500-1500")
+    key = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=10000.0, gcd=1000.0)  # low 9000, mid 10000, high 11000
+    db.execute("UPDATE silver_star.fact_leg_fuel_estimate SET load_prior_ref='OPENAP_DIAGNOSTIC' WHERE leg_key=?", [key])
+    return run, key
+
+
+def lagrange(lf, low=9000.0, mid=10000.0, high=11000.0, d=0.8):
+    """The quadratic through (0, low), (d, mid) and (1, high)."""
+    return low * (lf - d) * (lf - 1) / d + mid * lf * (lf - 1) / (d * (d - 1)) + high * lf * (lf - d) / (1 - d)
+
+
+@pytest.mark.parametrize(
+    ("lf", "expected"),
+    [(0.4, lagrange(0.4)), (0.8, 10000.0), (0.9, lagrange(0.9)), (1.0, 11000.0), (0.0, 9000.0)],
+)
+def test_the_fuel_estimate_uses_the_resolved_load_factor(db, world, lf, expected):
+    v2_run = fuel_load_world(db, world, lf)
+    run, key = v2_run
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    got = db.execute("SELECT load_fraction, load_source, fuel_kg_mid FROM silver_star.fact_leg_fuel_load WHERE leg_key=?", [key]).fetchone()
+    assert got == (pytest.approx(lf), "RESOLVED_LOAD_FACTOR", pytest.approx(expected))
+    (total,) = db.execute(
+        "SELECT total_kg FROM silver_star.fact_leg_emissions_allocation WHERE leg_key=? AND factor_sk=? AND alloc_rule_sk=1", [key, PRIMARY]
+    ).fetchone()
+    assert float(total) == pytest.approx(expected * (TTW + WTT))
+    # the envelope stays an empty and a full aircraft; the mass is still assumed (now from the load prior), so the flag stays
+    row = db.execute("SELECT fe_fuel_kg_low, fe_fuel_kg_mid, fe_fuel_kg_high, fuel_load_source, list_contains(fill_kinds, 'DEFAULT_MASS') FROM silver_star.v_candidate WHERE leg_key=? AND factor_sk=?", [key, PRIMARY]).fetchone()
+    assert row == (pytest.approx(9000.0), pytest.approx(expected), pytest.approx(11000.0), "RESOLVED_LOAD_FACTOR", True)
+
+
+def test_the_default_load_fraction_stays_where_no_load_factor_or_payload_prior_exists(db, world):
+    run, build = world
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    db.execute("UPDATE silver_star.dim_aircraft_type SET body_class='NARROWBODY'")
+    v2(db, "PAX_LF", "CLASS_DISTANCE_DEFAULT", 0.4, body_class="NARROWBODY", distance_band="500-1500")
+    v2(db, "BELLY_KG", "CLASS_DISTANCE_DEFAULT", 1500.0, body_class="NARROWBODY", distance_band="500-1500")
+    reviewed = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=10000.0, gcd=1000.0)  # a reviewed payload prior: its own low, mid, high
+    db.execute("UPDATE silver_star.fact_leg_fuel_estimate SET load_prior_ref='REVIEWED' WHERE leg_key=?", [reviewed])
+    no_lf = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=10000.0, gcd=300.0)  # no prior for this distance band: no load factor
+    db.execute("UPDATE silver_star.fact_leg_fuel_estimate SET load_prior_ref='OPENAP_DIAGNOSTIC' WHERE leg_key=?", [no_lf])
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    got = dict(db.execute("SELECT leg_key, load_source || ':' || fuel_kg_mid FROM silver_star.fact_leg_fuel_load").fetchall())
+    assert got[reviewed] == "DEFAULT_LOAD_FRACTION:10000.0" and got[no_lf] == "DEFAULT_LOAD_FRACTION:10000.0"
+    kinds = dict(db.execute("SELECT leg_key, list_contains(fill_kinds, 'DEFAULT_MASS') FROM silver_star.v_candidate WHERE factor_sk=? AND alloc_rule_sk=1", [PRIMARY]).fetchall())
+    assert kinds[no_lf] is True

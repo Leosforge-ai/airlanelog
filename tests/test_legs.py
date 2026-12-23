@@ -641,3 +641,74 @@ def test_an_altitude_spike_between_distant_ground_readings_creates_no_same_airpo
     spike = [(t, EDDF[0], EDDF[1], 20000) for t in (800, 810, 820)]  # 20 s, ground readings 200 s away on both sides
     with build_day(tmp_path, day_rows(parked, spike)) as db:
         assert db.execute("SELECT count(*) FROM silver_star.fact_flight_leg").fetchone() == (0,)
+
+
+def test_interpolating_the_default_runs_stays_close_to_solving_again_at_the_load_factor():
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    n = 240  # four hours of cruise, climb and descent are not needed for the mass dependence
+    flight = np.array([[0] * n, [60.0] * n, [440.0] * n, [35000.0] * n, [0.0] * n])
+    taxi = np.array([0.0])
+    with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as pool:
+        for code in ("A320", "B738", "A333"):
+            low, mid, high, *_ = pool.submit(fuel.solve, code, flight, taxi).result()
+            for lf in (0.3, 0.55, 0.7, 0.9, 0.97):
+                exact = pool.submit(fuel.solve_at_fraction, code, flight, taxi, lf).result()[0]
+                d = fuel.DEFAULT_LOAD_FRACTION
+                quad = low[0] * (lf - d) * (lf - 1) / d + mid[0] * lf * (lf - 1) / (d * (d - 1)) + high[0] * lf * (lf - d) / (1 - d)
+                assert quad == pytest.approx(exact, rel=0.001), (code, lf)  # within 0.1 percent of the exact solve
+
+
+def test_a_leg_with_an_impossible_speed_at_altitude_gets_no_fuel_estimate(tmp_path):
+    """The signature of spoofed or jammed positions: a steady 54 kt over the ground at 8,000 ft."""
+    root = tmp_path / "local"
+    entries = []
+    for i, slow in enumerate((0, 1, 4, 12)):  # readings out of 20 that claim 54 kt at 30,000 ft
+        rows = [
+            [n * 120, 50.026706 + (51.470748 - 50.026706) * n / 19, 8.55835 + (-0.459909 - 8.55835) * n / 19, 30000,
+             54 if n < slow else 420, 270, 0, 0, {"flight": "DLH123"}, "adsb_icao"]
+            for n in range(20)
+        ]
+        entries.append(trace(icao=f"{i + 1:06x}", timestamp=trace()["timestamp"] - 7200, trace=rows))
+    ingest(DAY, parts(tmp_path, pack(entries)), root)
+    with duckdb.connect() as db:
+        legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
+        result = db.execute(
+            """SELECT f.bad_point_pct, f.fuel_kg_mid, f.fallback_reason FROM silver_star.fact_leg_fuel_estimate f
+               JOIN silver_star.fact_flight_leg USING(leg_key) JOIN silver_star.dim_aircraft_scd2 a USING(aircraft_version_sk) ORDER BY a.icao24"""
+        ).fetchall()
+    assert [r[0] for r in result] == [0, 5, 20, 60]
+    assert result[0][2] is None and result[1][2] is None  # none, and one reading in twenty is repaired like any other bad point
+    assert result[1][1] == pytest.approx(result[0][1], rel=0.05)
+    assert [r[2] for r in result[2:]] == ["IMPLAUSIBLE_SPEED", "IMPLAUSIBLE_SPEED"] and result[2][1] is None and result[3][1] is None
+
+
+def test_a_slow_ground_speed_in_the_approach_below_3000_feet_is_not_flagged():
+    from airlanelog import fuel
+
+    tas = np.array([450.0, 60.0, 54.0, 120.0, 54.0])
+    alt = np.array([35000.0, 2500.0, 3000.0, 3001.0, 3001.0])
+    assert fuel.implausible_speed(tas, alt).tolist() == [False, False, False, False, True]
+    assert fuel.implausible_speed(np.array([0.0, np.nan]), np.array([9000.0, 9000.0])).tolist() == [False, False]  # zero and missing are handled elsewhere
+    # the height counts from a nearby airport: 54 kt at 5,800 ft is a take-off roll at Denver, not at sea level
+    assert fuel.implausible_speed(np.array([54.0, 54.0, 54.0]), np.array([5800.0, 5800.0, 9000.0]), np.array([5431.0, np.nan, 5431.0])).tolist() == [False, True, True]
+
+
+@pytest.mark.parametrize(("elevation", "flagged"), [(364, True), (5431, False)])
+def test_slow_readings_at_a_high_airport_are_the_ground_roll_not_spoofing(tmp_path, elevation, flagged):
+    """Readings at 54 kt and 5,300 ft barometric at the departure airport (as at Denver on 18 December): spoofing only if the airport is low."""
+    airports = tmp_path / "airports.csv"
+    airports.write_text(AIRPORTS.read_text().replace("Frankfurt Main Airport,50.026706,8.55835,364,", f"Frankfurt Main Airport,50.026706,8.55835,{elevation},"))
+    assert f",{elevation}," in airports.read_text()
+    root = tmp_path / "local"
+    rows = [[n * 10, *EDDF, 5300, 54, 270, 0, 0, {"flight": "DLH123"}, "adsb_icao"] for n in range(4)] + [
+        [40 + n * 120, 50.026706 + (51.470748 - 50.026706) * n / 19, 8.55835 + (-0.459909 - 8.55835) * n / 19, 30000, 420, 270, 0, 0, {"flight": "DLH123"}, "adsb_icao"]
+        for n in range(1, 20)
+    ]
+    ingest(DAY, parts(tmp_path, pack([trace(timestamp=trace()["timestamp"] - 7200, trace=rows)])), root)
+    with duckdb.connect() as db:
+        legs.build(db, root, DAY, airports, partial=True, shards=1)
+        (pct, reason), = db.execute("SELECT bad_point_pct, fallback_reason FROM silver_star.fact_leg_fuel_estimate").fetchall()
+    assert (reason == "IMPLAUSIBLE_SPEED") is flagged
+    assert (pct > 5) is flagged
