@@ -391,3 +391,7 @@ The owner verified the primary factor set on 2026-12-23: the lower heating value
 The record sits in `seeds/iso14083_corsia.toml` as structured data (who, when, per constant the value checked, method, sources with document, edition and page or section, caveats) and `iso14083.load_row` sets `is_disaggregation_verified` only when it is complete and matches the constants in use. It is copied into the audit bundle and the disclosure block of every published file.
 This ends the empty Gold of run a8be8715: `gold.v_publishable` requires a verified primary factor. The 18 December day still has to be rebuilt as a restated run and approved again. Caveats published with the record: ISO 14083:2023 not read, other sources give 42.7 to 44.1 MJ per kg (up to about 2 percent on totals), the text of Annex 16 Volume IV not opened. The radiative-forcing columns of this set stay empty (no basis).
 
+
+## Rebuild with load priors (fix/rebuild-load-priors)
+
+`airlanelog rebuild` did not pass the load priors file to the pipeline, so a rebuild would have run every allocation without loads. It now takes `--load-priors` (default `data/reference/loads/load_priors.parquet`), refuses to start when the file is missing (before anything is ingested), passes it to the new run, and its difference report says whether the priors changed against the original run (`load_priors`, by SHA-256 against `inputs.load_priors_sha256` of the audit bundle). Tests cover the missing file from Python and from the command line (nothing is built), an unchanged file and a changed file.
