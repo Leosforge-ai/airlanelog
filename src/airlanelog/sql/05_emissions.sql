@@ -1,8 +1,29 @@
 -- M5. All amounts are kg CO2e from the mid fuel scenario (trip plus taxi). Low and
 -- high stay in the fuel fact for sensitivity. Every figure comes from a factor row
 -- and the fuel fact. Loads are priors or MISSING, never inferred in this file.
+-- The middle fuel estimate at the leg's own load. Only legs fuelled by the OpenAP diagnostic envelope (empty, default fraction,
+-- full) and with a resolved passenger load factor are interpolated; everything else keeps the solver's middle value.
+INSERT INTO silver_star.fact_leg_fuel_load
+SELECT leg_key, calc_run_id, fraction,
+       IF(fraction IS NULL, 'DEFAULT_LOAD_FRACTION', 'RESOLVED_LOAD_FACTOR'),
+       -- Quadratic through the three solver runs (empty, default fraction, full): within 0.03 percent of solving again at the
+       -- fraction, where straight lines between them are off by up to 0.6 percent (METHODOLOGY).
+       IF(fraction IS NULL, fuel_kg_mid,
+          fuel_kg_low * (fraction - __DEFAULT_LOAD_FRACTION__) * (fraction - 1) / __DEFAULT_LOAD_FRACTION__
+          + fuel_kg_mid * fraction * (fraction - 1) / (__DEFAULT_LOAD_FRACTION__ * (__DEFAULT_LOAD_FRACTION__ - 1))
+          + fuel_kg_high * fraction * (fraction - __DEFAULT_LOAD_FRACTION__) / (1 - __DEFAULT_LOAD_FRACTION__))
+FROM (
+    SELECT f.leg_key, f.calc_run_id, f.fuel_kg_low, f.fuel_kg_mid, f.fuel_kg_high,
+           IF(f.fuel_model_code = 'OPENAP' AND f.load_prior_ref = 'OPENAP_DIAGNOSTIC' AND NOT f.is_fallback
+              AND f.fuel_kg_low IS NOT NULL AND f.fuel_kg_mid IS NOT NULL AND f.fuel_kg_high IS NOT NULL AND lp.pax_lf IS NOT NULL,
+              least(1.0, greatest(0.0, lp.pax_lf)), NULL) AS fraction
+    FROM silver_star.fact_leg_fuel_estimate f
+    LEFT JOIN silver_star.fact_leg_load_prior lp ON lp.leg_key = f.leg_key AND lp.calc_run_id = f.calc_run_id
+    WHERE f.calc_run_id = $run
+);
+
 CREATE TEMP TABLE em_base AS
-SELECT f.leg_key, f.fuel_model_code, f.fuel_kg_mid AS fuel_kg, f.is_fallback,
+SELECT f.leg_key, f.fuel_model_code, coalesce(fl.fuel_kg_mid, f.fuel_kg_mid) AS fuel_kg, f.is_fallback,
        CASE WHEN f.fuel_model_code = 'DISTANCE' OR f.is_fallback THEN 'FALLBACK'
             WHEN f.openap_match_mode IN ('EXACT','SYNONYM','SURROGATE') THEN f.openap_match_mode
             ELSE 'FALLBACK' END AS fuel_model_class,
@@ -24,6 +45,7 @@ SELECT f.leg_key, f.fuel_model_code, f.fuel_kg_mid AS fuel_kg, f.is_fallback,
           IF(lp.pax_lf > 0, greatest(1, round(lp.pax_lf * lp.seats)::INTEGER), round(lp.pax_lf * lp.seats)::INTEGER), NULL) AS pax_carried,
        oa.country_iso2 AS origin_country, da.country_iso2 AS dest_country
 FROM silver_star.fact_leg_fuel_estimate f
+LEFT JOIN silver_star.fact_leg_fuel_load fl ON fl.leg_key = f.leg_key AND fl.calc_run_id = f.calc_run_id
 JOIN silver_star.dim_run_manifest m ON m.run_id = f.calc_run_id
 JOIN silver_star.fact_flight_leg l ON l.leg_key = f.leg_key AND l.leg_build_run_id = m.leg_build_run_id
 JOIN silver_star.dim_aircraft_scd2 a USING (aircraft_version_sk)

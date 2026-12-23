@@ -19,7 +19,8 @@ SELECT a.*, m.leg_build_run_id, m.primary_factor_sk, m.approved_disclosure_sk,
        fe.gap_interpolated_pct AS fe_gap_interpolated_pct, fe.bad_point_pct AS fe_bad_point_pct,
        fe.tas_source AS fe_tas_source, fe.mass0_converged AS fe_mass0_converged,
        fe.is_payload_capped AS fe_is_payload_capped, fe.load_prior_ref AS fe_payload_prior_ref,
-       fe.fuel_kg_low AS fe_fuel_kg_low, fe.fuel_kg_mid AS fe_fuel_kg_mid, fe.fuel_kg_high AS fe_fuel_kg_high,
+       fe.fuel_kg_low AS fe_fuel_kg_low, coalesce(fl.fuel_kg_mid, fe.fuel_kg_mid) AS fe_fuel_kg_mid, fe.fuel_kg_high AS fe_fuel_kg_high,
+       fl.load_fraction AS fuel_load_fraction, coalesce(fl.load_source, 'DEFAULT_LOAD_FRACTION') AS fuel_load_source,
        d.disclosure_sk IS NOT NULL AS disclosure_found, d.disclosure_value
 FROM silver_star.fact_leg_emissions_allocation a
 LEFT JOIN silver_star.dim_run_manifest m ON m.run_id = a.calc_run_id
@@ -31,7 +32,8 @@ LEFT JOIN silver_star.dim_allocation_rule r USING (alloc_rule_sk)
 LEFT JOIN silver_star.dim_factor_set f USING (factor_sk)
 LEFT JOIN silver_star.dim_disclosure d USING (disclosure_sk)
 LEFT JOIN silver_star.fact_leg_fuel_estimate fe
-  ON fe.leg_key = a.leg_key AND fe.calc_run_id = a.calc_run_id AND fe.fuel_model_code = a.fuel_model_code;
+  ON fe.leg_key = a.leg_key AND fe.calc_run_id = a.calc_run_id AND fe.fuel_model_code = a.fuel_model_code
+LEFT JOIN silver_star.fact_leg_fuel_load fl ON fl.leg_key = a.leg_key AND fl.calc_run_id = a.calc_run_id;
 
 -- Each kind of filled-in value as a flag (see airlanelog.disclosure, the only list).
 CREATE OR REPLACE VIEW silver_star.v_candidate_flagged AS
@@ -56,6 +58,7 @@ WITH records AS (
     UNION ALL SELECT calc_run_id,'allocation',sha256(to_json(c))
         FROM (SELECT * EXCLUDE(run_status) FROM silver_star.v_candidate) c
     UNION ALL SELECT calc_run_id,'fuel',sha256(to_json(f)) FROM silver_star.fact_leg_fuel_estimate f
+    UNION ALL SELECT calc_run_id,'fuel_load',sha256(to_json(f)) FROM silver_star.fact_leg_fuel_load f
     UNION ALL SELECT calc_run_id,'comparison',sha256(to_json(d)) FROM silver_star.fact_leg_emissions_defra_cmp d
     UNION ALL SELECT calc_run_id,'qa',sha256(to_json(q)) FROM silver_star.fact_pipeline_qa q
     UNION ALL SELECT calc_run_id,'region',sha256(to_json(g)) FROM silver_star.fact_region_gate g
@@ -120,7 +123,7 @@ SELECT c.leg_key, c.aircraft_sk, c.calc_run_id, c.dep_ts_utc,
        c.fuel_quality_grade, c.fuel_rel_uncertainty_pct, c.wtw_low_kg, c.wtw_high_kg, c.fuel_partial_shortfall_pct,
        c.intensity_pkm_rel_uncertainty_pct, c.intensity_tkm_rel_uncertainty_pct,
        c.load_grain, c.load_source, c.load_ref_period, c.load_sample_departures, c.is_default_load, c.seat_basis,
-       c.intensity_null_reason,
+       c.intensity_null_reason, c.fuel_load_source, c.fuel_load_fraction,
        IF(c.origin_source = 'OBSERVED_SNAP' AND c.dest_source = 'OBSERVED_SNAP', 'FULL_LEG', 'OBSERVED_SEGMENT_ONLY')
            AS fuel_track_coverage
 FROM silver_star.v_candidate c
@@ -196,7 +199,7 @@ SELECT leg_key, aircraft_sk, calc_run_id, wtw_no_rf_kg, fuel_model_class, load_b
        load_prior_ref, factor_standard, factor_version, origin_source, dest_source,
        fuel_track_coverage, fill_kinds, fuel_quality_grade, fuel_rel_uncertainty_pct, wtw_low_kg, wtw_high_kg,
        fuel_partial_shortfall_pct, load_grain, load_source, load_ref_period, load_sample_departures, seat_basis,
-       intensity_null_reason, is_disaggregation_verified AS is_factor_verified,
+       intensity_null_reason, fuel_load_source, fuel_load_fraction, is_disaggregation_verified AS is_factor_verified,
        intensity_g_per_pkm AS intensity_g_per_pkm_modelled,
        intensity_g_per_tkm AS intensity_g_per_tkm_modelled,
        intensity_pkm_rel_uncertainty_pct, intensity_tkm_rel_uncertainty_pct

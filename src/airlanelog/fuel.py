@@ -6,6 +6,11 @@ from functools import lru_cache
 
 import numpy as np
 
+# Payload fraction of the payload capacity that the solver uses for its middle estimate when no load factor is known.
+# The low and high estimates are always an empty and a full aircraft. A leg with a resolved passenger load factor gets
+# its middle estimate interpolated between these three runs in the emissions step (05_emissions.sql), see METHODOLOGY.
+DEFAULT_LOAD_FRACTION = 0.8
+
 
 @lru_cache
 def model(code):
@@ -121,7 +126,7 @@ def solve(code, intervals, taxi_seconds, payload=None, reserve=0.0):
         # and default load factor. No inferred passenger or cargo counts.
         capacity = max(0, ac["mtow"] - ac["oew"] - ac["mfc"] * 0.8025)
         payload = np.broadcast_to(
-            np.array([0.0, 0.8, 1.0])[:, None] * capacity, (3, len(starts))
+            np.array([0.0, DEFAULT_LOAD_FRACTION, 1.0])[:, None] * capacity, (3, len(starts))
         )
     results = [
         integrate(flow, starts, dt, tas, alt, vs, ac["oew"] + p + reserve)
@@ -129,6 +134,22 @@ def solve(code, intervals, taxi_seconds, payload=None, reserve=0.0):
     ]
     taxi = taxi_seconds * flow.engine["ff_idl"] * ac["engine"]["number"]
     return np.stack([*(r[0] for r in results), taxi, results[1][1], results[1][2]])
+
+
+def solve_at_fraction(code, intervals, taxi_seconds, fraction, reserve=0.0):
+    """The exact middle estimate at a payload fraction of capacity, the reference for the interpolation of the emissions step.
+
+    The emissions step interpolates between the low, default and high runs instead of solving again (05_emissions.sql);
+    this solves again, and is used to measure the error of that shortcut (METHODOLOGY, load priors).
+    """
+    resolved = model(code)
+    if resolved is None:
+        return None
+    ac = resolved[0].aircraft
+    capacity = max(0, ac["mtow"] - ac["oew"] - ac["mfc"] * 0.8025)
+    starts = np.r_[0, np.flatnonzero(np.diff(intervals[0])) + 1]
+    payload = np.broadcast_to(np.array([0.0, fraction, 1.0])[:, None] * capacity, (3, len(starts)))
+    return solve(code, intervals, taxi_seconds, payload, reserve)[1]
 
 
 def waypoint(lat0, lon0, lat1, lon1, f):

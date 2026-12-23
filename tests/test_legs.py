@@ -641,3 +641,20 @@ def test_an_altitude_spike_between_distant_ground_readings_creates_no_same_airpo
     spike = [(t, EDDF[0], EDDF[1], 20000) for t in (800, 810, 820)]  # 20 s, ground readings 200 s away on both sides
     with build_day(tmp_path, day_rows(parked, spike)) as db:
         assert db.execute("SELECT count(*) FROM silver_star.fact_flight_leg").fetchone() == (0,)
+
+
+def test_interpolating_the_default_runs_stays_close_to_solving_again_at_the_load_factor():
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    n = 240  # four hours of cruise, climb and descent are not needed for the mass dependence
+    flight = np.array([[0] * n, [60.0] * n, [440.0] * n, [35000.0] * n, [0.0] * n])
+    taxi = np.array([0.0])
+    with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as pool:
+        for code in ("A320", "B738", "A333"):
+            low, mid, high, *_ = pool.submit(fuel.solve, code, flight, taxi).result()
+            for lf in (0.3, 0.55, 0.7, 0.9, 0.97):
+                exact = pool.submit(fuel.solve_at_fraction, code, flight, taxi, lf).result()[0]
+                d = fuel.DEFAULT_LOAD_FRACTION
+                quad = low[0] * (lf - d) * (lf - 1) / d + mid[0] * lf * (lf - 1) / (d * (d - 1)) + high[0] * lf * (lf - d) / (1 - d)
+                assert quad == pytest.approx(exact, rel=0.001), (code, lf)  # within 0.1 percent of the exact solve

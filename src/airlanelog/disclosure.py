@@ -80,9 +80,9 @@ KINDS = (
     Kind(
         "DEFAULT_MASS",
         "Aircraft mass assumed",
-        "Take-off mass is not known. The model assumes a typical payload (80 percent of capacity) and no extra reserve fuel. "
+        "Take-off mass is not known and no load factor exists for this flight. The model assumes a typical payload (80 percent of capacity) and no extra reserve fuel. "
         "The range between an empty and a full aircraft is shown as the low and high estimate.",
-        "fe_payload_prior_ref IS NULL OR fe_payload_prior_ref = 'OPENAP_DIAGNOSTIC'",
+        "(fe_payload_prior_ref IS NULL OR fe_payload_prior_ref = 'OPENAP_DIAGNOSTIC') AND fuel_load_source = 'DEFAULT_LOAD_FRACTION'",
     ),
     Kind(
         "UNCONVERGED_OR_CAPPED",
@@ -108,7 +108,8 @@ KINDS = (
     Kind(
         "MODELLED_LOAD",
         "Passengers and cargo are assumed",
-        "Passenger and cargo numbers are typical values, not measurements. Any per-passenger or per-tonne-kilometre figure is modelled.",
+        "Passenger and cargo numbers are typical values, not measurements. Any per-passenger or per-tonne-kilometre figure is modelled. "
+        "Where a passenger load factor exists for the flight, the fuel estimate also uses it as the payload, so the fuel depends on this assumption.",
         "load_basis = 'PRIOR'",
     ),
 )

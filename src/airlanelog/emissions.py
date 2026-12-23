@@ -4,7 +4,7 @@ from uuid import UUID
 
 import duckdb
 
-from . import loadpriors
+from . import fuel, loadpriors
 from .qa import SQL
 from .reference.factor_set import STANDARD_ID_DESNZ
 from .reference.glec import GLEC_STANDARD_ID
@@ -105,6 +105,7 @@ def calculate(
             (SQL / "05_emissions.sql").read_text()
             .replace("__MIN_INTENSITY_KM__", repr(float(rules["min_distance_km"])))
             .replace("__MAX_TRACK_RATIO__", repr(float(rules["max_track_to_gcd_ratio"])))
+            .replace("__DEFAULT_LOAD_FRACTION__", repr(float(fuel.DEFAULT_LOAD_FRACTION)))
         )
         for statement in db.extract_statements(sql):
             db.execute(statement, {k: params[k] for k in statement.named_parameters})
