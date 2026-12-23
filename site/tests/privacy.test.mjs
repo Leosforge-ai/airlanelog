@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { join } from 'node:path'
+import { REPO, SITE, text, walk } from './helpers.mjs'
+
+const sources = () => walk(join(SITE, 'src'), (p) => /\.(ts|tsx|css)$/.test(p)).map((p) => [p, text(p)])
+
+test('the site stores nothing in the browser and sends nothing but reads of its own files', () => {
+  const banned = /localStorage|sessionStorage|document\.cookie|indexedDB|navigator\.sendBeacon|XMLHttpRequest|WebSocket|EventSource|serviceWorker|\.postMessage\(|new Image\(|importScripts/
+  for (const [path, source] of sources()) assert.doesNotMatch(source, banned, path)
+})
+
+test('no source file loads anything from another origin: fetches go to the data base, links to other sites are plain <a> tags', () => {
+  for (const [path, source] of sources()) {
+    for (const m of source.matchAll(/fetch\(([^)]*)\)/g)) assert.match(m[1], /DATA_BASE|`\$\{DATA_BASE\}/, `${path}: ${m[0]}`)
+    assert.doesNotMatch(source, /@import\s+(?:url\()?['"]?https?:|url\(\s*['"]?https?:|<script[^>]*src=|<link[^>]*href=['"]?https?:|<iframe|<img[^>]*src=['"]https?:|from ['"]https?:/, path)
+  }
+  const html = text(join(SITE, 'index.html'))
+  assert.doesNotMatch(html, /https?:\/\/(?!www\.w3\.org)/)
+})
+
+test('the privacy notice lists no third-party host, and the CSP lets the page load from its own origin only', () => {
+  const notice = text(join(SITE, 'src', 'pages', 'Datenschutz.tsx'))
+  assert.match(notice, /export const thirdPartyHosts: string\[\] = \[\]/)
+  const headers = text(join(SITE, 'public', '_headers'))
+  assert.match(headers, /default-src 'self'/)
+  assert.match(headers, /connect-src 'self'/)
+  assert.doesNotMatch(headers, /https?:\/\//)
+  assert.match(text(join(SITE, 'public', 'robots.txt')), /Disallow: \//)
+})
+
+test('the retention periods of the privacy notice are those of the code', () => {
+  const code = text(join(REPO, 'src', 'airlanelog', 'retention.py'))
+  const num = (name) => Number(new RegExp(`${name}\\s*=\\s*(\\d+)`).exec(code)[1])
+  const bronze = num('BRONZE_DEFAULT_DAYS')
+  const silver = num('SILVER_POSITION_DEFAULT_DAYS')
+  const limits = [...code.matchAll(/(\d+)/g)]
+  assert.ok(limits.length)
+  const notice = text(join(SITE, 'src', 'pages', 'Datenschutz.tsx'))
+  assert.match(notice, new RegExp(`spätestens nach ${bronze} Tagen`))
+  assert.match(notice, new RegExp(`Positionen werden ${silver} Tage gespeichert`))
+  assert.match(notice, /höchstens 30 Tage/)
+  assert.match(notice, /nie länger als 90 Tage/)
+  assert.match(notice, new RegExp(`after ${bronze} days at the latest`))
+  assert.match(notice, new RegExp(`kept ${silver} days`))
+  assert.match(code, /BRONZE_DAYS\s*=\s*30/)
+  assert.match(code, /SILVER_POSITION_DAYS\s*=\s*90/)
+})
+
+test('the Impressum takes the operator from the build environment and shows the contact address of the Sealanelog site', () => {
+  const operator = text(join(SITE, 'src', 'operator.tsx'))
+  for (const key of ['NAME', 'CARE_OF', 'STREET', 'CITY']) assert.match(operator, new RegExp(`VITE_OPERATOR_${key}`))
+  assert.match(operator, /contact@leosforge\.xyz/)
+  const impressum = text(join(SITE, 'src', 'pages', 'Impressum.tsx'))
+  assert.match(impressum, /§ 5 DDG/)
+  assert.match(impressum, /operator\.name/)
+  assert.doesNotMatch(impressum + operator, /OpenSky/i)
+})
+
+test('the pages never claim to be open source or mention OpenSky, and say what the licence is', () => {
+  const pages = walk(join(SITE, 'src'), (p) => p.endsWith('.tsx')).map(text).join('\n')
+  assert.doesNotMatch(pages, /OpenSky/i)
+  // "not open source" and "kein Open Source" are the statements wanted; "open sources" means the data sources
+  assert.doesNotMatch(pages, /(?<!not )(?<!kein )open[- ]source(?!s)/i)
+  assert.match(pages, /PolyForm Noncommercial/)
+})
+
+test('no banned wording appears on the site', () => {
+  const pages = walk(join(SITE, 'src'), (p) => /\.tsx?$/.test(p)).map(text).join('\n')
+  for (const phrase of [/carbon[- ]neutral/i, /climate[- ]neutral/i, /green flight/i, /ISO 14083 certified/i]) assert.doesNotMatch(pages, phrase)
+})

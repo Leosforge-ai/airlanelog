@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# generated from the published release by `airlanelog site-data`
+public/data/
+# operator details for the Impressum, never in git (same as Sealanelog)
+.env*.local

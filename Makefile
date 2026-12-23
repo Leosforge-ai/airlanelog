@@ -3,10 +3,28 @@ DATA_DIR ?= data
 PURGE_TODAY ?=
 PURGE = uv run --locked airlanelog purge --data-dir $(DATA_DIR) $(if $(PURGE_TODAY),--today $(PURGE_TODAY))
 
-.PHONY: test purge purge-execute
-test:
+.PHONY: test purge purge-execute site-test site-data site-build site-preview
+test: site-test
 	uv run --locked pytest
 	uv run --locked ruff check
+
+# The public site (site/): its tests and type check. Installs the packages from site/package-lock.json once.
+site/node_modules: site/package-lock.json
+	cd site && npm ci --no-audit --no-fund
+site-test: site/node_modules
+	cd site && npm run typecheck && npm test
+
+# The static data of the site, from the published releases of DATA_DIR (Gold and static files only).
+SITE_DATA_DIR ?= data
+site-data:
+	uv run --locked airlanelog site-data --data-dir $(SITE_DATA_DIR) --out site/public/data
+
+# Build and preview the site locally: `make site-preview SITE_DATA_DIR=data/candidate-2026-12-18`, then open http://127.0.0.1:4173.
+# The operator details of the Impressum come from site/.env.production.local (never in git); without them the preview shows marked placeholders.
+site-build: site-data site/node_modules
+	cd site && VITE_ALLOW_PLACEHOLDER_OPERATOR=$${VITE_ALLOW_PLACEHOLDER_OPERATOR-1} npx vite build
+site-preview: site-build
+	cd site && npx vite preview --host 127.0.0.1 --port 4173 --strictPort
 
 # What the daily purge would delete (a dry run, changes nothing). Prints the partitions and bytes as JSON.
 purge:

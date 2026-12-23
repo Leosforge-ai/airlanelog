@@ -39,6 +39,8 @@ dist/
 
 # Node
 node_modules/
+site/dist/
+site/public/data/
 
 # Data (local scratch, downloads, lake files, databases)
 data/
