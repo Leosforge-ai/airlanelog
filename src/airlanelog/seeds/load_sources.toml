@@ -3,6 +3,9 @@
 version = "m8a-1"
 # Cells need this many departures in the window before they can win a leg (owner decision 2026-12-23).
 min_departures = 20
+# A yearly average load factor below this is not passenger service (cargo carriers with a cabin, positioning, ferry and charter legs), so such a
+# cell is no load-factor prior. T-100 on 2025-10..2026-09: 22 carrier, route and type cells lie under 5% (lowest 0.03%), the next layer applies.
+min_pax_lf = 0.05
 # DESNZ methodology 2026 page 93 assigns flights under 3,700 km to short haul "at a crude level" (the current preferred rule is
 # region based and needs UK context we do not have). Domestic here means both airports in one country, DESNZ means the UK.
 desnz_boundary_km = 3700

@@ -159,6 +159,7 @@ def build_t100(
     min_departures: float,
     source_sha256: str,
     first_sk: int = 1,
+    min_pax_lf: float = 0.05,
 ) -> dict:
     """Insert T-100 priors for the window (YYYY-MM to YYYY-MM, both directions and all months pooled).
 
@@ -216,7 +217,7 @@ def build_t100(
     db.execute("CREATE OR REPLACE TEMP TABLE t100_priors AS SELECT * FROM silver_star.dim_allocation_load_prior_v2 WHERE FALSE")
     for grain, keys, where, group in specs:
         for measure, cfg, expr, also in (
-            ("PAX_LF", 1, "sum(pax) / nullif(sum(seats), 0)", "sum(seats) > 0 AND sum(pax) > 0 AND sum(pax) <= sum(seats) * 1.0"),
+            ("PAX_LF", 1, "sum(pax) / nullif(sum(seats), 0)", f"sum(seats) > 0 AND sum(pax) >= sum(seats) * {float(min_pax_lf)} AND sum(pax) <= sum(seats) * 1.0"),
             ("SEATS", 1, "sum(seats) / sum(deps)", "sum(seats) > 0"),
             ("BELLY_KG", 1, "sum(cargo_kg) / sum(deps)", "TRUE"),
             ("FREIGHTER_KG", 2, "sum(cargo_kg) / sum(deps)", "sum(cargo_kg) > 0"),
@@ -368,7 +369,7 @@ def build_all(db, directory, airlines_dat: bytes) -> dict:
             with zipfile.ZipFile(directory / f["name"]) as z:
                 out.write_bytes(z.read("T_T100_SEGMENT_ALL_CARRIER.csv"))
             csvs.append(out)
-        report["bts_t100"] = build_t100(db, csvs, tuple(t["window"]), iata_to_icao_carrier(airlines_dat), minimum, digest)
+        report["bts_t100"] = build_t100(db, csvs, tuple(t["window"]), iata_to_icao_carrier(airlines_dat), minimum, digest, min_pax_lf=float(seed["min_pax_lf"]))
     (sk,) = db.execute("SELECT coalesce(max(prior_sk), 0) + 1 FROM silver_star.dim_allocation_load_prior_v2").fetchone()
     e = seed["sources"]["eurostat"]
     digest = verify_files(directory / "eurostat", e["files"])
@@ -419,7 +420,7 @@ def load_parquet(db: duckdb.DuckDBPyConnection, path) -> int:
     return db.execute("SELECT count(*) FROM silver_star.dim_allocation_load_prior_v2").fetchone()[0]
 
 
-def measure_errors(db: duckdb.DuckDBPyConnection, min_departures: float = 20.0) -> dict:
+def measure_errors(db: duckdb.DuckDBPyConnection, min_departures: float = 20.0, min_pax_lf: float = 0.05) -> dict:
     """How wrong each layer is against the finest cells, on the T-100 data itself (needs the ``t100`` temp table of build_t100).
 
     A cell is carrier x route x type with both directions and all months of the window pooled. The other layers predict it
@@ -433,7 +434,7 @@ def measure_errors(db: duckdb.DuckDBPyConnection, min_departures: float = 20.0) 
                sum(pax) pax, sum(cargo_kg) cargo, avg(km) km
         FROM t100 WHERE cfg = 1 AND operator_icao IS NOT NULL AND apt_lo IS NOT NULL AND apt_hi IS NOT NULL
         GROUP BY operator_icao, apt_lo, apt_hi, doc8643
-        HAVING sum(deps) >= {min_departures} AND sum(seats) > 0 AND sum(pax) <= sum(seats)"""
+        HAVING sum(deps) >= {min_departures} AND sum(seats) > 0 AND sum(pax) >= sum(seats) * {min_pax_lf} AND sum(pax) <= sum(seats)"""
     )
     out: dict = {}
 

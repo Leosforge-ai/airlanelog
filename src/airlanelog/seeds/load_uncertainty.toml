@@ -2,21 +2,22 @@
 # (python -m airlanelog.loadpriors measure, tests in tests/test_loadpriors.py). Cells are carrier x route x type with 20 or more
 # departures. Each figure is the 68th percentile of the absolute error, in load-factor points, or kilograms of cargo per departure.
 # The month-to-month spread inside a cell stands in for flight-to-flight variation, which T-100 does not publish.
-version = "m8a-1"
+version = "m8b-1"
+# Remeasured after the minimum load factor of 5% (seeds/load_sources.toml) removed 22 cells that were not passenger service.
 
 [lf_sigma_points]
 CARRIER_ROUTE_TYPE = 6.2           # month to month inside a cell (129,404 monthly cells)
-ROUTE = 6.6                        # a route's other carriers predicting a cell (14,632 cells)
-CARRIER_TYPE = 8.3                 # the carrier and type without the cell (16,021 cells)
-CLASS_DISTANCE_DEFAULT = 7.9       # body class and distance band without the cell (16,045 cells)
-DESNZ_HAUL = 9.3                   # the DESNZ short-haul average against cells under 3,700 km, long haul measures 7.2
-COUNTRY = 8.3                      # ASSUMPTION: not measurable, set equal to the carrier and type layer
+ROUTE = 6.5                        # a route's other carriers predicting a cell (14,632 cells)
+CARRIER_TYPE = 8.1                 # the carrier and type without the cell (16,021 cells)
+CLASS_DISTANCE_DEFAULT = 7.8       # body class and distance band without the cell (16,045 cells)
+DESNZ_HAUL = 9.0                   # the DESNZ short-haul average against cells under 3,700 km, long haul measures 7.2
+COUNTRY = 8.1                      # ASSUMPTION: not measurable, set equal to the carrier and type layer
 REVIEWED_TYPE = 10.0               # ASSUMPTION: no data behind a reviewed or observed type prior
-TYPE_ALL_CARRIERS = 7.9            # ASSUMPTION: set equal to the class default
+TYPE_ALL_CARRIERS = 7.8            # ASSUMPTION: set equal to the class default
 
 [cargo_sigma_kg_per_departure]
 CARRIER_ROUTE_TYPE = 14.8          # month to month inside a cell. The median cell carries only 6.2 kg per departure
-CARRIER_TYPE = 64.5
+CARRIER_TYPE = 63.8
 CLASS_DISTANCE_DEFAULT = 78.4
 REVIEWED_TYPE = 0.0                # ASSUMPTION: reviewed priors carry no spread of their own
 TYPE_ALL_CARRIERS = 78.4           # ASSUMPTION: set equal to the class default

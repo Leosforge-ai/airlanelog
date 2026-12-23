@@ -338,7 +338,7 @@ payload assumption and the engine variant. A real validation needs fuel burn rep
 Allocation needs passengers and cargo per leg and no operator publishes them per flight, so they are priors resolved in layers from open statistics
 (owner decision 2026-12-23, [source register](DATA_SOURCES.md#load-priors-bts-t-100-eurostat-statistics-canada-desnz-table-36), table in [DISCLOSURES](DISCLOSURES.md#where-a-passenger-or-cargo-number-comes-from)).
 `airlanelog build-priors` builds them deterministically from the hash-pinned files into one Parquet file, pooling both directions and the trailing 12 months
-(GLEC page 133 asks for load factors averaged over both directions and the year) and requiring 20 departures per cell. The pipeline loads that file, records its
+(GLEC page 133 asks for load factors averaged over both directions and the year) requiring 20 departures per cell and a yearly load factor of at least 5% (below that a cell is cargo, positioning or ferry flying, 22 cells were removed). The pipeline loads that file, records its
 SHA-256 in the run manifest and the audit bundle, resolves one prior per leg and measure (`sql/06_load_priors.sql`) and copies layer, source and period onto every allocation row.
 
 - **Seats.** T-100 seats per departure replace OpenAP's `pax.max` wherever a layer has them. Otherwise OpenAP's maximum is used and flagged: against T-100 it is about 19% too high.
