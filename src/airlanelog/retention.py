@@ -1,7 +1,8 @@
 """Retention purge by partition date. Primary control for the owner's rules.
 
-Bronze: never older than 30 days. Silver positions: never older than 90 days, whether or not a
-Gold snapshot covers them. Silver identity mapping: kept for as long as Gold exists, so it is never
+Bronze: never older than its configured period, at most 30 days. Silver positions: never older than
+their configured period (default 7 days, hard limit 90), whether or not a Gold snapshot covers them.
+Legs, fuel, emissions, the Silver ID-link table and Gold are not positions and are kept. Silver identity mapping: kept for as long as Gold exists, so it is never
 touched here (a blocklist request deletes a mapping through its own process). Gold: no fixed end,
 never touched.
 
@@ -12,7 +13,7 @@ least once a day: between two runs a point can pass N days by up to the run inte
 
 Day workspaces (``work/<day>/workspace.duckdb``) hold Silver legs and aircraft versions. The
 pipeline drops their cleaned positions right after the Parquet copy and rewrites the file, and
-the purge deletes a whole workspace file once its departure day is N days old, and rewrites any
+the purge deletes a whole workspace file once its departure day is as old as the Silver position period, and rewrites any
 younger one that still holds an expired position.
 """
 
@@ -29,16 +30,23 @@ import duckdb
 
 from .errors import SafeError
 
+# Hard upper limits the configuration may never exceed (owner rules).
 BRONZE_DAYS = 30
 SILVER_POSITION_DAYS = 90
+# Defaults. Bronze can be shortened by configuration alone. Silver positions are a working input,
+# not an archive: the stitch needs D-1, D and D+1, a run happens after D+1 is complete (about two
+# days after D), and the rest is margin for a failed or late run to be repeated before its
+# inputs vanish. Seven days gives five days of margin.
+BRONZE_DEFAULT_DAYS = 30
+SILVER_POSITION_DEFAULT_DAYS = 7
 _PART = re.compile(r"^(?:dt|flight_date)=(\d{4}-\d{2}-\d{2})$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 @dataclass(frozen=True)
 class RetentionConfig:
-    bronze_days: int = BRONZE_DAYS
-    silver_position_days: int = SILVER_POSITION_DAYS
+    bronze_days: int = BRONZE_DEFAULT_DAYS
+    silver_position_days: int = SILVER_POSITION_DEFAULT_DAYS
 
     def __post_init__(self):
         # A longer period would break the privacy statement of at most 90 days.
@@ -95,9 +103,11 @@ def compact_database(path: Path) -> None:
                 raise RuntimeError("compaction lost rows")
         db.execute("DETACH new")
         db.execute("DETACH old")
-    for f in (path, path.with_name(path.name + ".wal")):
-        f.unlink(missing_ok=True)
-    new.rename(path)
+    # The old file was closed cleanly, so its WAL holds nothing. Remove it first so it can never be
+    # replayed onto the new file, then swap in one atomic step: a crash leaves the old file or the
+    # new one, never neither.
+    path.with_name(path.name + ".wal").unlink(missing_ok=True)
+    new.replace(path)
 
 
 def drop_workspace_positions(path: Path, cutoff: date | None = None) -> int:

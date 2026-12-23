@@ -3,6 +3,8 @@
   airlanelog run --day 2026-12-18 --data-dir data --airports data/reference/airports.csv \\
       --desnz data/reference/desnz-2026-flat.xlsx --routes data/reference/vrs/routes.csv.gz
   airlanelog run --day 2026-12-18 ... --approval-ref TICKET-123   # publish a run that passed QA
+  airlanelog rebuild --day 2026-12-18 ...      # recalculate a published day as a new run
+  airlanelog check-archives --data-dir data   # HEAD each recorded adsb.lol asset, no downloads
   airlanelog purge --data-dir data             # dry run
   airlanelog purge --data-dir data --execute   # delete expired partitions
 """
@@ -30,6 +32,7 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     run = sub.add_parser("run", help="run one departure day end to end (idempotent, resumable)")
+    rebuild = sub.add_parser("rebuild", help="recalculate a published day from its recorded inputs, as a new run")
     run.add_argument("--day", type=date.fromisoformat, required=True, help="UTC departure day D")
     run.add_argument("--data-dir", type=Path, default=Path("data"))
     run.add_argument("--airports", type=Path, default=Path("data/reference/airports.csv"))
@@ -41,13 +44,28 @@ def main(argv=None) -> int:
     run.add_argument("--approval-ref", help="human approval reference, required to publish a run that passed QA")
     run.add_argument("--restate", action="store_true", help="add a new run beside an already published day")
     run.add_argument("--partial", action="store_true", help="diagnostic: one day only, no neighbours")
+    run.add_argument("--allow-partial-archive", action="store_true", help="keep an adsb.lol archive that looks cut short")
+    check = sub.add_parser("check-archives", help="HEAD every recorded adsb.lol asset and compare sizes, no downloads")
+    check.add_argument("--data-dir", type=Path, default=Path("data"))
+    for name, arg_type, default, help_text in (
+        ("--day", date.fromisoformat, None, "UTC departure day D of the published run"),
+        ("--data-dir", Path, Path("data"), None),
+        ("--airports", Path, Path("data/reference/airports.csv"), None),
+        ("--desnz", Path, Path("data/reference/desnz-2026-flat.xlsx"), None),
+        ("--routes", Path, None, "pinned VRS routes.csv.gz"),
+        ("--glec-pdf", Path, None, "owner GLEC PDF, hashed into the audit bundle"),
+        ("--approval-ref", str, None, "human approval reference to publish the new run"),
+    ):
+        rebuild.add_argument(name, type=arg_type, default=default, help=help_text, required=name == "--day")
+    rebuild.add_argument("--local-parts", nargs=3, action="append", metavar=("DAY", "TAR_AA", "TAR_AB"),
+                         help="read a day from local split archives instead of the release (repeatable)")
 
     purge = sub.add_parser("purge", help="delete expired Bronze (30 d) and Silver position (90 d) partitions")
     purge.add_argument("--data-dir", type=Path, default=Path("data"))
     purge.add_argument("--execute", action="store_true", help="actually delete, the default is a dry run")
     purge.add_argument("--today", type=date.fromisoformat, default=None)
-    purge.add_argument("--bronze-days", type=int, default=30)
-    purge.add_argument("--silver-position-days", type=int, default=90)
+    purge.add_argument("--bronze-days", type=int, default=30, help="at most 30")
+    purge.add_argument("--silver-position-days", type=int, default=7, help="at most 90")
 
     args = parser.parse_args(argv)
     try:
@@ -60,6 +78,25 @@ def main(argv=None) -> int:
                 args.today,
                 config=RetentionConfig(args.bronze_days, args.silver_position_days),
                 dry_run=not args.execute,
+            )
+        elif args.command == "check-archives":
+            from .archive_check import check_archives
+
+            result = check_archives(args.data_dir)
+            print(json.dumps(result, indent=1, sort_keys=True))
+            return 0 if result["ok"] else 1
+        elif args.command == "rebuild":
+            from .pipeline import rebuild_day
+
+            result = rebuild_day(
+                args.day,
+                args.data_dir,
+                airports=args.airports,
+                desnz=args.desnz,
+                routes=args.routes,
+                local_parts=_parts(args.local_parts),
+                approval_ref=args.approval_ref,
+                references={"glec_pdf": args.glec_pdf} if args.glec_pdf else None,
             )
         else:
             from .pipeline import run_day
@@ -74,6 +111,7 @@ def main(argv=None) -> int:
                 approval_ref=args.approval_ref,
                 restate=args.restate,
                 partial=args.partial,
+                allow_partial_archive=args.allow_partial_archive,
                 references={"glec_pdf": args.glec_pdf} if args.glec_pdf else None,
             )
     except SafeError as error:

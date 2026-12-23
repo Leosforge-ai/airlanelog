@@ -298,7 +298,8 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
         "inputs": {
             "bronze_manifests": table(
                 "SELECT day, release_tag, file_sha256, byte_size, source_name, license_id, kept_aircraft, kept_points,"
-                " coverage_hours_present, raw_stream_records_total, bronze_written_records, seeds::VARCHAR AS seeds"
+                " coverage_hours_present, raw_stream_records_total, bronze_written_records, seeds::VARCHAR AS seeds,"
+                " tag_requested, fallback, repository, assets::VARCHAR AS assets, archive_quality::VARCHAR AS archive_quality"
                 " FROM bronze.ingestion_manifest ORDER BY day"
             ),
             "airport_snapshots": table("SELECT sha256, byte_size FROM silver_star.airport_source ORDER BY 1"),
@@ -316,7 +317,16 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
         "row_counts": counts,
         "exports": exported["files"],
         "attribution": attribution(db, run),
+        "how_to_rebuild": (
+            "airlanelog rebuild --day " + day + ": re-ingests the release tags and checks the file_sha256 values "
+            "listed under inputs.bronze_manifests, then recalculates with the current code and reference files "
+            "and reports which seeds, references and code revision differ from this run."
+        ),
     }
+    for m in bundle["inputs"]["bronze_manifests"]:
+        for key in ("assets", "archive_quality", "seeds"):
+            if isinstance(m.get(key), str):
+                m[key] = json.loads(m[key])
     out = root / "audit" / str(run)
     _json(out / "audit_bundle.json", bundle, compare=False)
     text = "# Attribution\n\n" + "\n".join(f"- **{a['id']}** ({a['licence']}): {a['text']}" for a in bundle["attribution"]) + "\n"

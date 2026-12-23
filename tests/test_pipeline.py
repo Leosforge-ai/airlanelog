@@ -191,3 +191,72 @@ def test_a_run_awaiting_approval_keeps_no_positions_in_its_workspace(tmp_path, a
     assert list((tmp_path / "lake/silver/positions").rglob("*.parquet"))  # the positions are in dated Parquet
     # Approval after the compaction still works on the rewritten workspace.
     assert run(tmp_path, archives, approval_ref="TICKET-1")["status"] == "PUBLISHED"
+
+
+def kwargs(archives):
+    return {"airports": AIRPORTS, "desnz": DESNZ, "shards": 1, "local_parts": archives}
+
+
+def test_a_workspace_purged_before_approval_is_rebuilt_from_bronze(tmp_path, archives, monkeypatch):
+    from datetime import date
+
+    from airlanelog import retention
+
+    _verified_with_priors(monkeypatch)
+    lake = tmp_path / "lake"
+    assert run(tmp_path, archives)["status"] == "AWAITING_APPROVAL"
+    # Eight days later the default 7-day Silver period has removed the workspace, Bronze (30 days) is still there.
+    purged = retention.purge(lake, DAY + timedelta(days=8), dry_run=False)
+    assert {p["kind"] for p in purged["partitions"]} >= {"workspace_file", "silver_positions"}
+    assert not (lake / "work" / DAY.isoformat() / "workspace.duckdb").exists()
+    assert len(list((lake / "bronze").iterdir())) == 3 and isinstance(DAY, date)
+    again = run(tmp_path, archives, approval_ref="TICKET-1")
+    assert again["status"] == "PUBLISHED"
+
+
+def test_rebuild_recalculates_an_old_day_from_the_recorded_inputs(tmp_path, archives, monkeypatch):
+    from airlanelog import retention
+
+    _verified_with_priors(monkeypatch)
+    lake = tmp_path / "lake"
+    first = run(tmp_path, archives, approval_ref="TICKET-1")
+    old_files = {str(p): p.read_bytes() for p in (lake / "gold").rglob("run-*.parquet")}
+    # Everything the pipeline needs to recompute has expired: Bronze, positions and the workspace.
+    retention.purge(lake, DAY + timedelta(days=60), dry_run=False)
+    assert not list((lake / "bronze").iterdir()) and not (lake / "work" / DAY.isoformat() / "workspace.duckdb").exists()
+    result = pipeline.rebuild_day(DAY, lake, approval_ref="TICKET-2", **{k: v for k, v in kwargs(archives).items()})
+    assert result["status"] == "PUBLISHED" and result["run_id"] != first["run_id"]
+    assert result["rebuild"] == {"original_run": first["run_id"], "differences": {"code": False, "seeds": [], "reference_files": []}}
+    assert len(list((lake / "bronze").iterdir())) == 3
+    assert all(Path(k).read_bytes() == v for k, v in old_files.items())
+    releases = [json.loads(p.read_text()) for p in (lake / "gold/_releases/dep_date=2026-12-18").iterdir()]
+    assert {r["run_id"]: r["supersedes_run_id"] for r in releases}[result["run_id"]] == first["run_id"]
+    assert "airlanelog rebuild --day 2026-12-18" in json.loads((lake / "audit" / first["run_id"] / "audit_bundle.json").read_text())["how_to_rebuild"]
+
+
+def test_rebuild_refuses_a_different_archive_or_an_unpublished_day(tmp_path, archives, monkeypatch):
+    _verified_with_priors(monkeypatch)
+    lake = tmp_path / "lake"
+    with pytest.raises(ValueError, match="no published run"):
+        pipeline.rebuild_day(DAY, lake, **kwargs(archives))
+    run(tmp_path, archives, approval_ref="TICKET-1")
+    other = dict(archives)
+    folder = tmp_path / "different"
+    folder.mkdir()
+    other[DAY] = tuple(parts(folder, pack([trace(icao="0000ff", t="A320")])))  # a valid but different archive
+    import shutil
+
+    shutil.rmtree(lake / "bronze" / f"dt={DAY.isoformat()}")
+    with pytest.raises(ValueError, match="differs from the original run"):
+        pipeline.rebuild_day(DAY, lake, **kwargs(other))
+
+
+def test_the_rebuild_command_runs_from_the_command_line(tmp_path, archives, monkeypatch, capsys):
+    _verified_with_priors(monkeypatch)
+    lake = tmp_path / "lake"
+    run(tmp_path, archives, approval_ref="TICKET-1")
+    args = ["rebuild", "--day", DAY.isoformat(), "--data-dir", str(lake), "--airports", str(AIRPORTS), "--desnz", str(DESNZ), "--approval-ref", "TICKET-2"]
+    for day, (aa, ab) in archives.items():
+        args += ["--local-parts", day.isoformat(), str(aa), str(ab)]
+    assert cli.main(args) == 0
+    assert json.loads(capsys.readouterr().out)["rebuild"]["differences"]["seeds"] == []

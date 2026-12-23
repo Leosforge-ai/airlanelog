@@ -50,7 +50,8 @@ def load_manifest(db: duckdb.DuckDBPyConnection, path: Path) -> None:
                fetched_at_utc: 'TIMESTAMPTZ', kept_aircraft: 'UBIGINT', kept_points: 'UBIGINT',
                seeds: 'JSON', coverage_hours_present: 'UTINYINT',
                raw_stream_records_total: 'UBIGINT', bronze_written_records: 'UBIGINT',
-               dropped: 'MAP(VARCHAR, UBIGINT)'
+               dropped: 'MAP(VARCHAR, UBIGINT)', tag_requested: 'VARCHAR', fallback: 'VARCHAR',
+               repository: 'VARCHAR', assets: 'JSON', archive_quality: 'JSON'
            })""",
         [str(path)],
     )

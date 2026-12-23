@@ -3,7 +3,6 @@
 import argparse
 import fcntl
 import json
-import re
 import secrets
 from collections import Counter
 from datetime import UTC, date, datetime
@@ -13,14 +12,13 @@ from uuid import uuid4
 
 import polars as pl
 
-from . import __version__, traces
+from . import __version__, releases, traces
 from .archive import BLOCK, DayStream, batches
+from .errors import SafeError
 
 
 def release_parts(tag: str):
-    if not re.fullmatch(r"v\d{4}\.\d{2}\.\d{2}-planes-readsb-prod-\d+", tag):
-        raise ValueError("invalid release tag")
-    day = date.fromisoformat(tag[1:11].replace(".", "-"))
+    day = releases.day_of_tag(tag)  # raises on a tag that is not an adsb.lol day release
     base = (
         f"https://github.com/adsblol/globe_history_{day.year}/releases/download/{tag}"
     )
@@ -35,7 +33,7 @@ def aircraft_index(silver):
     return index
 
 
-def write_day(stage, silver, parts, day, tag):
+def write_day(stage, silver, parts, day, tag, meta=None, enforce=False, held=()):
     index = aircraft_index(silver)
     assigned = set(index.values())
     additions = []
@@ -73,6 +71,20 @@ def write_day(stage, silver, parts, day, tag):
         raise ValueError("no trace members")
     if total != kept + sum(drops.values()):
         raise RuntimeError("trace counts do not reconcile")
+    meta = meta or {}
+    quality = releases.quality(stream.size, len(stream.folders), list(held))
+    if enforce and not quality["ok"]:
+        raise SafeError("the archive looks partial (" + ", ".join(quality["reasons"]) + "), use --allow-partial-archive to keep it")
+    announced = {a["name"]: a for a in meta.get("assets", [])}
+    assets = []
+    for part in stream.assets:
+        known = announced.get(part["name"], {})
+        if known.get("github_sha256") and known["github_sha256"] != part["sha256"]:
+            raise SafeError("a downloaded part does not match the digest GitHub publishes")
+        if known.get("size") and known["size"] != part["size"]:
+            raise SafeError("a downloaded part has another size than the release lists")
+        assets.append({**part, "github_sha256": known.get("github_sha256"),
+                       "url": str(known["url"]) if known.get("url") else None})
     manifest = {
         "run_id": run_id,
         "code_version": __version__,
@@ -80,6 +92,11 @@ def write_day(stage, silver, parts, day, tag):
         "seeds": {"types": traces.TYPE_REF, "designators": traces.DESIGNATOR_REF},
         "day": day.isoformat(),
         "release_tag": tag,
+        "tag_requested": meta.get("tag_requested", tag),
+        "fallback": meta.get("fallback"),
+        "repository": meta.get("repository"),
+        "assets": assets,
+        "archive_quality": quality,
         "source_name": "adsb.lol",
         "license_id": "ODbL-1.0",
         "file_sha256": stream.digest.hexdigest(),
@@ -108,7 +125,17 @@ def write_day(stage, silver, parts, day, tag):
     return manifest
 
 
-def ingest(day: date, parts, root=Path("data"), tag="local"):
+def _durable_copy(root: Path, manifest: dict) -> None:
+    """Keep the day manifest after Bronze expires: it says what to re-download and how to check it."""
+    target = root / "manifests" / "ingest" / f"dt={manifest['day']}.json"
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_suffix(".tmp")
+        tmp.write_text(json.dumps(manifest, indent=2) + "\n")
+        tmp.rename(target)
+
+
+def ingest(day: date, parts, root=Path("data"), tag="local", *, meta=None, enforce_quality=False):
     """Return the existing run for a published day. Never append or overwrite."""
     if tag != "local" and release_parts(tag)[0] != day:
         raise ValueError("tag date mismatch")
@@ -133,6 +160,7 @@ def ingest(day: date, parts, root=Path("data"), tag="local"):
                         pass
                     if stream.digest.hexdigest() != existing["file_sha256"]:
                         raise ValueError("published day has different input bytes")
+            _durable_copy(root, existing)
             return existing
         silver = root / "silver" / "aircraft"
         silver.mkdir(parents=True, exist_ok=True)
@@ -140,9 +168,27 @@ def ingest(day: date, parts, root=Path("data"), tag="local"):
         with TemporaryDirectory(dir=root) as tmp:
             stage = Path(tmp) / "points"
             stage.mkdir()
-            manifest = write_day(stage, silver, parts, day, tag)
+            manifest = write_day(stage, silver, parts, day, tag, meta, enforce_quality, releases.held_sizes(root))
             stage.rename(target)
+            _durable_copy(root, manifest)
             return manifest
+
+
+def ingest_release(day: date, root=Path("data"), *, allow_partial=False, resolve=releases.resolve_release):
+    """Ingest a day from adsb.lol: prod-0, then prod-0tmp, then staging-0, all recorded.
+
+    A day already in Bronze is returned without any network access. A day whose archive looks
+    cut short (too small, trace folders missing) is refused unless ``allow_partial``.
+    """
+    root = Path(root)
+    existing = root / "bronze" / f"dt={day.isoformat()}" / "_manifest.json"
+    if existing.exists():
+        manifest = json.loads(existing.read_text())
+        _durable_copy(root, manifest)
+        return manifest
+    found = resolve(day)
+    urls = [a["url"] for a in found["assets"]]
+    return ingest(day, urls, root, found["tag_used"], meta=found, enforce_quality=not allow_partial)
 
 
 def main():

@@ -168,10 +168,12 @@ CREATE TABLE IF NOT EXISTS silver_star.fact_pipeline_qa (
 CREATE SCHEMA IF NOT EXISTS control;
 CREATE OR REPLACE VIEW control.retention_policy AS
 SELECT 30::INTEGER AS bronze_partition_days,
+       30::INTEGER AS bronze_partition_max_days,
        48::INTEGER AS hot_buffer_hours_if_enabled,
-       90::INTEGER AS silver_position_days,
+       7::INTEGER AS silver_position_days,
+       90::INTEGER AS silver_position_max_days,
        FALSE AS silver_snapshot_guard,
-       'HARD_90_DAYS' AS silver_hard_cap_policy,
+       'HARD_MAX_90_DAYS' AS silver_hard_cap_policy,
        'WHILE_GOLD_EXISTS' AS silver_identity_mapping_policy,
        TRUE AS blocklist_removal_deletes_mapping,
        NULL::INTEGER AS gold_retention_days, -- no fixed end
@@ -319,3 +321,10 @@ CREATE TABLE IF NOT EXISTS silver_star.run_approval (
     calc_run_id UUID PRIMARY KEY, approval_ref VARCHAR NOT NULL CHECK (length(trim(approval_ref)) > 0),
     approved_by VARCHAR NOT NULL, approved_at TIMESTAMPTZ NOT NULL
 );
+
+-- Per-asset provenance of the adsb.lol archive of a day (tag used, fallback, parts with our SHA-256).
+ALTER TABLE bronze.ingestion_manifest ADD COLUMN IF NOT EXISTS tag_requested VARCHAR;
+ALTER TABLE bronze.ingestion_manifest ADD COLUMN IF NOT EXISTS fallback VARCHAR;
+ALTER TABLE bronze.ingestion_manifest ADD COLUMN IF NOT EXISTS repository VARCHAR;
+ALTER TABLE bronze.ingestion_manifest ADD COLUMN IF NOT EXISTS assets JSON;
+ALTER TABLE bronze.ingestion_manifest ADD COLUMN IF NOT EXISTS archive_quality JSON;

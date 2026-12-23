@@ -11,6 +11,8 @@ from airlanelog.qa import apply_schema
 from airlanelog.retention import RetentionConfig, purge
 
 TODAY = date(2027, 3, 1)
+# The owner limits: the most the configuration may ever allow. Tests of the mechanism use them.
+LIMITS = RetentionConfig(bronze_days=30, silver_position_days=90)
 
 
 def part(root, kind, d, name="part-0.parquet"):
@@ -49,7 +51,7 @@ def test_dry_run_is_the_default_and_deletes_nothing(lake):
 
 
 def test_bronze_30_and_silver_positions_90_days_by_partition_date(lake):
-    result = purge(lake, TODAY, dry_run=False)
+    result = purge(lake, TODAY, config=LIMITS, dry_run=False)
     # A partition holds points from 00:00 of its date, so the one aged exactly N days goes too:
     # nothing left is as old as N days when the purge finishes.
     assert names(lake, "bronze") == [f"dt={(TODAY - timedelta(days=29)).isoformat()}"]
@@ -173,19 +175,19 @@ def test_purge_removes_old_workspaces_and_rewrites_young_ones(tmp_path):
     root = tmp_path / "lake"
     old = workspace(root, TODAY - timedelta(days=90), [3])  # a run left at AWAITING_APPROVAL
     young = workspace(root, TODAY - timedelta(days=10), [95, 2])
-    dry = purge(root, TODAY)
+    dry = purge(root, TODAY, config=LIMITS)
     assert {p["kind"] for p in dry["partitions"]} == {"workspace_file", "workspace_positions"}
     assert old.exists()
     values = samples(young, TODAY - timedelta(days=90))
     with duckdb.connect(str(young), read_only=True) as db:
         assert db.execute("SELECT count(*) FROM silver_stg.track_points_clean").fetchone() == (40000,)
     assert on_disk(young, values) == len(values) > 0
-    purge(root, TODAY, dry_run=False)
+    purge(root, TODAY, config=LIMITS, dry_run=False)
     assert on_disk(young, values) == 0
     assert not old.exists() and (old.parent / "state.json").exists()
     with duckdb.connect(str(young), read_only=True) as db:
         assert db.execute("SELECT count(*) FROM silver_stg.track_points_clean").fetchone() == (20000,)
-    assert purge(root, TODAY, dry_run=False)["partitions"] == []
+    assert purge(root, TODAY, config=LIMITS, dry_run=False)["partitions"] == []
 
 
 def test_a_workspace_in_use_is_skipped_not_fatal(tmp_path):
@@ -193,7 +195,7 @@ def test_a_workspace_in_use_is_skipped_not_fatal(tmp_path):
     busy = workspace(root, TODAY - timedelta(days=10), [95])
     part(root, "bronze", TODAY - timedelta(days=40))
     with duckdb.connect(str(busy)):
-        result = purge(root, TODAY, dry_run=False)
+        result = purge(root, TODAY, config=LIMITS, dry_run=False)
     assert result["skipped"] and result["skipped"][0]["path"].endswith("workspace.duckdb")
     assert names(root, "bronze") == []  # everything else still ran
 
@@ -230,4 +232,58 @@ def test_policy_view_and_constants_agree():
         row = db.execute(
             "SELECT bronze_partition_days, silver_position_days, gold_retention_days FROM control.retention_policy"
         ).fetchone()
-    assert row == (retention.BRONZE_DAYS, retention.SILVER_POSITION_DAYS, None)
+    assert row == (retention.BRONZE_DEFAULT_DAYS, retention.SILVER_POSITION_DEFAULT_DAYS, None)
+    with duckdb.connect() as db:
+        apply_schema(db)
+        assert db.execute(
+            "SELECT bronze_partition_max_days, silver_position_max_days FROM control.retention_policy"
+        ).fetchone() == (retention.BRONZE_DAYS, retention.SILVER_POSITION_DAYS)
+
+
+def test_defaults_are_30_days_for_bronze_and_7_for_silver_positions_with_90_as_the_cap(lake):
+    config = RetentionConfig()
+    assert (config.bronze_days, config.silver_position_days) == (30, 7)
+    purge(lake, TODAY, dry_run=False)
+    assert names(lake, "silver/positions") == []  # every synthetic partition is at least 29 days old
+    assert names(lake, "bronze") == [f"dt={(TODAY - timedelta(days=29)).isoformat()}"]
+
+
+def test_silver_default_boundary_at_seven_days(tmp_path):
+    root = tmp_path / "lake"
+    for age in (5, 6, 7, 8):
+        part(root, "silver", TODAY - timedelta(days=age))
+    purge(root, TODAY, dry_run=False)
+    assert names(root, "silver/positions") == sorted(
+        f"flight_date={(TODAY - timedelta(days=a)).isoformat()}" for a in (5, 6)
+    )
+
+
+def test_both_periods_can_be_shortened_without_code_changes_but_not_lengthened():
+    assert RetentionConfig(bronze_days=3, silver_position_days=2).bronze_days == 3
+    for bad in ({"bronze_days": 31}, {"silver_position_days": 91}):
+        with pytest.raises(ValueError, match="retention must be"):
+            RetentionConfig(**bad)
+
+
+def test_the_compaction_swap_is_atomic(tmp_path, monkeypatch):
+    path = workspace(tmp_path, TODAY - timedelta(days=5), [100, 1])
+    original = path.read_bytes()
+    real = type(path).replace
+
+    def failing(self, target):
+        if self.name.endswith(".compact"):
+            raise OSError("simulated crash during the swap")
+        return real(self, target)
+
+    monkeypatch.setattr(type(path), "replace", failing)
+    with pytest.raises(OSError, match="simulated"):
+        retention.compact_database(path)
+    # The old file is untouched and still opens with all its rows. Only the finished copy is left over.
+    assert path.read_bytes() == original
+    with duckdb.connect(str(path), read_only=True) as db:
+        assert db.execute("SELECT count(*) FROM silver_stg.track_points_clean").fetchone() == (40000,)
+    monkeypatch.undo()
+    retention.compact_database(path)  # a retry replaces the leftover copy and swaps
+    assert not list(path.parent.glob("*.compact*"))
+    with duckdb.connect(str(path), read_only=True) as db:
+        assert db.execute("SELECT count(*) FROM silver_stg.track_points_clean").fetchone() == (40000,)
