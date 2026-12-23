@@ -266,3 +266,63 @@ def apply(db, path, *, params=None, record=True):
                  json.dumps(base, sort_keys=True)],
             )
     return len(updates), digest
+
+
+def calibrate(db, path, cross_track_km, bearing_deg, params=None):
+    """Hold-out precision for each mode over a grid of thresholds, on the temp table ``work``.
+
+    This is the only code that reproduces the choice of the thresholds in ``seeds/route_inference.toml``: every
+    cross-track distance (km) and bearing difference (degrees) of the grid is tried, each pair gives tested, accepted
+    and correct counts per mode, and each setting is the tightest grid point that keeps coverage within about one
+    point of the loosest one. Run it on a built day workspace (``python -m airlanelog.routeinfer calibrate``).
+    Returns (rows, base), rows being dicts of mode, xt, brg, tested, accepted, correct.
+    """
+    from .reference.routes import load_params, load_routes
+
+    params = params or load_params()
+    routes, _ = load_routes(path, params["table"]["sha256"])
+    coords, _ = _airports(db)
+    rows = [
+        ((f or "").strip().upper(), o, d, (x, y), (u, v))
+        for f, x, y, u, v, o, d in db.execute(
+            "SELECT flight, x, y, u, v, origin_icao, dest_icao FROM work"
+        ).fetchall()
+    ]
+    out, base = [], None
+    for xt in cross_track_km:
+        for brg in bearing_deg:
+            trial = {
+                "modes": {
+                    m: {"enabled": True, "max_cross_track_km": xt, "max_bearing_diff_deg": brg}
+                    for m in MODES
+                },
+                "geometry": params["geometry"],
+            }
+            measured, base = evaluate(rows, routes, coords, trial)
+            for mode, c in measured.items():
+                out.append({"mode": mode, "xt": xt, "brg": brg, **{k: c[k] for k in ("tested", "accepted", "correct")}})
+    return out, base
+
+
+def main(argv=None) -> int:
+    """``python -m airlanelog.routeinfer calibrate --workspace W.duckdb --routes routes.csv.gz``: print the threshold grid as JSON."""
+    import argparse
+    import sys
+
+    import duckdb
+
+    parser = argparse.ArgumentParser(prog="python -m airlanelog.routeinfer", description=main.__doc__)
+    parser.add_argument("command", choices=["calibrate"])
+    parser.add_argument("--workspace", required=True, help="day workspace.duckdb of a built run (opened read only, needs its work table)")
+    parser.add_argument("--routes", required=True)
+    parser.add_argument("--cross-track-km", nargs="+", type=float, default=[25, 50, 100, 200, 500])
+    parser.add_argument("--bearing-deg", nargs="+", type=float, default=[10, 20, 30, 45, 60])
+    args = parser.parse_args(argv)
+    with duckdb.connect(args.workspace, read_only=True) as db:
+        rows, base = calibrate(db, args.routes, args.cross_track_km, args.bearing_deg)
+    json.dump({"grid": rows, "base": base}, sys.stdout, indent=1, sort_keys=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

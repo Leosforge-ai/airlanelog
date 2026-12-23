@@ -254,7 +254,7 @@ them and compare, on the 2026-12-18 window (21,890 such legs, 20,541 with a tabl
 Callsign alone gives the exact observed pair on 16,432 (80.0%, against 48% on the earlier
 sample, which had many fragmented legs). With the geometry checks, over a grid of
 cross-track 25 to 500 km and bearing 10 to 60 degrees, precision stayed between 95% and 99%
-while coverage rose from 78% to 84%. The chosen settings are in `seeds/route_inference.toml`:
+while coverage rose from 78% to 84% (reproduce the grid with `python -m airlanelog.routeinfer calibrate --workspace <day workspace> --routes <routes.csv.gz>`, which runs `routeinfer.calibrate`). The chosen settings are in `seeds/route_inference.toml`:
 cross-track 50 km and 30 degrees for one observed end (precision 98.4% origin, 98.8%
 destination), 25 km and 30 degrees for neither end (97.9%). The sample favours complete
 tracks. Legs whose airport is missing start or end mid-flight, so the precision there may be

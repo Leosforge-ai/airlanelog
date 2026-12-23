@@ -2,12 +2,11 @@
 
 AirLaneLog aims to estimate fuel and emissions for commercial aviation from
 ADS-B tracks, with separate passenger, belly freight and freighter outputs.
-M1 ingests one day of commercial tracks with a commercial admission filter.
-M2 adds DuckDB schema contracts, Gold views and 14 SQL checks. M3 adds the
-reference loaders (OurAirports, OpenFlights designators, DESNZ factors,
-curated type list and a type-level registry). M4 adds Silver reconstruction and diagnostic fuel estimates.
-Emissions and publication remain planned. The complete QA suite
-currently runs on synthetic data.
+The pipeline (`airlanelog run --day D`) ingests a day with a commercial admission filter, rebuilds legs and fuel with OpenAP,
+infers missing airports from a callsign route table, resolves passenger and cargo loads in layers from open statistics,
+allocates emissions, runs 14 QA gates and, only after a human approval reference, publishes Gold Parquet, static website files and an audit bundle.
+Every filled-in value is flagged and disclosed (see [DISCLOSURES](docs/DISCLOSURES.md)). M0 to M8a are built and merged; the cloud
+mirror and the public site (M8) are planned, and no release has been approved yet. The test suite runs on synthetic data.
 
 ## Local checks
 

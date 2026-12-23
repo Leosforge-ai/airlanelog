@@ -16,6 +16,7 @@ retrieved = "2026-12-22"
 # DEST_OBSERVED 98.8%, NEITHER_OBSERVED 97.9%. Each setting is the tightest grid point that
 # keeps coverage within about one point of the loosest one. The sample is biased towards
 # complete tracks, so real precision on legs with missing airports is not known.
+# Reproduce the grid with `python -m airlanelog.routeinfer calibrate` (routeinfer.calibrate) on a built day workspace.
 # One block per evidence mode. A mode with enabled = false infers nothing.
 [modes.ORIGIN_OBSERVED]
 enabled = true

@@ -17,8 +17,8 @@ Read this file in full before editing code, running queries, or reviewing branch
 
 ## 2. Local execution and review
 
-- Codex implements complex changes. DeepSeek implements simpler changes with code and synthetic fixtures only. Never give DeepSeek protected information, personal data, credentials or real data.
-- Claude reviews every milestone branch. Require approval of the final revision and passing local tests before merge. No pull requests. Put `Implemented-by:`, `Reviewed-by:` and `Deterministic-Tests-Passed:` trailers in the local merge commit as specified in ROSTER.md.
+- Claude Sonnet implements the coding (owner decision of 2026-12-22, taken over from Codex, which stays unused until the owner says otherwise). DeepSeek may implement only simple changes, with code and synthetic fixtures only. Never give DeepSeek protected information, personal data, credentials or real data.
+- A separate Claude worker reviews every milestone branch, never the one that implemented it. Require approval of the final revision and passing local tests before merge. No pull requests. Put `Implemented-by:`, `Reviewed-by:` and `Deterministic-Tests-Passed:` trailers in the local merge commit as specified in ROSTER.md.
 - Follow the trace allowlist in docs/ARCHITECTURE.md. Never store raw days or read or store `ownOp` or `desc`. Restrict `icao24` and registration to Silver. Use independent `aircraft_sk` and `leg_key` surrogates in Gold and audit exports. Keep natural keys and their hashes in Silver.
 
 ## 3. Technical Coding Standards

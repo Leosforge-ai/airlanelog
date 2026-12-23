@@ -57,6 +57,8 @@ space for staging, spill, reference data and retained run versions.
 
 The [DuckDB settings](../sql/01_schema.sql) in `control.retention_policy` record the periods below, and `airlanelog purge` enforces them (see the Retention paragraph of the pipeline section below).
 
+The original defaults (Bronze, a hot buffer, Silver positions and Gold snapshots) came from the sibling project Sealanelog at revision `25a4066`, whose evidence is not repeated here. AirLaneLog's own decisions below replace them.
+
 | Data | AirLaneLog setting |
 | --- | --- |
 | Filtered Bronze positions | A working input only (owner decision 2026-12-23): deleted as soon as the runs of the previous day, the day and the next day are verified, and never older than its configured period (7 days by default, 30 days at most). A partition dated on or before UTC today minus the period is deleted. |
