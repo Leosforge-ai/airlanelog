@@ -10,6 +10,7 @@ The texts are meant to be rendered by a site next to the values they qualify.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 
 from .errors import SafeError
@@ -89,6 +90,21 @@ KINDS = (
         "fe_mass0_converged IS NOT TRUE OR fe_is_payload_capped IS NOT FALSE",
     ),
     Kind(
+        "ASSUMED_SEATS",
+        "Seat count is an assumed figure",
+        "No reported seats per flight exist for this aircraft type and operator. The seat count is the maximum from the aircraft model library "
+        "(more than most cabins hold), a US average for the type used outside the United States, or an average for the aircraft class. "
+        "Passenger numbers and per-passenger figures can be off.",
+        "seat_basis IN ('OPENAP_MAX', 'BTS_T100:TYPE_ALL_CARRIERS_NON_US', 'BTS_T100:CLASS_DISTANCE_DEFAULT')",
+    ),
+    Kind(
+        "DEFAULT_LOAD",
+        "Load comes from an average, not from this operator or route",
+        "No published load figure exists for this operator or route. The passenger load factor, cargo or payload is an average for the aircraft "
+        "class and distance (or a national average). Per-passenger and per-tonne figures built on it are defaults.",
+        "is_default_load",
+    ),
+    Kind(
         "MODELLED_LOAD",
         "Passengers and cargo are assumed",
         "Passenger and cargo numbers are typical values, not measurements. Any per-passenger or per-tonne-kilometre figure is modelled.",
@@ -117,6 +133,24 @@ UNCERTAINTY_TEXT = (
     ),
     "The quality grade says what was filled in. It is not a measured accuracy.",
 )
+
+
+def intensity_text() -> list[str]:
+    """What the intensity columns show and when they stay empty, with the numbers of seeds/intensity.toml."""
+    from .emissions import intensity_rules
+
+    r = intensity_rules()
+    return [
+        (
+            "Per-passenger and per-tonne figures of one flight are shown only when the flight has a transport distance. "
+            "intensity_null_reason says why one is empty: SAME_AIRPORT (the flight ends where it began), "
+            f"BELOW_MIN_DISTANCE (first to last position under {r['min_distance_km']:g} km), "
+            f"NOT_POINT_TO_POINT (the track is more than {r['max_track_to_gcd_ratio']:g} times the straight line, as after a hold or an air return) "
+            "and OBSERVED_SEGMENT_ONLY (an airport of the flight was not observed)."
+        ),
+        "Such a flight keeps its fuel and emissions in every total in kilograms. It adds nothing to a per-passenger-km or per-tonne-km total.",
+        f"A value above {r['limit_g_per_tkm']:g} g per tonne-km or {r['limit_g_per_pkm']:g} g per passenger-km stops the release.",
+    ]
 
 
 def fill_kinds_sql(prefix: str = "") -> str:
@@ -151,10 +185,31 @@ def block(db, run_id) -> dict:
             [run_id],
         ).fetchall()
     )
+    notes = []
+    sources = []
+    for day, tag, requested, fallback, quality in db.execute(
+        "SELECT day, release_tag, tag_requested, fallback, archive_quality::VARCHAR FROM bronze.ingestion_manifest ORDER BY day"
+    ).fetchall():
+        sources.append({"day": str(day), "release_tag": tag, "tag_requested": requested, "fallback": fallback})
+        if fallback:
+            notes.append(
+                f"The raw flight data of {day} comes from the adsb.lol {fallback} release ({tag}) because the usual production release "
+                f"({requested}) was not available or looked incomplete."
+            )
+        if quality:
+            q = json.loads(quality)
+            if q.get("ok") is False:
+                notes.append(
+                    f"The raw archive of {day} looked cut short ({', '.join(q.get('reasons', []))}) and was kept on request. "
+                    "Flights of that day may be missing."
+                )
     return {
-        "version": "m7b-2",
+        "version": "m8b-1",
+        "sources": sources,
+        "source_notes": notes,
         "legs": legs,
         "general": list(GENERAL_TEXT),
+        "intensity_rules": intensity_text(),
         "uncertainty": {
             "text": list(UNCERTAINTY_TEXT),
             "grades": [
@@ -177,7 +232,20 @@ def block(db, run_id) -> dict:
 
 # Required flags per kind of derived column. A view without leg_key is an aggregate.
 _AIRPORT = ("origin_airport_sk", "dest_airport_sk", "origin_icao", "dest_icao")
-_FUEL_DERIVED = ("wtw_no_rf_kg", "wtw_full_leg_kg", "wtw_observed_segment_only_kg", "defra_wtw_no_rf_kg")
+_FUEL_DERIVED = (
+    "wtw_no_rf_kg",
+    "wtw_full_leg_kg",
+    "wtw_observed_segment_only_kg",
+    "defra_wtw_no_rf_kg",
+    "total_kg",
+    "ttw_no_rf_kg",
+    "wtt_no_rf_kg",
+    "ttw_with_rf_kg",
+    "wtt_with_rf_kg",
+    "ttw_co2_kg",
+)
+# Amounts split by an assumed load: they need the load flags as well as the fuel flags.
+_LOAD_DERIVED = ("pax_kg", "belly_kg", "freight_tkm", "pax_km", "pax_carried", "cargo_kg")
 
 
 def verify_gold(db) -> list[str]:
@@ -201,12 +269,30 @@ def verify_gold(db) -> list[str]:
 
         if cols & set(_AIRPORT):
             need("airport shown", ("origin_source", "dest_source") if leg_level else ("pct_fill_inferred_airport",))
+        if cols & set(_LOAD_DERIVED):
+            need("load-derived value shown", ("load_basis",) if leg_level else ("pct_fill_modelled_load",))
+            need("load-derived value shown", ("fill_kinds",) if leg_level else ("pct_fill_default_mass",))
         if cols & set(_FUEL_DERIVED):
             need("fuel-derived value shown", ("fill_kinds", "fuel_track_coverage") if leg_level else (*pct, "legs_observed_segment_only"))
         if any(c.startswith("intensity_") for c in cols):
-            need("intensity shown", ("load_basis",) if leg_level else ("pct_fill_modelled_load",))
+            need("intensity shown", ("load_basis", "intensity_null_reason") if leg_level else ("pct_fill_modelled_load",))
+            problems.extend(_extreme_intensities(db, view, cols))
         if cols & {"wtw_low_kg", "wtw_high_kg", "wtw_full_leg_low_kg", "wtw_full_leg_high_kg", "fuel_rel_uncertainty_pct"}:
             need("uncertainty shown", ("fuel_quality_grade",) if leg_level else ("pct_grade_a", "pct_grade_b", "pct_grade_c", "pct_grade_d"))
+    return problems
+
+
+def _extreme_intensities(db, view: str, cols: set[str]) -> list[str]:
+    """No Gold view may show an intensity above the plausibility limits, whatever its flags say."""
+    from .emissions import intensity_rules
+
+    rules = intensity_rules()
+    problems = []
+    for col in sorted(c for c in cols if c.startswith("intensity_g_per_")):
+        limit = rules["limit_g_per_pkm"] if "pkm" in col else rules["limit_g_per_tkm"]
+        (n,) = db.execute(f"SELECT count(*) FROM gold.{view} WHERE {col} > ? OR {col} < 0", [limit]).fetchone()
+        if n:
+            problems.append(f"gold.{view}: {n} rows with {col} above {limit:g} or negative")
     return problems
 
 

@@ -168,10 +168,10 @@ def export_gold(db, root: Path, run_id) -> dict:
 
 def attribution(db, run: UUID) -> list[dict]:
     data = tomllib.loads(files("airlanelog").joinpath("seeds", "attribution.toml").read_text())
-    route, glec = db.execute(
-        "SELECT route_table_sha256, glec_source_sha256 FROM silver_star.dim_run_manifest WHERE run_id=?", [run]
+    route, glec, priors = db.execute(
+        "SELECT route_table_sha256, glec_source_sha256, load_priors_sha256 FROM silver_star.dim_run_manifest WHERE run_id=?", [run]
     ).fetchone()
-    used = {"route_table": route is not None, "glec": glec is not None}
+    used = {"route_table": route is not None, "glec": glec is not None, "load_priors": priors is not None}
     return [
         {k: s[k] for k in ("id", "licence", "text")}
         for s in data["sources"]
@@ -315,6 +315,7 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
             "airport_snapshots": table("SELECT sha256, byte_size FROM silver_star.airport_source ORDER BY 1"),
             "route_table_sha256": manifest_row.get("route_table_sha256"),
             "glec_source_sha256": manifest_row.get("glec_source_sha256"),
+            "load_priors_sha256": manifest_row.get("load_priors_sha256"),
             "reference_files": reference,
             "seed_digests": _seed_digests(),
         },

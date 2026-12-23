@@ -80,4 +80,22 @@ DESNZ passenger factors are not loaded yet.
 4. **Fuel uncertainty**: confirm the band definition (envelope, root-sum-square of four components, independence assumed), the grade rules, and the load-factor sigma of 10 points (an assumption).
 5. **Model error**: the OpenAP model's own error is unknown. A validation needs measured fuel of known flights from an operator or a regulator. Decide whether to pursue it.
 6. **Wind**: ground speed is used for about 81% of points. Wind data (for example ERA5, terms not yet read) would remove this error source.
-7. **Thin measurements**: the airspeed effect rests on 44 legs and the model swap on 17 pairs of one day. Repeat on more days before relying on the numbers.
+7. **Thin measurements**: the airspeed effect rests on 44 legs and the model swap on 14 pairs of one day (regional on a single pair). Repeat on more days before relying on the numbers.
+
+## M8a additions
+
+1. **Bronze is gone after use**: the filtered copy of a day is deleted when the runs of the day before, the day and the day after passed their gates (7 days at the latest, 30 the cap). If adsb.lol removes an archive, that day cannot be rebuilt. Published Gold and its audit bundle stay.
+2. **Load layers**: confirm the layer order (the research table order: carrier x route x type, route, carrier x type, country, type or class default, DESNZ). The owner message listed carrier x type second, the research table puts route before it.
+3. **Defaults**: legs on a class, national or DESNZ average are labelled default loads. Decide whether the site may show per-passenger and per-tonne-km figures for them, or only totals.
+4. **Seats**: OpenAP's maximum overstates seats by about 19% against T-100, so passenger counts without a reported seat figure are high. Decide whether to correct by the measured bias instead of only flagging it.
+5. **Japan MLIT**: the file could not be fetched (the e-Stat id from the research no longer resolves, the listing is JavaScript, the API needs an application id). Supply the Table 3 workbook or an application id to add it. Brazil ANAC licence, Colombia (CC BY-SA), UK CAA (no resale) and ICAO/IATA stay out.
+6. **Crosswalk review**: `seeds/bts_aircraft_types.toml` (60 BTS codes) and the rule that an IATA carrier code needs exactly one allowlisted operator.
+7. **Eurostat window**: 2024 is the latest complete year the tables offer, 12 to 24 months old. T-100 is about 3 months old.
+8. **Fuel mass**: the fuel solver still assumes 80% load. Feeding the resolved load factor back into the fuel mass is possible but not done.
+
+## M8a review fixes
+
+1. **Crosswalk evidence**: the 60 BTS rows now carry the traffic behind them. Confirm the two evidence-based mappings: code 699 to A321 (BTS label says A321neo XLR, the traffic is the ceo) and code 748 to E295 (only Porter, 132 seats, so the E195-E2). The first-generation E195 and the MD83 and MD88 have no T-100 cell.
+2. **Same-airport legs**: about 540 of 40,000 legs on 18 December start and end at the same airport, most of them seconds long. They look like a leg-builder artefact (a ground flag that flickers). Their fuel stays in the totals and they carry no intensity. Decide whether the builder should drop airborne blips under a minimum duration, which changes leg counts and gate 2.
+3. **Intensity rules and limits**: confirm 50 km, a track of twice the straight line, and the export limits of 25,000 g/tkm and 2,500 g/pkm (`seeds/intensity.toml`). Gate 8 now blocks above the limits.
+4. **Seat uncertainty outside the US**: the type average is measured against foreign operators that fly to the US only (14.7%). European short-haul cabins are not measured.

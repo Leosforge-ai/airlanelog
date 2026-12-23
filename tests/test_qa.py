@@ -188,7 +188,7 @@ def test_gold_contract(db, staged):
         "mart_iso14083_disclosure": "leg_key calc_run_id origin_source dest_source fuel_track_coverage fill_kinds fuel_quality_grade disclosure_value",
         "mart_defra_reconciliation": "leg_key calc_run_id origin_source dest_source fuel_track_coverage fill_kinds fuel_quality_grade wtw_no_rf_kg defra_wtw_no_rf_kg",
         "mart_audit_lineage_export": "leg_key aircraft_sk calc_run_id origin_source dest_source fuel_track_coverage fill_kinds fuel_quality_grade",
-        "mart_leg_flags_current": "leg_key aircraft_sk calc_run_id wtw_no_rf_kg fuel_model_class load_basis load_prior_ref factor_standard factor_version origin_source dest_source fuel_track_coverage fill_kinds fuel_quality_grade fuel_rel_uncertainty_pct wtw_low_kg wtw_high_kg fuel_partial_shortfall_pct is_factor_verified intensity_g_per_pkm_modelled intensity_g_per_tkm_modelled",
+        "mart_leg_flags_current": "leg_key aircraft_sk calc_run_id wtw_no_rf_kg fuel_model_class load_basis load_prior_ref factor_standard factor_version origin_source dest_source fuel_track_coverage fill_kinds fuel_quality_grade fuel_rel_uncertainty_pct wtw_low_kg wtw_high_kg fuel_partial_shortfall_pct load_grain load_source load_ref_period load_sample_departures seat_basis intensity_null_reason is_factor_verified intensity_g_per_pkm_modelled intensity_g_per_tkm_modelled intensity_pkm_rel_uncertainty_pct intensity_tkm_rel_uncertainty_pct",
         "mart_emissions_by_operator_day": "calc_run_id dep_date operator_sk icao_airline_code legs legs_observed_segment_only wtw_full_leg_kg wtw_observed_segment_only_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified pct_endpoint_inferred " + FILL,
         "mart_emissions_by_route_day": "calc_run_id dep_date origin_airport_sk dest_airport_sk origin_icao dest_icao legs legs_observed_segment_only wtw_full_leg_kg wtw_observed_segment_only_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified pct_endpoint_inferred " + FILL,
         "mart_emissions_by_type_day": "calc_run_id dep_date doc8643_typecode body_class legs legs_observed_segment_only wtw_full_leg_kg wtw_observed_segment_only_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified pct_endpoint_inferred " + FILL + " intensity_g_per_tkm_modelled intensity_g_per_pkm_modelled",
@@ -317,7 +317,7 @@ def test_retention_settings_are_explicit_and_idempotent(db):
                gold_retention_days, gold_snapshot_interval_days, blocklist_purge_schedule
         FROM control.retention_policy
     """).fetchall() == [
-        (30, 48, 7, False, "HARD_MAX_90_DAYS", "WHILE_GOLD_EXISTS", True, None, 7, "monthly")
+        (7, 48, 7, False, "HARD_MAX_90_DAYS", "WHILE_GOLD_EXISTS", True, None, 7, "monthly")
     ]
 
 

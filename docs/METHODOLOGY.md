@@ -301,10 +301,10 @@ not been validated, and its overall error is unknown.**
 | Source | What the code does | Evidence |
 | --- | --- | --- |
 | The fuel model | OpenAP 2.6.2 fuel flow from thrust (drag polar and kinematics), coefficients from the ICAO engine emissions databank at four power points. | The authors validated the model on flight-recorder data of one aircraft (a TU Delft Cessna Citation II) and against BADA with an A320 (Sun, Hoekstra and Ellerbroek, Aerospace 2020, 7(8), 104, sections 7.2 and 7.3). The text says only that OpenAP is "slightly better than BADA" and gives no percentage in the readable text (the error distributions are in an image). No published error for airliners is known to us. A third-party tutorial shows single-flight differences of 5 to 20% (traffic library tutorial, not verified here). |
-| Exact or synonym model | A type without an exact model uses the model OpenAP assigns, with the substitute's mass. | Measured (E1): a neighbouring type's model changes fuel by 14.1% typically, -29% to +42% in single pairs. |
+| Exact or synonym model | A type without an exact model uses the model OpenAP assigns, with the substitute's mass. | Measured (E1): a neighbouring type's model changes fuel by 14.1% typically, -29% to +42% in single pairs (14 of 22 configured pairs had exact-model legs; the regional figure rests on one pair). |
 | Unknown take-off mass | Low, mid and high scenarios use payloads of 0, 80 and 100% of capacity, zero reserve fuel, no passenger or cargo data. | Measured (E0): low -10.1% and high +2.9% median against mid; envelope half width 6.5%. Reserve fuel is not modelled, so the mass is too low. The size of that effect is not measured. |
-| No wind | Zero wind and ISA are assumed (OpenAP paper, sections 4 and 5.1). The airspeed is the broadcast TAS, or Mach with temperature, or else ground speed. | Median 19% of a leg's points have a broadcast airspeed. Measured (E2, 44 legs): ground speed in place of airspeed changes fuel by 5.8% typically on legs with half observed points. |
-| Interpolated gaps | Gaps over 300 s are bridged on a great circle in level flight. | Measured (E3): 0.18% at 10% of the leg, 0.56% at 20%, 2.9% at 40%, cruise only. |
+| No wind | Zero wind and ISA are assumed (OpenAP paper, sections 4 and 5.1). The airspeed is the broadcast TAS, or Mach with temperature, or else ground speed. | Median 19% of a leg's points have a broadcast airspeed. Measured (E2, 44 legs): ground speed in place of airspeed changes fuel by 5.8% typically on legs with half observed points. The 11% for ground speed everywhere is a linear extrapolation of that figure. |
+| Interpolated gaps | Gaps over 300 s are bridged on a great circle in level flight. | Measured (E3): 0.20% at 10% of the leg, 0.56% at 20%, 2.8% at 40% (deterministic sample, identical on repeated runs), cruise only. |
 | Missing taxi, climb or descent | Taxi is the observed ground time (capped at 120 s per interval and 1,200 s per leg) times the idle flow. A leg with an inferred airport has no fuel for the unseen part. | Measured (E4): missing climb costs a median 9.8% (25 km) to 41.0% (800 km), missing descent 2.8% to 28.3%. The cap on taxi time is not measured. |
 | Engine variant | One engine type per OpenAP aircraft. | Not measured. |
 | Capped or unconverged iteration | The mass iteration is flagged when it does not converge or hits the maximum mass. | 0.38% of estimates (gate 7). |
@@ -331,3 +331,33 @@ number of legs. The shared parts (model, mass assumption, wind) do not shrink, s
 
 **What could not be validated:** the absolute fuel burn of any flight, the OpenAP model for the types in our data, the effect of wind, the
 payload assumption and the engine variant. A real validation needs fuel burn reported by an operator for known flights.
+
+
+## Load priors (M8a)
+
+Allocation needs passengers and cargo per leg and no operator publishes them per flight, so they are priors resolved in layers from open statistics
+(owner decision 2026-12-23, [source register](DATA_SOURCES.md#load-priors-bts-t-100-eurostat-statistics-canada-desnz-table-36), table in [DISCLOSURES](DISCLOSURES.md#where-a-passenger-or-cargo-number-comes-from)).
+`airlanelog build-priors` builds them deterministically from the hash-pinned files into one Parquet file, pooling both directions and the trailing 12 months
+(GLEC page 133 asks for load factors averaged over both directions and the year) requiring 20 departures per cell and a yearly load factor of at least 5% (below that a cell is cargo, positioning or ferry flying, 22 cells were removed). The pipeline loads that file, records its
+SHA-256 in the run manifest and the audit bundle, resolves one prior per leg and measure (`sql/06_load_priors.sql`) and copies layer, source and period onto every allocation row.
+
+- **Seats.** T-100 seats per departure replace OpenAP's `pax.max` wherever a layer has them. Otherwise OpenAP's maximum is used and flagged: against T-100 it is about 19% too high.
+- **Crosswalks.** `seeds/bts_aircraft_types.toml` (60 BTS codes to Doc 8643, reviewed one by one against the raw file: every row carries its departures in the window, seats per departure and top carriers as `evidence`; tested against the allowlist), IATA carrier to ICAO designator through OpenFlights only where exactly one allowlisted operator carries the code, airports through OurAirports.
+  The BTS lookup label is not trusted where the traffic contradicts it: code 699 is labelled "A321neo XLR" but 578,000 departures a year at 190 seats by AA, DL, B6, F9 and NK are the A321ceo, so it maps to A321 (the A321neo is code 721, 205 seats).
+  Code 748 ("EMB195") is flown only by Porter at 132 seats, the E195-E2, so it maps to E295 (owner to confirm). Code 655 covers the MD-80 family and maps to MD82 only. The build refuses to run when a code with at least 1,000 departures in the window and 30 or more seats per departure
+  (or 4,000 lb or more payload per freighter departure) is neither mapped nor listed under `[[unmapped]]` with a reason (CRJ550 and the Dornier 328 are listed: no allowlisted designator).
+  In the window 92% of T-100 departures have a mapped type. The rest (general aviation, helicopters, types off the allowlist) are not used.
+- **Pax and cargo.** Cargo is T-100 freight plus mail per departure on passenger-configured aircraft (belly) or on freighter configurations (payload), converted from pounds. Eurostat has no cargo split, so a route
+  load factor from Eurostat can sit beside a cargo figure from a lower layer. Both layers are recorded.
+- **Fuel stays at the OpenAP default mass.** The resolved load factor feeds the allocation and the disclosed uncertainty, not the fuel solver, which still assumes 80% load. The per-leg
+  band replaces the former fixed 10-point load-factor assumption by the measured error of the layer that supplied the load.
+- **Choices that remain.** T-100 service classes F, G, L and P are pooled (scheduled and non-scheduled, including charter), and a cell may carry 0 kg of belly cargo where the carrier reports none. Both can bias a prior and are not corrected. T-100 cells with passengers equal to zero are no load-factor prior (ferry and positioning), and a positive load factor carries at least one passenger.
+- **Uncertainty added to per-passenger and per-tonne figures.** For passengers: root of fuel band squared, the layer's load-factor error divided by the load factor, and the error of the seat count by its basis (`seat_sigma_pct`: OpenAP maximum 52.5%, type average 12.8% in the US and 14.7% abroad, class average 14.0%, none for reported seats). For tonnes: fuel band and the layer's cargo error in kg over the cargo assumed, capped at 999%. Values in `seeds/load_uncertainty.toml`,
+  measured on T-100 itself (leave-the-cell-out, month-to-month spread inside a cell as a proxy for flight-to-flight variation). The errors are 68th percentiles of absolute differences and independence is an assumption.
+- **What this does not do.** It does not validate the priors against the flights themselves. A cell is an average over a carrier's flights on a route in 12 months, and any single flight can differ by far more than the percentile shown.
+
+### Intensity of a single leg (M8a review)
+
+A leg intensity needs a transport distance. Legs with the same origin and destination, under 50 km, with a track over twice the straight line, or with an unobserved airport have none (`intensity_null_reason`),
+and the first three also have no tonne-km or passenger-km, so no route total divides by their near-zero distance. Their fuel and kilograms stay in all totals. The numbers behind 50 km and 2.0 are in `seeds/intensity.toml`.
+Export is refused if any shown intensity exceeds 25,000 g/tkm or 2,500 g/pkm.

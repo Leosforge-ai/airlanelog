@@ -61,6 +61,21 @@ def load_manifest(db: duckdb.DuckDBPyConnection, path: Path) -> None:
     )
 
 
+def gates_sql() -> str:
+    """The gate query with the intensity band and limits from seeds/intensity.toml filled in."""
+    from .emissions import intensity_rules
+
+    rules = intensity_rules()
+    lo, hi = rules["band_g_per_tkm"]
+    return (
+        (SQL / "03_gates.sql").read_text()
+        .replace("__BAND_LO__", repr(float(lo)))
+        .replace("__BAND_HI__", repr(float(hi)))
+        .replace("__LIMIT_TKM__", repr(float(rules["limit_g_per_tkm"])))
+        .replace("__LIMIT_PKM__", repr(float(rules["limit_g_per_pkm"])))
+    )
+
+
 def run_qa(db: duckdb.DuckDBPyConnection, run_id: UUID | str) -> None:
     """Own the transaction. Only staged runs can receive a new set of results."""
     params = {"run_id": UUID(str(run_id))}
@@ -74,7 +89,7 @@ def run_qa(db: duckdb.DuckDBPyConnection, run_id: UUID | str) -> None:
             raise ValueError("QA requires a staged run")
         db.execute(
             "INSERT INTO silver_star.fact_pipeline_qa "
-            + (SQL / "03_gates.sql").read_text(),
+            + gates_sql(),
             params,
         )
         db.execute(
@@ -116,7 +131,7 @@ def run_qa(db: duckdb.DuckDBPyConnection, run_id: UUID | str) -> None:
 
 def fuel_qa(db, run_id):
     """Measure only pre-emissions gates. Never authorize publication."""
-    gates = (SQL / "03_gates.sql").read_text().strip().removesuffix(";")
+    gates = gates_sql().strip().removesuffix(";")
     db.execute(
         f"INSERT INTO control.fuel_qa SELECT * FROM ({gates}) WHERE gate_id IN (1,2,7,9,14)",
         {"run_id": run_id},

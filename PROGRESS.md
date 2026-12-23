@@ -317,6 +317,53 @@ fallback prod-0, prod-0tmp, staging-0, refusal of short or incomplete archives, 
 measurements with a per-leg band and grade. `make test` 204 passed.
 
 Measured on 18 December (32,971 OpenAP legs): load envelope low -10.1%, high +2.9% median; exact model swapped for a neighbouring
-model 14.1% typical (-29% to +42% by pair); ground speed for airspeed about 11% if used everywhere (44 legs); 10, 20, 40% of cruise
-bridged 0.18, 0.56, 2.9%; first 100 km of the track missing -24.6%, last 100 km -8.1%. Not validated against measured fuel.
+model 14.1% typical (-29% to +42% by pair); ground speed for airspeed about 11% if used everywhere (a linear extrapolation from 44 legs); 10, 20, 40% of cruise
+bridged 0.20, 0.56, 2.8% (E3 is now deterministic; M7b figures were 0.18, 0.56, 2.9% from an unordered sample); first 100 km of the track missing -24.6%, last 100 km -8.1%. Not validated against measured fuel.
 Details: [METHODOLOGY](docs/METHODOLOGY.md#uncertainty-and-accuracy-of-the-fuel-estimate-m7b), [DISCLOSURES](docs/DISCLOSURES.md).
+
+## M8a layered load priors and dropping Bronze
+
+Branch m8a/load-priors. Bronze is a working input: it is deleted once the runs of D-1, D and D+1 have passed QA (default 7-day backstop, 30 days
+the hard limit the configuration refuses to exceed). If adsb.lol removes an archive, that day cannot be rebuilt; published Gold and the audit bundle
+remain. Loads come from a layered table (BTS T-100 carrier × route × type, Eurostat route, carrier × type, Statistics Canada country, type over all
+carriers, body class × distance band, DESNZ haul average as last resort), resolved once per leg with grain, source, reference period and
+departures, and carried into every allocation row, Gold view and static record. Default-grain loads are labelled "default load". Seats come from T-100
+where a cell exists, then OpenAP's seat figure (`ASSUMED_SEATS`), then the body-class average from T-100. Japan MLIT is not included (file not obtainable).
+
+Real run, 18 December (run d1f199ac, the priors file was rebuilt twice during this work, the audit bundle holds the final hash):
+status **AWAITING_APPROVAL** (not approved). Gate 3 passes (0 rows; it was 125,168 before the priors, then 3,274, 166 and 2 while two defects were
+found: a body-class seat figure was missing, T-100 cells without passengers acted as 0% load factor, and a load factor below one passenger rounded
+to zero). Gate 2 stays a WARNING, open for EU (9.79%) and NA (10.14%) only. Gate 8 WARNING: 1,450 legs outside 250–2,500 g/tkm, mostly legs on a
+default belly cargo of a few kilograms (1,203 of the 1,355 allocation rows outside the band use the class × distance cargo default); thresholds unchanged. Gates 6, 7, 9 pass.
+
+Coverage by load layer, passenger-side legs of the primary factor set (EU 6,815, NA 7,824 allocation rows):
+EU: route (Eurostat) 70.4% (of which 68.6% with default belly cargo), class × distance default 28.6%, carrier × type 1.0%.
+NA: carrier × route × type 63.5%, carrier × type 16.3%, class × distance default 19.9%, country 0.2%.
+
+Fuel mass in the solver still uses 80% load, not the resolved load factor.
+
+## M8a review fixes, crosswalk and intensity
+
+The review of 8fd8447 asked for changes; two blocking findings and the non-blocking items are closed on the same branch (commits 5a341ed, 75807c3).
+
+**B1, crosswalk.** All 60 rows were checked against the raw T-100 file (departures, seats per departure, top carriers; recorded as `evidence` per row).
+Code 699 is labelled A321neo XLR by BTS but is the A321ceo (578,000 departures a year, 190 seats, AA DL B6 F9 NK) and now maps to A321; A21N rests on code 721 (205 seats).
+Code 748 (only Porter, 132 seats) maps to E295 on that evidence, owner to confirm. Code 655 stays MD82 with a note that MD83 and MD88 have no cell. CRJ550 (161,000 departures, 50 seats) and the Dornier 328 have no allowlisted designator and are listed as unmapped.
+The build now fails when a code with at least 1,000 departures and 30 or more seats (or a 4,000 lb freighter payload) is neither mapped nor listed (`loadpriors.crosswalk_gaps`, tested). No other row contradicted its traffic.
+
+**B2, intensity.** The reviewer was right: the explosion comes from the distance, not from the cargo (intensity is total fuel over transport mass times distance). Rules in `seeds/intensity.toml`:
+no intensity and no tonne-km or passenger-km for `SAME_AIRPORT`, `BELOW_MIN_DISTANCE` (under 50 km) and `NOT_POINT_TO_POINT` (track over twice the straight line); no leg-level intensity for `OBSERVED_SEGMENT_ONLY`. The reason is stored (`intensity_null_reason`) and shown in Gold.
+Kilograms stay in every total. Gate 8 counts only legs with an intensity, warns outside 250 to 2,500 g/tkm and turns BLOCKING above 25,000 g/tkm or 2,500 g/pkm; `verify_gold` refuses an exported view with a value above the limits or an intensity without its reason.
+The first rerun showed the guard working: one leg on a T-100 cell with a 0.05% load factor (a cargo or positioning cell) gave 5,570 g/pkm for one passenger. T-100 cells under a 5% yearly load factor (22 cells) are no longer passenger priors and the layer errors were remeasured.
+
+**Same-airport legs are a leg-builder symptom.** 541 of 39,821 commercial legs on 18 December start and end at the same airport. 286 last under a minute with a median straight-line distance of 1.5 km, a flickering ground flag or altitude reading that splits one movement into airborne blips,
+and 88 last 20 minutes or more (training, air returns, holds). Their fuel is 0.29% of the day's fuel, almost all of it in the long ones. Decision: they stay in totals (the long ones are real fuel, the blips add about 40 tonnes of modelled taxi and take-off fuel in 347,000 tonnes) and show no intensity.
+Recommendation to the owner: a minimum airborne duration or distance in `tracks.summarize`, in its own milestone because it changes leg counts and gate 2.
+
+**Seats.** A US type average used for a flight with no US end is now an `ASSUMED_SEATS` flag with its own error (14.7% measured against foreign operators that fly to the US; European short-haul cabins are not measured). 5,953 of 6,815 EU legs are in this case.
+
+**Rerun of 18 December** (run c47682b7, priors 1bfd2e34…): AWAITING_APPROVAL, not approved. Gate 3 passes; gate 2 WARNING 9.98% (open: EU 9.79%, NA 10.14%); gate 8 WARNING 485 legs with an intensity outside the band (418 of them under 900 km, median 285 km, short legs where take-off and landing fuel dominates); gates 6, 7, 9 pass.
+Load layers, allocation rows: EU (6,815) route 70.4%, class and distance default 28.6%, carrier and type 1.0%. NA (7,824) carrier, route and type 67.7%, carrier and type 17.2%, class default 14.9%, country 0.1%.
+Intensity per tonne-km, legs with a value (EU 5,287 of 6,815, NA 4,837 of 7,824): EU 1st, 5th, 50th, 95th, 99th percentile 467, 553, 1,110, 2,111, 2,989 (97.6% in the band, maximum 5,129); NA 525, 668, 1,165, 2,446, 3,177 (95.5%, maximum 5,582).
+Per passenger-km (EU 5,355, NA 6,386 legs): EU 47, 55, 111, 211, 299 g (maximum 513); NA 50, 63, 120, 256, 361 g (maximum 735).
+Without an intensity (EU, NA): observed segment only 1,085 and 1,314, same airport 302 and 28, under 50 km 65 and 86, not point to point 8 and 10. 18 December is a weak day (about 25 million points against 40 million on its neighbours).

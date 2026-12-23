@@ -118,6 +118,9 @@ SELECT c.leg_key, c.aircraft_sk, c.calc_run_id, c.dep_ts_utc,
        c.load_basis, c.load_prior_ref, c.factor_standard, c.factor_version,
        c.is_disaggregation_verified, c.intensity_g_per_tkm, c.intensity_g_per_pkm, c.fill_kinds,
        c.fuel_quality_grade, c.fuel_rel_uncertainty_pct, c.wtw_low_kg, c.wtw_high_kg, c.fuel_partial_shortfall_pct,
+       c.intensity_pkm_rel_uncertainty_pct, c.intensity_tkm_rel_uncertainty_pct,
+       c.load_grain, c.load_source, c.load_ref_period, c.load_sample_departures, c.is_default_load, c.seat_basis,
+       c.intensity_null_reason,
        IF(c.origin_source = 'OBSERVED_SNAP' AND c.dest_source = 'OBSERVED_SNAP', 'FULL_LEG', 'OBSERVED_SEGMENT_ONLY')
            AS fuel_track_coverage
 FROM silver_star.v_candidate c
@@ -192,10 +195,11 @@ CREATE OR REPLACE VIEW gold.mart_leg_flags_current AS
 SELECT leg_key, aircraft_sk, calc_run_id, wtw_no_rf_kg, fuel_model_class, load_basis,
        load_prior_ref, factor_standard, factor_version, origin_source, dest_source,
        fuel_track_coverage, fill_kinds, fuel_quality_grade, fuel_rel_uncertainty_pct, wtw_low_kg, wtw_high_kg,
-       fuel_partial_shortfall_pct,
-       is_disaggregation_verified AS is_factor_verified,
+       fuel_partial_shortfall_pct, load_grain, load_source, load_ref_period, load_sample_departures, seat_basis,
+       intensity_null_reason, is_disaggregation_verified AS is_factor_verified,
        intensity_g_per_pkm AS intensity_g_per_pkm_modelled,
-       intensity_g_per_tkm AS intensity_g_per_tkm_modelled
+       intensity_g_per_tkm AS intensity_g_per_tkm_modelled,
+       intensity_pkm_rel_uncertainty_pct, intensity_tkm_rel_uncertainty_pct
 FROM silver_star.v_publishable WHERE is_default_rule;
 
 CREATE OR REPLACE VIEW gold.mart_emissions_by_operator_day AS

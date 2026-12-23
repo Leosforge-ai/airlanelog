@@ -4,9 +4,23 @@ from uuid import UUID
 
 import duckdb
 
+from . import loadpriors
 from .qa import SQL
 from .reference.factor_set import STANDARD_ID_DESNZ
 from .reference.glec import GLEC_STANDARD_ID
+
+
+def intensity_rules() -> dict:
+    """The tracked rules for when a leg gets an intensity and the plausibility limits that guard export (seeds/intensity.toml)."""
+    import tomllib
+    from importlib.resources import files
+
+    raw = files("airlanelog").joinpath("seeds", "intensity.toml").read_bytes()
+    data = tomllib.loads(raw.decode())
+    lo, hi = data["band_g_per_tkm"]
+    if not (0 < data["min_distance_km"] and data["max_track_to_gcd_ratio"] > 1 and 0 < lo < hi < data["limit_g_per_tkm"] and data["limit_g_per_pkm"] > 0):
+        raise ValueError("invalid intensity rules")
+    return data
 
 
 def calculate(
@@ -85,7 +99,14 @@ def calculate(
             " WHERE run_id=?",
             [primary_factor_sk, glec[0][0] if glec else None, run],
         )
-        for statement in db.extract_statements((SQL / "05_emissions.sql").read_text()):
+        loadpriors.resolve(db, run)
+        rules = intensity_rules()
+        sql = (
+            (SQL / "05_emissions.sql").read_text()
+            .replace("__MIN_INTENSITY_KM__", repr(float(rules["min_distance_km"])))
+            .replace("__MAX_TRACK_RATIO__", repr(float(rules["max_track_to_gcd_ratio"])))
+        )
+        for statement in db.extract_statements(sql):
             db.execute(statement, {k: params[k] for k in statement.named_parameters})
         db.execute("DROP TABLE IF EXISTS em_base; DROP TABLE IF EXISTS em_dist; DROP TABLE IF EXISTS em_fallback")
         db.commit()

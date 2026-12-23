@@ -14,15 +14,17 @@ measured fuel, because no measured fuel from operators is available.
 | --- | --- | --- | --- |
 | `INFERRED_AIRPORT` | An airport not seen on the ground is taken from the CC0 VRS callsign route table, only if the route is unique for the callsign and the observed track agrees with its great circle and heading (`routeinfer`). | `origin_source` or `dest_source` = `CALLSIGN_ROUTE_TABLE`, `fill_kinds`, `pct_fill_inferred_airport` | Hold-out on 20,541 legs with both airports observed: precision 98.4% (origin observed), 98.8% (destination observed), 97.9% (neither observed). A separate reviewer test with truncated tracks gave 97.7 to 98.9%. The sample favours complete tracks, so precision on the legs that really lack an airport is not known. |
 | `PARTIAL_TRACK` | Fuel is computed only for the observed track. The unseen climb or descent stays missing, nothing is extrapolated. | `fuel_track_coverage` = `OBSERVED_SEGMENT_ONLY`, `fill_kinds`, `legs_observed_segment_only`, `fuel_partial_shortfall_pct` | Fuel is too low. Removing the first N km of complete tracks lowers the leg's fuel by a median of 9.8% (25 km), 15.6% (50), 24.6% (100), 32.5% (200), 37.7% (400) and 41.0% (800); removing the last N km by 2.8%, 4.8%, 8.1%, 11.8%, 19.2% and 28.3% (about 600 legs each, test E4). In the real day the missing part has a median of 90 km (start) and 98 km (end), a quarter of the legs miss more than about 350 km. `fuel_partial_shortfall_pct` is this table at the leg's own missing distance. It is shown, not added. |
-| `SYNONYM_MODEL` | OpenAP has no model for the type and uses the property, drag or kinematic model of a similar type it chooses itself. | `fuel_model_class` = `SYNONYM`, `fill_kinds`, `pct_fuel_synonym` | Swapping the exact model of a type for a neighbouring type's model (17 pairs, 2,082 legs, test E1) changes a leg's fuel by 14.1% typically (68th percentile of the absolute change; 14.6% narrowbody, 28.0% widebody, 11.3% regional) and by between -29% and +42% in single pairs, because the substitute carries its own mass. A good pair (A332 and A333) differs by 1 to 2%. The real synonyms of OpenAP may be closer or farther than these pairs. |
+| `SYNONYM_MODEL` | OpenAP has no model for the type and uses the property, drag or kinematic model of a similar type it chooses itself. | `fuel_model_class` = `SYNONYM`, `fill_kinds`, `pct_fuel_synonym` | Swapping the exact model of a type for a neighbouring type's model (14 of the 22 configured pairs had legs with an exact model, 2,082 legs, test E1) changes a leg's fuel by 14.1% typically (68th percentile of the absolute change; 14.6% narrowbody, 28.0% widebody, 11.3% regional) and by between -29% and +42% in single pairs, because the substitute carries its own mass. A good pair (A332 and A333) differs by 1 to 2%. The real synonyms of OpenAP may be closer or farther than these pairs. |
 | `SURROGATE_MODEL` | A substitute type reviewed by the project (none active). | `fuel_model_class` = `SURROGATE` | As for synonyms. |
 | `DISTANCE_FALLBACK` | No fuel number. Emissions come from a published DESNZ factor per tonne-km or passenger-km. | `fuel_model_class` = `FALLBACK`, `is_fallback_distance` | Not measured. The factors are national averages. |
-| `INTERPOLATED_GAP` | Unobserved stretches longer than 300 s are bridged on a great circle in level flight. | `gap_interpolated_pct`, `fill_kinds`, `pct_fill_interpolated_gap` | Removing a cruise stretch from complete legs and bridging it changes fuel by 0.18% (10% of the leg), 0.56% (20%) and 2.9% (40%), as 68th percentile of the absolute change, 90th percentile 0.7%, 1.8% and 7.4% (1,200 legs, test E3). The test removes only cruise, not climb or descent. |
+| `INTERPOLATED_GAP` | Unobserved stretches longer than 300 s are bridged on a great circle in level flight. | `gap_interpolated_pct`, `fill_kinds`, `pct_fill_interpolated_gap` | Removing a cruise stretch from complete legs and bridging it changes fuel by 0.20% (10% of the leg), 0.56% (20%) and 2.8% (40%), as 68th percentile of the absolute change, 90th percentile 0.8%, 1.9% and 7.4% (1,200 legs, test E3). The test removes only cruise, not climb or descent. |
 | `REPAIRED_POINTS` | Up to 5% invalid speed, altitude or rate readings per leg are interpolated from neighbours. | `bad_point_pct`, `fill_kinds` | Not measured separately. |
-| `GROUND_SPEED_AS_AIRSPEED` | When the aircraft broadcasts no airspeed, ground speed is used. The model has no wind. | `tas_source` (`GS_RAW` or `MIXED`), `fill_kinds` | The median leg has broadcast airspeed on only 19% of its points (quartiles 2% and 23%), so about 81% of the points use ground speed. Replacing the airspeed by ground speed on the 44 legs with at least half observed airspeed changes fuel by 5.8% (68th percentile, 12.6% at the 90th), equivalent to about 11% if all points were replaced. That sample is thin: short flights only. |
+| `GROUND_SPEED_AS_AIRSPEED` | When the aircraft broadcasts no airspeed, ground speed is used. The model has no wind. | `tas_source` (`GS_RAW` or `MIXED`), `fill_kinds` | The median leg has broadcast airspeed on only 19% of its points (quartiles 2% and 23%), so about 81% of the points use ground speed. Replacing the airspeed by ground speed on the 44 legs with at least half observed airspeed changes fuel by 5.8% (68th percentile, 12.6% at the 90th), a **linear extrapolation (an assumption, not a measurement)** gives about 11% if all points were replaced. That sample is thin: short flights only. |
 | `DEFAULT_MASS` | Take-off mass is not known. OpenAP's default payload (80% of capacity) is assumed, no reserve fuel is added, and an empty and a full aircraft give the low and high estimate. | `load_prior_ref` = `OPENAP_DIAGNOSTIC`, `fill_kinds`, `wtw_low_kg`, `wtw_high_kg` | The low estimate is a median 10.1% below the mid (5th to 95th percentile 2.2% to 18.1%), the high 2.9% above (0.6% to 5.2%). Half of the envelope width has a median of 6.5% (widebody 2.7%, narrowbody 7.4%). A load factor 10 points off the assumed 80% moves fuel by about 1.3% (assumption of the 10 points, derived from the envelope). |
 | `UNCONVERGED_OR_CAPPED` | The mass iteration did not settle, or reached the maximum take-off mass. | `mass0_converged`, `is_payload_capped`, `fill_kinds` | 0.38% of fuel estimates. |
-| `MODELLED_LOAD` | Passenger and cargo numbers are priors, never measurements. | `load_basis` = `PRIOR`, `pct_load_assumed`, `intensity_*_modelled` | No load prior exists yet, so no per-passenger or per-tonne-km figure is published. |
+| `ASSUMED_SEATS` | The seat count is not a reported figure for the operator and type: OpenAP's certified maximum (`seat_basis` = `OPENAP_MAX`), the T-100 average of a type over all carriers applied to a flight with no US end (`BTS_T100:TYPE_ALL_CARRIERS_NON_US`), or the average of a body class and distance band (`BTS_T100:CLASS_DISTANCE_DEFAULT`). | `seat_basis`, `fill_kinds`, `pct_fill_assumed_seats` | Against T-100 seats per departure (29 types, departure weighted) OpenAP's maximum is 19.3% too high on average (median 23.3%, 68th percentile of the absolute difference 52.5%). The type average over other carriers differs from one US carrier's own figure by 12.8% (68th percentile), from foreign operators that fly to the US by 14.7%, and the class average from a carrier cell by 14.0%. Cabins of operators that never fly to the US, such as European short-haul airlines, were not measured and may differ more. |
+| `DEFAULT_LOAD` | No published load for this operator and route. The passenger load factor or cargo comes from an average by body class and distance band, from a national figure, or from the DESNZ haul average. | `is_default_load`, `load_grain`, `load_source`, `load_ref_period`, `fill_kinds`, `pct_fill_default_load` | Against the finest cells the class average misses the passenger load factor by 7.8 points (68th percentile), the DESNZ short-haul average by 9.0 points. Cargo per departure misses by 78 kg (68th percentile) when the median cell carries 6 kg. |
+| `MODELLED_LOAD` | Passenger and cargo numbers are priors from open statistics, never measurements of this flight. | `load_basis` = `PRIOR`, `load_grain`, `load_source`, `load_ref_period`, `load_sample_departures`, `pct_load_assumed`, `intensity_*_modelled` | Month-to-month spread inside a carrier, route and type cell is 6.2 points (68th percentile), a route's other carriers miss by 6.5, a carrier and type without the cell by 8.1 (T-100, October 2025 to September 2026, 20 or more departures per cell). |
 
 
 ## Quality grade and uncertainty band
@@ -34,8 +36,54 @@ Each leg carries `fuel_quality_grade` (A to D), `fuel_rel_uncertainty_pct`, `wtw
   Ground speed as airspeed is flagged on almost every leg and does not set the grade. The grade names what was filled in. It is not an accuracy.
 - **Envelope.** `wtw_low_kg` and `wtw_high_kg` scale the leg's emissions by the fuel of an empty and a full aircraft. They bound the unknown payload and are not a confidence interval.
 - **Relative uncertainty.** The root of the sum of squares of four components: the load factor (10 points, an assumption), a similar model
-  (14.1%, 14.6%, 28.0% or 11.3% by body class), ground speed (11% for ground speed only, 9% for mixed legs) and bridged gaps (0.18%, 0.56% or 2.9% at 10, 20 or 40%).
+  (14.1%, 14.6%, 28.0% or 11.3% by body class), ground speed (11% for ground speed only, 9% for mixed legs, both extrapolated from 44 legs) and bridged gaps (0.20%, 0.56% or 2.8% at 10, 20 or 40%).
   **The independence of the components is an assumption.** It does not contain the error of the OpenAP model itself,
   which has not been checked against measured fuel, nor the shortfall of a partial track.
 - **Aggregates.** Envelope sums use full legs only and add linearly, because the same assumed load applies to all legs of a type (a shared error). The
   relative uncertainty is not aggregated, and grade shares are given instead. Never treat the leg bands as independent errors that shrink with the number of legs.
+
+## When a flight has no per-passenger or per-tonne figure
+
+The per-flight intensity divides fuel by passengers or tonnes times a distance. Total fuel contains a fixed share for take-off, landing and taxi, so when the distance is
+close to zero the ratio explodes (values of millions of grams per tonne-km were seen on 18 December). A flight therefore shows no intensity, and `intensity_null_reason` says why,
+when it has no transport distance (rules and numbers in `seeds/intensity.toml`, also in the `intensity_rules` of each file's disclosure block):
+
+| Reason | Rule |
+| --- | --- |
+| `SAME_AIRPORT` | origin and destination are the same airport (training and pattern flights, air returns, a flight split by a gap, a flickering ground flag) |
+| `BELOW_MIN_DISTANCE` | first to last airborne position under 50 km |
+| `NOT_POINT_TO_POINT` | the track is more than twice the straight line (holds, air returns, circuits ending at a nearby airport) |
+| `OBSERVED_SEGMENT_ONLY` | an airport of the flight was not observed, so only the observed part has a distance |
+
+For the first three the transport work (tonne-km, passenger-km) is also empty, so no route or operator total divides by such a flight. For `OBSERVED_SEGMENT_ONLY` the work is kept,
+since the route aggregates already keep partial flights apart from fully observed ones. **The fuel and the kilograms of CO2e of these flights stay in every kilogram total**: they are real fuel
+(or, for a flicker of seconds, a few kilograms of modelled taxi fuel). Gate 8 (`INTENSITY_BAND`) counts only flights that have an intensity: outside 250 to 2,500 g per tonne-km is a warning,
+and a value above 25,000 g per tonne-km or 2,500 g per passenger-km turns the gate BLOCKING. The Gold check (`verify_gold`) refuses to export a view that shows such a value, or an intensity without `intensity_null_reason`.
+Same-airport legs are also a symptom of the leg builder, see [PROGRESS](../PROGRESS.md#m8a-review-fixes-crosswalk-and-intensity).
+
+## Rebuilding and the raw data
+
+The filtered copy of the flight data (Bronze) is a working input and is deleted after the runs that read it are verified. The adsb.lol archive is the
+raw record, and what AirLaneLog keeps of it is a fingerprint manifest. A published figure can therefore be recalculated only while adsb.lol still serves the
+same archive. If adsb.lol removes or changes it, that day cannot be rebuilt. The published Gold, its release record and its audit bundle remain.
+
+## Where a passenger or cargo number comes from
+
+Passenger load factor, seats per departure and cargo are resolved per leg in this order. The first layer with data wins and layers are never mixed
+for one measure. Each leg and each Gold record carries the layer (`load_grain`, `cargo_grain` in Silver), the source, the reference period and the number of departures behind it.
+
+| Layer | Source | Grain | Reference period | Disclosure |
+| --- | --- | --- | --- | --- |
+| 0 | A reviewed or observed prior supplied by the owner | type | as stated | `MODELLED_LOAD` (or observed) |
+| 1 | BTS T-100 | operator, airport pair (both directions) and type | October 2025 to September 2026 | `MODELLED_LOAD` |
+| 3 | Eurostat avia_par | airport pair, all carriers | calendar 2024 | `MODELLED_LOAD` |
+| 4 | BTS T-100 | operator and type | October 2025 to September 2026 | `MODELLED_LOAD` |
+| 5 | Statistics Canada | Canada domestic, national | October 2025 to September 2026 | `MODELLED_LOAD` |
+| 6 | BTS T-100 (pooled, all carriers) | type for seats and freighter payload, body class and distance band otherwise | October 2025 to September 2026 | `DEFAULT_LOAD` |
+| 7 | DESNZ Table 36 | domestic, short-haul, long-haul | CAA statistics 2023 | `DEFAULT_LOAD` |
+
+Japan MLIT domestic routes are not included yet (the file could not be fetched), nor Brazil ANAC, Colombia Aerocivil or UK CAA (see DATA_SOURCES).
+Seats come from T-100 where a layer has them and otherwise from OpenAP's maximum (`ASSUMED_SEATS`). Gate 3 passes when every leg has a prior at some layer.
+A US type average used for a flight with no US end is an assumed seat count (`ASSUMED_SEATS`, `BTS_T100:TYPE_ALL_CARRIERS_NON_US`), because cabin layouts differ between regions.
+A Gold record from layer 6 or 7 is a default load, and the site must say so next to every per-passenger and per-tonne-kilometre figure.
+`intensity_pkm_rel_uncertainty_pct` and `intensity_tkm_rel_uncertainty_pct` add the load layer's measured error to the fuel band (independence assumed).

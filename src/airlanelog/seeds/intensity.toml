@@ -1,0 +1,22 @@
+# Rules for per-leg intensities (grams per tonne-km and per passenger-km) and the plausibility limits that guard export.
+# A leg whose distance is not a transport distance gets no intensity, because the ratio explodes: total fuel includes a
+# fixed take-off, landing and taxi share, and the denominator goes to zero. Totals in kilograms are not affected.
+version = "m8b-1"
+
+# Great-circle distance between the first and last airborne position, below which no intensity is shown.
+# Measured on 18 December: from 50 km upward, legs with two observed distinct airports have a median of 1,000 to 2,400 g/tkm, and 53% to 99%
+# fall in the band below; under 25 km the 99th percentile is 28,000 g/tkm and 25,000 g/tkm is exceeded.
+min_distance_km = 50.0
+
+# Track length over great-circle distance. Legs that fly much further than the straight line (holds, air returns,
+# training circuits ending at a nearby airport) have no meaningful transport distance. Measured on 18 December: median 1.06,
+# 99th percentile 1.64, and the 24 of 32,945 legs above 2.0 hold 20 of the 45 intensities above 5,000 g/tkm.
+max_track_to_gcd_ratio = 2.0
+
+# The gate 8 band, in g per tonne-km. Legs outside it are counted as a warning.
+band_g_per_tkm = [250.0, 2500.0]
+
+# Plausibility limits for export, ten times the top of the gate 8 band for tkm and ten times a short-haul value of about 250 g/pkm for pkm.
+# One leg above a limit blocks the run (gate 8 turns BLOCKING) and the export.
+limit_g_per_tkm = 25000.0
+limit_g_per_pkm = 2500.0

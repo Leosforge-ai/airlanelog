@@ -10,6 +10,7 @@ adds a run beside the old one and never overwrites it. Publishing needs a human
 from __future__ import annotations
 
 import json
+import shutil
 import time
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -17,7 +18,7 @@ from uuid import UUID
 
 import duckdb
 
-from . import emissions, ingest, legs, publish, qa, retention
+from . import emissions, ingest, legs, loadpriors, publish, qa, retention
 from .errors import SafeError
 from .qa import BlockingQAError
 from .reference import factors as factors_mod
@@ -57,6 +58,35 @@ def _connect(path: Path):
     return duckdb.connect(str(path), config={"threads": 3, "memory_limit": "4GB", "temp_directory": str(path.parent / "spill")})
 
 
+def _has_bronze(root: Path, day: date) -> bool:
+    return (Path(root) / "bronze" / f"dt={day.isoformat()}" / "_manifest.json").exists()
+
+
+def _verified(root: Path, day: date) -> bool:
+    """A day's run built Silver and passed every blocking gate. Failed or unfinished runs may need their Bronze again."""
+    path = Path(root) / "work" / day.isoformat() / "state.json"
+    if not path.exists():
+        return False
+    return json.loads(path.read_text()).get("steps", {}).get("qa", {}).get("outcome") == "QA_PASSED"
+
+
+def release_bronze(root: Path, around: date) -> list[str]:
+    """Delete the filtered Bronze of every day near ``around`` whose readers are all verified.
+
+    Bronze of day X is read by the runs of X-1, X and X+1. Once all three passed QA the day is deleted, because the
+    adsb.lol archive is the raw record and ``manifests/ingest`` keeps its fingerprint. A day whose neighbours
+    were never run stays until the retention period removes it. Returns the deleted days.
+    """
+    removed = []
+    for offset in (-1, 0, 1):
+        x = around + timedelta(days=offset)
+        target = Path(root) / "bronze" / f"dt={x.isoformat()}"
+        if target.is_dir() and not target.is_symlink() and all(_verified(root, x + timedelta(days=k)) for k in (-1, 0, 1)):
+            shutil.rmtree(target)
+            removed.append(x.isoformat())
+    return removed
+
+
 def run_day(
     day: date,
     root: Path,
@@ -69,6 +99,7 @@ def run_day(
     restate: bool = False,
     partial: bool = False,
     allow_partial_archive: bool = False,
+    load_priors: Path | None = None,
     shards: int = 32,
     references: dict | None = None,
 ) -> dict:
@@ -94,6 +125,11 @@ def run_day(
         # The workspace was purged under the retention rules before the run finished. Redo from the build.
         for step in ("build", "emissions", "qa", "publish"):
             state.data["steps"].pop(step, None)
+        state.save()
+    bronze_days = [day - timedelta(days=1), day, day + timedelta(days=1)] if not partial else [day]
+    if not state.done("build") and state.done("ingest") and not all(_has_bronze(root, d) for d in bronze_days):
+        # The filtered Bronze of a neighbouring day was released after another run. Fetch it again from the archive.
+        state.data["steps"].pop("ingest")
         state.save()
 
     # 1. ingest (streamed, never stored raw). The ingest itself is idempotent per day.
@@ -143,6 +179,12 @@ def run_day(
     with _connect(db_path) as db:
         # 3. emissions
         if not state.done("emissions"):
+            if load_priors and Path(load_priors).is_file():
+                loadpriors.load_parquet(db, load_priors)
+                db.execute(
+                    "UPDATE silver_star.dim_run_manifest SET load_priors_sha256=? WHERE run_id=?",
+                    [loadpriors.sha256_file(load_priors), run],
+                )
             (desnz_sk,) = db.execute(
                 "SELECT factor_sk FROM silver_star.dim_factor_set WHERE standard_id=? AND basis='FUEL'", [STANDARD_ID_DESNZ]
             ).fetchone()
@@ -176,6 +218,8 @@ def run_day(
             status = "QA_FAILED"
         if status == "QA_FAILED":
             publish.build_audit(db, root, run, {"day": day.isoformat(), "files": []}, {"airports": airports, "desnz": desnz, **(references or {})})
+    if status in ("AWAITING_APPROVAL", "PUBLISHED"):
+        state.data["bronze_released"] = release_bronze(root, day)
     return _finish(state, root, db_path, run, status, started)
 
 

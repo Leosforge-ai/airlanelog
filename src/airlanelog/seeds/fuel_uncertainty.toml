@@ -12,20 +12,20 @@ load_factor_sigma_points = 10
 [measured]
 # Ground speed in place of the broadcast airspeed (E2): only 44 legs had at least half of their points with a
 # broadcast airspeed (mean share 0.52), 68th percentile of the absolute change 5.8 percent, so about 11.0 percent
-# if every point used ground speed. That is a thin sample (short flights only, no wind data), see METHODOLOGY.
+# if every point used ground speed. THAT 11 IS A LINEAR EXTRAPOLATION (assumption), not a measurement. That is a thin sample (short flights only, no wind data), see METHODOLOGY.
 # A leg with only ground speed gets the full value, a MIXED leg gets it times the share of ground-speed points
 # (median 0.81 of points have no broadcast airspeed).
 ground_speed_full_abs_p68_pct = 11.0
 ground_speed_mixed_gs_share = 0.81
 # A stretch of cruise removed and bridged (E3): share of the leg and 68th percentile of the absolute change, percent.
 gap_share_pct = [10.0, 20.0, 40.0]
-gap_abs_p68_pct = [0.18, 0.56, 2.91]
+gap_abs_p68_pct = [0.20, 0.56, 2.78]
 # The first or last N km of the track missing (E4): median fuel shortfall of the leg, percent. Flat beyond 800 km.
 missing_km = [25.0, 50.0, 100.0, 200.0, 400.0, 800.0]
 shortfall_start_median_pct = [9.82, 15.63, 24.59, 32.47, 37.74, 41.03]
 shortfall_end_median_pct = [2.77, 4.77, 8.12, 11.83, 19.24, 28.29]
 
-# Swapping a type's exact model for a neighbouring type's model (E1, 2,082 legs, 17 pairs, changes from -29% to +42%):
+# Swapping a type's exact model for a neighbouring type's model (E1, 2,082 legs, 14 of 22 configured pairs had exact-model legs, changes from -29% to +42%; regional rests on one pair, E190 to E170, 150 legs):
 # 68th percentile of the absolute change in fuel, percent, by body class. The pairs differ in size and mass,
 # the model supplies the aircraft mass, so this is the cost of a wrong-size neighbour, not of a perfect synonym.
 [measured.model_swap_abs_p68_pct]
