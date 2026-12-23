@@ -19,14 +19,15 @@ accepts this residual linkage risk for airline aircraft.
 ### Layer retention and removal
 
 [Retention settings and sibling sources](ARCHITECTURE.md#retention-policy)
-define 30 days for filtered Bronze partitions, 90 days for cleaned Silver
-points and no fixed end for Gold records and snapshots, subject to justified
+define a Bronze period (30 days at most, a configuration value), a Silver position
+period (7 days by default, 90 days at most, refused above) and no fixed end for Gold records and snapshots, subject to justified
 removal. Never retain raw archives. A future hot buffer would have a 48-hour
 threshold and require a successful flush. Monthly blocklist removal is
 separate from time-based pruning. M2 configures these values only.
 
-Owner decisions of 2026-12-22. Silver positions are hard-deleted after
-90 days with no exception for a missing Gold snapshot, so the privacy
+Owner decisions of 2026-12-22 and 2026-12-23. Silver positions are working input,
+not an archive: they are deleted after 7 days by default and never kept longer than
+90 days, with no exception for a missing Gold snapshot, so the privacy
 statement of at most 90 days holds without qualification. The Silver
 identity mapping (`icao24` and registration to the aircraft surrogate key)
 is kept as long as Gold exists. This is a deliberate rule that preserves

@@ -689,6 +689,9 @@ def test_each_kind_of_filling_is_flagged_on_the_leg_and_counted_in_the_block(db,
     assert block["legs"] == 2 and counts["MODELLED_LOAD"] == (2, 100.0) and counts["INTERPOLATED_GAP"] == (1, 50.0)
     assert counts["SURROGATE_MODEL"] == (0, 0.0) and counts["DISTANCE_FALLBACK"] == (0, 0.0)
     assert all(k["text"] and k["title"] for k in block["kinds"]) and block["general"]
+    grades = {g["grade"]: g["legs"] for g in block["uncertainty"]["grades"]}
+    assert sum(grades.values()) == 2 and set(grades) == {"A", "B", "C", "D"} and all(g["meaning"] for g in block["uncertainty"]["grades"])
+    assert "does not contain the error of the fuel model" in " ".join(block["uncertainty"]["text"])
     # The aggregates carry one percentage per kind.
     (agg,) = db.execute("SELECT pct_fill_interpolated_gap, pct_fill_inferred_airport, pct_fill_synonym_model FROM gold.mart_emissions_by_operator_day").fetchall()
     assert agg == (50.0, 50.0, 50.0)

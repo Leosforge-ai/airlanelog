@@ -102,6 +102,23 @@ GENERAL_TEXT = (
 )
 
 
+GRADES = (
+    ("A", "Nothing beyond the assumed mass and load was filled in: exact aircraft model, whole flight observed, no gaps."),
+    ("B", "A similar aircraft model was used, or gaps or repaired readings were bridged."),
+    ("C", "Part of the flight was not seen (an airport comes from a route table) or a large gap was bridged. The fuel is too low."),
+    ("D", "No fuel estimate (distance factor) or the mass estimate did not settle."),
+)
+UNCERTAINTY_TEXT = (
+    "The low and high figures are the envelope between an empty and a full aircraft. They are not a confidence interval.",
+    (
+        "The relative uncertainty combines only what could be measured or assumed, as independent errors: the load factor, a similar "
+        "aircraft model, ground speed used as airspeed and bridged gaps. It does not contain the error of the fuel model itself, which "
+        "has not been checked against measured fuel, and it does not contain the shortfall of a flight seen only in part."
+    ),
+    "The quality grade says what was filled in. It is not a measured accuracy.",
+)
+
+
 def fill_kinds_sql(prefix: str = "") -> str:
     """The SQL list expression that builds ``fill_kinds`` for one leg."""
     items = ", ".join(f"IF({k.sql}, '{k.code}', NULL)" for k in KINDS)
@@ -128,10 +145,23 @@ def block(db, run_id) -> dict:
     (legs,) = db.execute(
         "SELECT count(*) FROM silver_star.v_publishable WHERE calc_run_id = ? AND is_default_rule", [run_id]
     ).fetchone()
+    grades = dict(
+        db.execute(
+            "SELECT fuel_quality_grade, count(*) FROM silver_star.v_publishable WHERE calc_run_id = ? AND is_default_rule GROUP BY 1",
+            [run_id],
+        ).fetchall()
+    )
     return {
-        "version": "m7b-1",
+        "version": "m7b-2",
         "legs": legs,
         "general": list(GENERAL_TEXT),
+        "uncertainty": {
+            "text": list(UNCERTAINTY_TEXT),
+            "grades": [
+                {"grade": g, "meaning": m, "legs": grades.get(g, 0), "pct": round(100.0 * grades.get(g, 0) / legs, 2) if legs else None}
+                for g, m in GRADES
+            ],
+        },
         "kinds": [
             {
                 "code": k.code,

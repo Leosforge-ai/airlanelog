@@ -288,3 +288,46 @@ of legs that rest on that mode. The seed names the judged basis (`gate_basis`) a
 mode counts toward it (`neither_counts_toward_gate`). The run-level gate 2 measures the legs of open
 regions, or all legs if none is open, so it blocks only when no region passes. Results are stored per
 run in `silver_star.fact_region_gate` and Gold publishes only legs of regions that passed.
+
+
+## Uncertainty and accuracy of the fuel estimate (M7b)
+
+Everything below is measured on one day (2026-12-18, 39,821 legs, 32,971 with an OpenAP estimate) by `python -m airlanelog.uncertainty`,
+or is a labelled assumption. The per-kind table is in [DISCLOSURES](DISCLOSURES.md). **There is no measured fuel from operators, so the method has
+not been validated, and its overall error is unknown.**
+
+### Sources of error in the method as implemented
+
+| Source | What the code does | Evidence |
+| --- | --- | --- |
+| The fuel model | OpenAP 2.6.2 fuel flow from thrust (drag polar and kinematics), coefficients from the ICAO engine emissions databank at four power points. | The authors validated the model on flight-recorder data of one aircraft (a TU Delft Cessna Citation II) and against BADA with an A320 (Sun, Hoekstra and Ellerbroek, Aerospace 2020, 7(8), 104, sections 7.2 and 7.3). The text says only that OpenAP is "slightly better than BADA" and gives no percentage in the readable text (the error distributions are in an image). No published error for airliners is known to us. A third-party tutorial shows single-flight differences of 5 to 20% (traffic library tutorial, not verified here). |
+| Exact or synonym model | A type without an exact model uses the model OpenAP assigns, with the substitute's mass. | Measured (E1): a neighbouring type's model changes fuel by 14.1% typically, -29% to +42% in single pairs. |
+| Unknown take-off mass | Low, mid and high scenarios use payloads of 0, 80 and 100% of capacity, zero reserve fuel, no passenger or cargo data. | Measured (E0): low -10.1% and high +2.9% median against mid; envelope half width 6.5%. Reserve fuel is not modelled, so the mass is too low. The size of that effect is not measured. |
+| No wind | Zero wind and ISA are assumed (OpenAP paper, sections 4 and 5.1). The airspeed is the broadcast TAS, or Mach with temperature, or else ground speed. | Median 19% of a leg's points have a broadcast airspeed. Measured (E2, 44 legs): ground speed in place of airspeed changes fuel by 5.8% typically on legs with half observed points. |
+| Interpolated gaps | Gaps over 300 s are bridged on a great circle in level flight. | Measured (E3): 0.18% at 10% of the leg, 0.56% at 20%, 2.9% at 40%, cruise only. |
+| Missing taxi, climb or descent | Taxi is the observed ground time (capped at 120 s per interval and 1,200 s per leg) times the idle flow. A leg with an inferred airport has no fuel for the unseen part. | Measured (E4): missing climb costs a median 9.8% (25 km) to 41.0% (800 km), missing descent 2.8% to 28.3%. The cap on taxi time is not measured. |
+| Engine variant | One engine type per OpenAP aircraft. | Not measured. |
+| Capped or unconverged iteration | The mass iteration is flagged when it does not converge or hits the maximum mass. | 0.38% of estimates (gate 7). |
+| Altitude and speed readings | Barometric altitude is not corrected for pressure, readings are resampled and repaired up to 5% of points. | Not measured separately. |
+
+### Per-leg band and aggregation
+
+The band and grade are defined in [DISCLOSURES](DISCLOSURES.md#quality-grade-and-uncertainty-band) and parameterised by
+`seeds/fuel_uncertainty.toml`. Envelope sums over legs are linear because the load assumption is shared. The relative uncertainty
+is not aggregated. If components were independent across legs, the relative error of a total would shrink with the square root of the
+number of legs. The shared parts (model, mass assumption, wind) do not shrink, so no such reduction is claimed.
+
+### Accuracy against independent references
+
+| Reference | Result |
+| --- | --- |
+| DESNZ 2026 factors against the primary ISO 14083/CORSIA constants | Median difference 0.111% (gate 6). This compares two emission factors per kg of fuel. It says nothing about fuel burn. |
+| EEA/EMEP LTO calculator workbook (EEA download, 2023) | Opened to check its terms: every sheet carries "©EUROCONTROL 2023. All rights reserved" and says the data must not be used "for comparative analysis of fuel efficiency or emissions across different aircraft models". Not used for comparison, and the copy was deleted. |
+| EUROCONTROL SET, ICAO ICEC | Excluded by licence (see DATA_SOURCES). |
+| EEA/EMEP master emissions calculator (aviation annex) | The EEA page offers only the LTO workbook above. The master calculator was not available to us. |
+| US DOT BTS Form 41 Schedule P-12(a) | Reports gallons per carrier and type of service, not per aircraft type or flight. It could only give a carrier-level check, which a one-day sample cannot support. Not done. |
+| Manufacturer and airline public figures | None was verified in this task. Not used. |
+| Other fuel models | Chevrot and Basora (JOAS, "Uncertainty Assessment of Fuel Consumption Based on Open Data") run a Monte Carlo on OpenAP inputs and quote another method (FEAT) within 5% of reported total fuel for scheduled movements. Only part of the paper was readable to us, so none of its numbers is used here. |
+
+**What could not be validated:** the absolute fuel burn of any flight, the OpenAP model for the types in our data, the effect of wind, the
+payload assumption and the engine variant. A real validation needs fuel burn reported by an operator for known flights.
