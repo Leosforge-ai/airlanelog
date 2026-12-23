@@ -940,3 +940,39 @@ def test_load_layer_error_enters_the_fuel_band_and_the_per_passenger_and_per_ton
     assert emissions.calculate(db, run, PRIMARY, DESNZ)
     wider = db.execute("SELECT intensity_pkm_rel_uncertainty_pct FROM silver_star.v_candidate WHERE is_primary AND is_default_rule").fetchone()[0]
     assert wider == pytest.approx(math.hypot(fuel_rel, lf / 0.8, loads["seats"]["openap_abs_p68_pct"]))
+
+
+def test_a_class_default_seat_count_is_the_last_resort_behind_openap(db, world):
+    from airlanelog import loadpriors
+
+    run, build = world
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    db.execute("UPDATE silver_star.dim_aircraft_type SET body_class='NARROWBODY'")
+    leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, gcd=1000.0)
+    v2(db, "SEATS", "CLASS_DISTANCE_DEFAULT", 123.0, body_class="NARROWBODY", distance_band="500-1500")
+    v2(db, "PAX_LF", "DESNZ_HAUL", 0.8, distance_band="SHORT")
+    loadpriors.resolve(db, run)
+    # OpenAP knows the seats of this type (100), so the class average does not override it.
+    assert db.execute("SELECT seats, seats_grain, seat_basis, is_default_load FROM silver_star.fact_leg_load_prior").fetchone() == (100.0, "OPENAP_MAX", "OPENAP_MAX", True)
+    db.execute("UPDATE silver_star.dim_aircraft_type SET seat_prior = NULL")
+    db.execute("DELETE FROM silver_star.fact_leg_load_prior")
+    loadpriors.resolve(db, run)
+    assert db.execute("SELECT seats, seats_grain, seat_basis, is_default_load FROM silver_star.fact_leg_load_prior").fetchone() == (
+        123.0, "CLASS_DISTANCE_DEFAULT", "BTS_T100:CLASS_DISTANCE_DEFAULT", True
+    )
+
+
+def test_a_tiny_load_factor_still_carries_one_passenger(db, world):
+    run, build = world
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    db.execute("UPDATE silver_star.dim_aircraft_type SET body_class='NARROWBODY'")
+    key = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, gcd=1000.0)
+    v2(db, "PAX_LF", "CLASS_DISTANCE_DEFAULT", 0.0004, body_class="NARROWBODY", distance_band="500-1500")
+    v2(db, "BELLY_KG", "CLASS_DISTANCE_DEFAULT", 0.0, body_class="NARROWBODY", distance_band="500-1500")
+    stitch(db, build, key, "EU", "EU")
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    got = db.execute(
+        "SELECT pax_carried, pax_kg IS NOT NULL FROM silver_star.fact_leg_emissions_allocation WHERE leg_key=? AND factor_sk=? AND alloc_rule_sk=1",
+        [key, PRIMARY],
+    ).fetchone()
+    assert got == (1, True)

@@ -38,6 +38,13 @@ UNION ALL BY NAME SELECT 'FREIGHTER_KG' AS measure, 'REVIEWED_TYPE' AS grain, do
        freighter_cargo_kg AS value, 1.0 AS n_departures, source_ref AS source_code, 0 AS rank, is_observed
        FROM silver_star.dim_allocation_load_prior WHERE freighter_cargo_kg IS NOT NULL;
 
+-- Seats of a body class and distance band are only a last resort, behind OpenAP's own seat figure for the type.
+CREATE TEMP TABLE lp_seat_class AS
+SELECT g.leg_key, p.value AS class_seats, p.n_departures AS class_seats_n,
+       strftime(p.ref_period_start, '%Y-%m') || '..' || strftime(p.ref_period_end, '%Y-%m') AS class_seats_period, p.source_code AS class_seats_source
+FROM lp_leg g JOIN lp_prior p ON p.measure = 'SEATS' AND p.grain = 'CLASS_DISTANCE_DEFAULT'
+ AND p.body_class = g.body_class AND p.distance_band = g.band AND NOT g.is_freighter;
+
 -- One best prior per leg and measure. A leg's own measure applies: passengers and belly only to passenger legs.
 CREATE TEMP TABLE lp_best AS
 SELECT * EXCLUDE (rn) FROM (
@@ -46,6 +53,7 @@ SELECT * EXCLUDE (rn) FROM (
            row_number() OVER (PARTITION BY g.leg_key, p.measure ORDER BY p.rank, p.n_departures DESC, p.source_code) AS rn
     FROM lp_leg g JOIN lp_prior p ON
          (p.measure IN ('PAX_LF', 'SEATS', 'BELLY_KG') AND NOT g.is_freighter OR p.measure = 'FREIGHTER_KG' AND g.is_freighter)
+     AND NOT (p.measure = 'SEATS' AND p.grain = 'CLASS_DISTANCE_DEFAULT')
      AND CASE p.grain
            WHEN 'REVIEWED_TYPE' THEN p.doc8643_typecode = g.type
            WHEN 'CARRIER_ROUTE_TYPE' THEN p.operator_icao = g.operator_icao AND p.airport_a = g.apt_lo
@@ -77,21 +85,26 @@ WITH pivoted AS (
     FROM lp_leg g LEFT JOIN lp_best b USING (leg_key) GROUP BY g.leg_key
 )
 SELECT p.leg_key, $run AS calc_run_id, p.pax_lf, p.pax_lf_grain, p.pax_lf_source, p.pax_lf_period, p.pax_lf_n,
-       coalesce(p.t100_seats, g.openap_seats) AS seats,
-       IF(p.t100_seats IS NOT NULL, p.seats_grain, IF(g.openap_seats IS NOT NULL, 'OPENAP_MAX', NULL)) AS seats_grain,
-       IF(p.t100_seats IS NOT NULL, p.seats_source, IF(g.openap_seats IS NOT NULL, 'OPENAP_PAX_MAX', NULL)) AS seats_source,
-       p.seats_period, p.seats_n,
+       coalesce(p.t100_seats, g.openap_seats, sc.class_seats) AS seats,
+       CASE WHEN p.t100_seats IS NOT NULL THEN p.seats_grain WHEN g.openap_seats IS NOT NULL THEN 'OPENAP_MAX'
+            WHEN sc.class_seats IS NOT NULL THEN 'CLASS_DISTANCE_DEFAULT' END AS seats_grain,
+       CASE WHEN p.t100_seats IS NOT NULL THEN p.seats_source WHEN g.openap_seats IS NOT NULL THEN 'OPENAP_PAX_MAX'
+            ELSE sc.class_seats_source END AS seats_source,
+       IF(p.t100_seats IS NOT NULL, p.seats_period, sc.class_seats_period) AS seats_period,
+       coalesce(p.seats_n, sc.class_seats_n) AS seats_n,
        p.belly_kg, p.belly_grain, p.belly_source, p.belly_period, p.belly_n,
        p.freighter_kg, p.freighter_grain, p.freighter_source, p.freighter_period, p.freighter_n,
        p.is_observed,
        coalesce(p.pax_lf_grain IN ('CLASS_DISTANCE_DEFAULT', 'DESNZ_HAUL'), FALSE)
          OR coalesce(p.belly_grain = 'CLASS_DISTANCE_DEFAULT', FALSE)
-         OR coalesce(p.freighter_grain IN ('CLASS_DISTANCE_DEFAULT', 'TYPE_ALL_CARRIERS'), FALSE) AS is_default_load,
-       IF(p.t100_seats IS NOT NULL, 'BTS_T100:' || p.seats_grain, IF(g.openap_seats IS NOT NULL, 'OPENAP_MAX', NULL)) AS seat_basis,
+         OR coalesce(p.freighter_grain IN ('CLASS_DISTANCE_DEFAULT', 'TYPE_ALL_CARRIERS'), FALSE)
+         OR (p.t100_seats IS NULL AND g.openap_seats IS NULL AND sc.class_seats IS NOT NULL) AS is_default_load,
+       CASE WHEN p.t100_seats IS NOT NULL THEN 'BTS_T100:' || p.seats_grain WHEN g.openap_seats IS NOT NULL THEN 'OPENAP_MAX'
+            WHEN sc.class_seats IS NOT NULL THEN 'BTS_T100:CLASS_DISTANCE_DEFAULT' END AS seat_basis,
        CASE WHEN g.is_freighter THEN p.freighter_grain ELSE p.pax_lf_grain END AS load_grain,
        array_to_string(list_sort(list_distinct(list_filter(
            [p.pax_lf_source, p.belly_source, p.freighter_source, p.seats_source], lambda s: s IS NOT NULL))), '+') AS load_source,
        array_to_string(list_sort(list_distinct(list_filter(
            [p.pax_lf_period, p.belly_period, p.freighter_period], lambda s: s IS NOT NULL AND s <> 'reviewed'))), '; ') AS load_ref_period,
        coalesce(least(p.pax_lf_n, p.belly_n), p.pax_lf_n, p.freighter_n) AS load_sample_departures
-FROM pivoted p JOIN lp_leg g USING (leg_key);
+FROM pivoted p JOIN lp_leg g USING (leg_key) LEFT JOIN lp_seat_class sc USING (leg_key);

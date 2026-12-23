@@ -44,7 +44,7 @@ def resolve(db: duckdb.DuckDBPyConnection, run_id) -> int:
     sql = (SQL / "06_load_priors.sql").read_text().replace("__DESNZ_BOUNDARY_KM__", repr(float(load_params()["desnz_boundary_km"])))
     for statement in db.extract_statements(sql):
         db.execute(statement, {k: {"run": run}[k] for k in statement.named_parameters})
-    db.execute("DROP TABLE IF EXISTS lp_leg; DROP TABLE IF EXISTS lp_prior; DROP TABLE IF EXISTS lp_best")
+    db.execute("DROP TABLE IF EXISTS lp_leg; DROP TABLE IF EXISTS lp_prior; DROP TABLE IF EXISTS lp_best; DROP TABLE IF EXISTS lp_seat_class")
     return db.execute("SELECT count(*) FROM silver_star.fact_leg_load_prior WHERE calc_run_id = ?", [run]).fetchone()[0]
 
 
@@ -171,15 +171,13 @@ def build_t100(
     db.execute("CREATE OR REPLACE TEMP TABLE t100_priors AS SELECT * FROM silver_star.dim_allocation_load_prior_v2 WHERE FALSE")
     for grain, keys, where, group in specs:
         for measure, cfg, expr, also in (
-            ("PAX_LF", 1, "sum(pax) / nullif(sum(seats), 0)", "sum(seats) > 0 AND sum(pax) <= sum(seats) * 1.0"),
+            ("PAX_LF", 1, "sum(pax) / nullif(sum(seats), 0)", "sum(seats) > 0 AND sum(pax) > 0 AND sum(pax) <= sum(seats) * 1.0"),
             ("SEATS", 1, "sum(seats) / sum(deps)", "sum(seats) > 0"),
             ("BELLY_KG", 1, "sum(cargo_kg) / sum(deps)", "TRUE"),
             ("FREIGHTER_KG", 2, "sum(cargo_kg) / sum(deps)", "sum(cargo_kg) > 0"),
         ):
             if grain == "TYPE_ALL_CARRIERS" and measure in ("PAX_LF", "BELLY_KG"):
                 continue  # only seats and freighter payload are published per type over all carriers
-            if grain == "CLASS_DISTANCE_DEFAULT" and measure == "SEATS":
-                continue
             n = db.execute(
                 f"""INSERT INTO t100_priors BY NAME
                 SELECT row_number() OVER (ORDER BY {group}) + {sk - 1} AS prior_sk, '{measure}' AS measure, '{grain}' AS grain,

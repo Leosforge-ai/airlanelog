@@ -318,5 +318,26 @@ measurements with a per-leg band and grade. `make test` 204 passed.
 
 Measured on 18 December (32,971 OpenAP legs): load envelope low -10.1%, high +2.9% median; exact model swapped for a neighbouring
 model 14.1% typical (-29% to +42% by pair); ground speed for airspeed about 11% if used everywhere (a linear extrapolation from 44 legs); 10, 20, 40% of cruise
-bridged 0.18, 0.56, 2.9%; first 100 km of the track missing -24.6%, last 100 km -8.1%. Not validated against measured fuel.
+bridged 0.20, 0.56, 2.8% (E3 is now deterministic; M7b figures were 0.18, 0.56, 2.9% from an unordered sample); first 100 km of the track missing -24.6%, last 100 km -8.1%. Not validated against measured fuel.
 Details: [METHODOLOGY](docs/METHODOLOGY.md#uncertainty-and-accuracy-of-the-fuel-estimate-m7b), [DISCLOSURES](docs/DISCLOSURES.md).
+
+## M8a layered load priors and dropping Bronze
+
+Branch m8a/load-priors. Bronze is a working input: it is deleted once the runs of D-1, D and D+1 have passed QA (default 7-day backstop, 30 days
+the hard limit the configuration refuses to exceed). If adsb.lol removes an archive, that day cannot be rebuilt; published Gold and the audit bundle
+remain. Loads come from a layered table (BTS T-100 carrier × route × type, Eurostat route, carrier × type, Statistics Canada country, type over all
+carriers, body class × distance band, DESNZ haul average as last resort), resolved once per leg with grain, source, reference period and
+departures, and carried into every allocation row, Gold view and static record. Default-grain loads are labelled "default load". Seats come from T-100
+where a cell exists, then OpenAP's seat figure (`ASSUMED_SEATS`), then the body-class average from T-100. Japan MLIT is not included (file not obtainable).
+
+Real run, 18 December (run d1f199ac, the priors file was rebuilt twice during this work, the audit bundle holds the final hash):
+status **AWAITING_APPROVAL** (not approved). Gate 3 passes (0 rows; it was 125,168 before the priors, then 3,274, 166 and 2 while two defects were
+found: a body-class seat figure was missing, T-100 cells without passengers acted as 0% load factor, and a load factor below one passenger rounded
+to zero). Gate 2 stays a WARNING, open for EU (9.79%) and NA (10.14%) only. Gate 8 WARNING: 1,450 legs outside 250–2,500 g/tkm, mostly legs on a
+default belly cargo of a few kilograms (1,203 of the 1,355 allocation rows outside the band use the class × distance cargo default); thresholds unchanged. Gates 6, 7, 9 pass.
+
+Coverage by load layer, passenger-side legs of the primary factor set (EU 6,815, NA 7,824 allocation rows):
+EU: route (Eurostat) 70.4% (of which 68.6% with default belly cargo), class × distance default 28.6%, carrier × type 1.0%.
+NA: carrier × route × type 63.5%, carrier × type 16.3%, class × distance default 19.9%, country 0.2%.
+
+Fuel mass in the solver still uses 80% load, not the resolved load factor.

@@ -13,7 +13,8 @@ SELECT f.leg_key, f.fuel_model_code, f.fuel_kg_mid AS fuel_kg, f.is_fallback,
        coalesce(lp.is_default_load, FALSE) AS is_default_load, lp.seat_basis,
        IF(l.flight_purpose = 'DEDICATED_FREIGHTER', lp.freighter_kg, lp.belly_kg) AS cargo_kg,
        IF(l.flight_purpose <> 'DEDICATED_FREIGHTER' AND lp.seats IS NOT NULL AND lp.pax_lf IS NOT NULL,
-          round(lp.pax_lf * lp.seats)::INTEGER, NULL) AS pax_carried,
+          -- A positive load factor means at least one passenger: zero would leave nothing to allocate to.
+          IF(lp.pax_lf > 0, greatest(1, round(lp.pax_lf * lp.seats)::INTEGER), round(lp.pax_lf * lp.seats)::INTEGER), NULL) AS pax_carried,
        oa.country_iso2 AS origin_country, da.country_iso2 AS dest_country
 FROM silver_star.fact_leg_fuel_estimate f
 JOIN silver_star.dim_run_manifest m ON m.run_id = f.calc_run_id

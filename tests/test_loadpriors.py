@@ -96,3 +96,13 @@ def test_files_must_match_their_pinned_digest(tmp_path):
     with pytest.raises(FileNotFoundError):
         loadpriors.verify_files(tmp_path, [{"name": "missing.csv", "sha256": digest}])
     assert uuid4()
+
+
+def test_a_cell_without_any_passengers_is_no_load_factor_prior(db, tmp_path):
+    path = tmp_path / "t100.csv"
+    path.write_text(CSV_HEADER + row(30, 4200, 0, 0, 0, 100, "DL", "AAA", "BBB", "614"))
+    loadpriors.build_t100(db, [path], ("2025-10", "2026-09"), {"DL": "DAL"}, 20, "f" * 64)
+    got = db.execute(
+        "SELECT count(*) FROM silver_star.dim_allocation_load_prior_v2 WHERE measure = 'PAX_LF' AND grain = 'CARRIER_ROUTE_TYPE'"
+    ).fetchone()[0]
+    assert got == 0

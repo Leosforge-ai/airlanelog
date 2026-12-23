@@ -19,7 +19,7 @@ ground_speed_full_abs_p68_pct = 11.0
 ground_speed_mixed_gs_share = 0.81
 # A stretch of cruise removed and bridged (E3): share of the leg and 68th percentile of the absolute change, percent.
 gap_share_pct = [10.0, 20.0, 40.0]
-gap_abs_p68_pct = [0.18, 0.56, 2.91]
+gap_abs_p68_pct = [0.20, 0.56, 2.78]
 # The first or last N km of the track missing (E4): median fuel shortfall of the leg, percent. Flat beyond 800 km.
 missing_km = [25.0, 50.0, 100.0, 200.0, 400.0, 800.0]
 shortfall_start_median_pct = [9.82, 15.63, 24.59, 32.47, 37.74, 41.03]
