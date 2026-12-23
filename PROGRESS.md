@@ -14,7 +14,7 @@ Mark a milestone done only after its checks pass and Claude approves the final b
 | M7 Outputs, CLI and audit bundle | Done, merged (M7b disclosure and fuel uncertainty and M8a load priors followed) | Reproduce an approved run from versioned inputs, manifests, code revision and credits. Test restatement without overwrites. |
 | M7b Disclosure, retention and fuel uncertainty | Done, merged | Flag every filled-in value, measure the fuel uncertainty, keep positions 7 days, check adsb.lol archives. |
 | M8a Layered load priors and working-input Bronze | Done, merged | Resolve passenger and cargo loads in layers with provenance, drop Bronze after use, withhold intensities without a transport distance. |
-| M8 Cloud and public site | Planned | Validate R2 access isolation, publication rights, brand availability, privacy and legal review before launch. |
+| M8 Cloud and public site | The site is built and previewed locally (`site/`, branch feat/site, see below); cloud, access wall and launch are planned | Validate R2 access isolation, publication rights, brand availability, privacy and legal review before launch. |
 
 M1 includes the local and HTTP reader, projected decoder, provisional
 allowlists, immutable Bronze partitions, Silver identity map and CLI.
@@ -405,4 +405,13 @@ This ends the empty Gold of run a8be8715: `gold.v_publishable` requires a verifi
 3. **Override in the audit bundle and the release record.** `code.override` in the bundle and `code_override` in the release record carry the reasons of a `--allow-code-mismatch` approval, empty otherwise.
 4. **Purge entry.** `make purge` (dry run) and `make purge-execute DATA_DIR=...`, tested on synthetic partitions; nothing is scheduled, the owner checklist has cron and systemd examples for the owner to decide.
 5. **Run without load priors.** `NO_LOAD_PRIORS` warning on stderr at the start, in the result, the pipeline manifest and the audit bundle (`warnings`).
+
+## The public site, built locally (feat/site)
+
+Owner decision of 2026-12-23: build the site locally and say what is needed from Cloudflare. `site/` is a static React 19, Vite 7, Tailwind 4 and TypeScript app (the stack of Sealanelog, system fonts only) that reads only the published files: `airlanelog site-data` (`sitedata.py`) verifies the release record, the Gold Parquet digests and the audit bundle of every published day and writes plain JSON under `site/public/data/`.
+Nothing but Gold and the static files goes in, and an identifier-like key refuses the export. Per-flight rows carry the hour of departure and the figures and flags, no airport, airline, aircraft, flight number or exact time.
+Pages: home, data (routes, airports, airlines, aircraft types, anonymous single flights), analysis (dashboards, coverage of the regions with the legs needed to open each closed one, why there is no forecast), methodology, disclosures (generated from the disclosure block of the data, with the verification record of the emission factors), sources and credits, Impressum and privacy notice (German binding, English version).
+Every figure goes through `<Figure>`, which puts the kinds of filled-in values that can change it, with their share of legs, and the fuel model caveat next to it. Okabe and Ito palette with patterns and direct labels, contrast tested. No cookies, no browser storage, no external request, no analytics.
+Preview: `make site-preview SITE_DATA_DIR=data/candidate-2026-12-18`, then http://127.0.0.1:4173. `make test` also runs the site tests and the type check (27 node tests, 9 Python tests of the export). The live aircraft map is a marked placeholder: it needs the provider's permission and a privacy review. The operator details of the Impressum are read from the untracked `site/.env.production.local` (as on Sealanelog).
+What Cloudflare must provide is in `docs/OWNER_CHECKLIST.md` and the owner file `/tmp/airlanelog_cloudflare_needs.md` (not in git).
 
