@@ -23,7 +23,7 @@ verified_on = "2026-12-23"
 name = "lhv_mj_per_kg"
 value = 43.1
 unit = "MJ per kg"
-method = "Visual check by the owner against his own copy of the document: the row matches, the value stays (Orca decision of 2026-12-23)."
+method = "Visual check by the owner against the owner's own copy of the document: the row matches, the value stays (Orca decision of 2026-12-23)."
 caveat = "ISO 14083:2023 itself was not read (paywalled). Only GLEC, which says it follows ISO 14083, gives 43.1 MJ/kg. Other sources give 42.7 (implied by the ICAO split of 3.16 kg per kg and 74.0 g per MJ) to 44.1 MJ/kg (IPCC 2006 Guidelines, volume 2, chapter 1, table 1.2, page 1.18; DESNZ 2026 fuel properties gives 43.905). The combustion CO2 is fixed at 3.16 kg per kg, so this choice moves well-to-wake emissions by -0.9 to +2.3 percent and the upstream part by -5 to +13 percent: up to about 2 percent on totals."
 [[verification.constant.source]]
 document = "Smart Freight Centre, Global Logistics Emissions Council Framework for Logistics Emissions Accounting and Reporting"

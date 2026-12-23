@@ -197,7 +197,7 @@ set unverified and Gold stays empty (`gold.v_publishable` requires a verified pr
 (`inputs.factor_verification`) and into the disclosure block of every published file (`factor_verification`). What was checked:
 the combustion CO2 of 3.16 kg per kg fuel against ICAO CORSIA leaflets 9 and 3 and UK SI 2021/534 article 28(5)(a); the baseline life
 cycle value of 89 g CO2e per MJ against ICAO document 07 (7th edition, November 2025, pages 3 and 34) and the ICAO life cycle assessment
-supporting document (version 9, section 1.4.5); the lower heating value of 43.1 MJ per kg by the owner against his copy of GLEC Framework v3.3,
+supporting document (version 9, section 1.4.5); the lower heating value of 43.1 MJ per kg by the owner against the owner's copy of GLEC Framework v3.3,
 printed page 87, the jet kerosene row. Caveats, as published: ISO 14083:2023 itself was not read (paywalled); no ICAO document gives a fossil
 jet heating value and other sources give 42.7 to 44.1 MJ per kg (IPCC 2006 44.1, DESNZ 2026 43.905, ICAO's own split implies 42.7), which moves
 well-to-wake emissions by -0.9 to +2.3 percent and the upstream part by -5 to +13 percent, up to about 2 percent on totals; the text of
