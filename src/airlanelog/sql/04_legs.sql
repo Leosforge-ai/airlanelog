@@ -29,6 +29,7 @@ SELECT leg_key,$build AS leg_build_run_id,w.aircraft_sk,$date AS dep_date_utc,de
                     IF($partial AND NOT ground_end AND epoch_ms($date::TIMESTAMP)+86400000-arrival<=2700000,'OPEN_END',NULL),
                     IF(count(*) OVER (PARTITION BY v.icao24,origin_icao,dest_icao,departure//900000)>1,'AMBIGUOUS_MATCH',NULL),
                     IF(origin_icao IS NULL OR dest_icao IS NULL,'UNKNOWN_AIRPORT',NULL),
+                    IF(origin_icao IS NOT NULL AND origin_icao = dest_icao,'SAME_AIRPORT',NULL),
                     IF(origin_icao IS NULL AND origin_icao_inferred IS NOT NULL,'INFERRED_ORIGIN',NULL),
                     IF(dest_icao IS NULL AND dest_icao_inferred IS NOT NULL,'INFERRED_DEST',NULL)],lambda s: s IS NOT NULL) AS quality_flags
 FROM work w JOIN versions v ON w.aircraft_sk=v.aircraft_sk AND w.type=v.doc8643_typecode;

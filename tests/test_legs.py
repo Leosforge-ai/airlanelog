@@ -1,6 +1,7 @@
 import math
 import sys
 from datetime import timedelta
+from itertools import pairwise
 from pathlib import Path
 
 import duckdb
@@ -245,7 +246,10 @@ def test_ground_dwell_split_at_more_than_ten_minutes(tmp_path):
             load.airports_mod.reference_for(AIRPORTS)["sha256"],
             tmp_path / "p.parquet",
         )
-        assert out["leg"].to_list() == [1, 1, 1, 1, 2, 2]
+        # The one-second reading without the ground flag is a flicker (ground_debounced), so the dwell runs from the first
+        # to the fifth reading and is cut at its middle.
+        assert out["ground_debounced"].to_list() == [False, False, True, False, False, False]
+        assert out["leg"].to_list() == [1, 1, 1, 2, 2, 2]
 
 
 def test_cruise_gap_retains_both_airports_and_duration(tmp_path):
@@ -548,3 +552,85 @@ def test_cruise_cadence_variants_thin_only_level_cruise_and_default_is_unchanged
     # Low level cruise keeps its own cadence below the altitude limit.
     low = tracks.clean(frame.with_columns(pl.lit(5000.0).alias("alt_baro_ft")), {"cruise_ms": 60000, "low_cruise_ms": 5000})
     assert cruise(low) > cruise(base)
+
+
+def day_rows(ground, air_low=(), flight="DLH123"):
+    """Rows of one aircraft near EDDF: (t, lat, lon, alt, flag) with alt 'ground' or feet."""
+    return [
+        [t, lat, lon, alt, 5 if alt == "ground" else 120, 270, 0, 0, {"flight": flight, "tas": 120}, "adsb_icao"]
+        for t, lat, lon, alt in sorted([*ground, *air_low], key=lambda r: r[0])
+    ]
+
+
+def build_day(tmp_path, rows):
+    start = trace()["timestamp"] - 7200
+    root = tmp_path / "local"
+    ingest(DAY, parts(tmp_path, pack([trace(timestamp=start, trace=rows)])), root)
+    db = duckdb.connect()
+    legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
+    return db
+
+
+EDDF = (50.026706, 8.55835)
+
+
+def test_a_flickering_ground_flag_on_a_parked_aircraft_creates_no_leg(tmp_path):
+    parked = [(t, *EDDF, "ground") for t in range(0, 1500, 30)]
+    flicker = [(t, EDDF[0], EDDF[1], 400) for t in (800, 810, 820)]  # three readings without the ground flag in the second half of the stop, 10 seconds
+    with build_day(tmp_path, day_rows(parked, flicker)) as db:
+        assert db.execute("SELECT count(*) FROM silver_star.fact_flight_leg").fetchone() == (0,)
+
+
+def test_a_genuine_circuit_back_to_the_same_airport_stays_a_flagged_leg(tmp_path):
+    ground = [(t, *EDDF, "ground") for t in range(0, 120, 30)] + [(t, *EDDF, "ground") for t in range(1500, 1620, 30)]
+    circuit = [(120 + 60 * i, EDDF[0] + 0.05 * (i % 2), EDDF[1] + 0.05 * (i % 3), 3000) for i in range(23)]
+    circuit[0] = (120, EDDF[0], EDDF[1], 900)
+    circuit[-1] = (120 + 60 * 22, EDDF[0], EDDF[1], 900)
+    with build_day(tmp_path, day_rows(ground, circuit)) as db:
+        assert db.execute(
+            "SELECT count(*), min(origin_icao), min(dest_icao), bool_and(list_contains(quality_flags, 'SAME_AIRPORT')) FROM silver_stg.flight_legs_stitched"
+        ).fetchone() == (1, "EDDF", "EDDF", True)
+
+
+def test_a_flicker_during_taxi_in_does_not_move_the_arrival(tmp_path):
+    egll = (51.470748, -0.459909)
+    flight = [(t, EDDF[0] + (egll[0] - EDDF[0]) * (t - 60) / 3000, EDDF[1] + (egll[1] - EDDF[1]) * (t - 60) / 3000, 30000) for t in range(120, 3000, 120)]
+    flight = [(60, *EDDF, 800), *flight, (3060, *egll, 800)]
+    landed = [(t, *egll, "ground") for t in range(3090, 3500, 30)]
+    flicker = [(t, egll[0], egll[1], 150) for t in (3250, 3260, 3270)]
+    start = [(t, *EDDF, "ground") for t in range(0, 60, 30)]
+    with build_day(tmp_path, day_rows(start + landed, flight + flicker)) as db:
+        arrival = db.execute("SELECT epoch(arr_ts_utc) - epoch(dep_ts_utc) FROM silver_star.fact_flight_leg").fetchone()[0]
+        assert db.execute("SELECT count(*) FROM silver_star.fact_flight_leg").fetchone() == (1,)
+        assert arrival == pytest.approx(3000, abs=10)  # first airborne reading to the last one before landing, not to the flicker
+
+
+def test_debounce_only_bridges_short_runs_between_ground_readings_of_one_aircraft():
+    def frame(ground, times, keys=None):
+        n = len(ground)
+        return pl.DataFrame(
+            {
+                "aircraft_sk": keys or [1] * n,
+                "ts_epoch_ms": [t * 1000 for t in times],
+                "is_on_ground": ground,
+                "dt_s": [None] + [float(b - a) for a, b in pairwise(times)],
+            }
+        )
+
+    # flicker of 20 s between ground readings: bridged
+    out = tracks.debounce_ground(frame([True, False, False, True], [0, 10, 30, 40]))
+    assert out["is_on_ground"].to_list() == [True, True, True, True]
+    # a run of 100 s: a flight, not a flicker
+    out = tracks.debounce_ground(frame([True, False, False, True], [0, 10, 110, 120]))
+    assert out["is_on_ground"].to_list() == [True, False, False, True]
+    # an unobserved gap of 300 s before the airborne run: not bridged
+    out = tracks.debounce_ground(frame([True, False, False, True], [0, 300, 310, 320]))
+    assert out["is_on_ground"].to_list() == [True, False, False, True]
+    # no ground reading before it (the aircraft was already flying) or after it
+    out = tracks.debounce_ground(frame([False, False, True], [0, 10, 20]))
+    assert out["is_on_ground"].to_list() == [False, False, True]
+    out = tracks.debounce_ground(frame([True, False, False], [0, 10, 20]))
+    assert out["is_on_ground"].to_list() == [True, False, False]
+    # the ground readings belong to another aircraft
+    out = tracks.debounce_ground(frame([True, False, True], [0, 10, 20], keys=[1, 2, 3]))
+    assert out["is_on_ground"].to_list() == [True, False, True]
