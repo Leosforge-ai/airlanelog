@@ -284,7 +284,7 @@ come from the Gold views only, so only open regions appear. They stay under 5 MB
 and observed-segment-only totals in separate fields, carry the inferred and load flags and the credit
 text of every source used, and need no per-visitor database.
 
-**Code revision.** The build records the git revision and whether the checkout was dirty in `dim_run_manifest.git_commit_sha` and `code_dirty`, and in `runs/<run>/pipeline_manifest.json` (`code`). Approval is refused unless the checkout is clean and at the revision of the build, and the run was built from a clean checkout; an unknown revision (no git checkout, or a run built before this check) is refused too. `--allow-code-mismatch` approves anyway and the accepted reasons are kept under `code_override` in the pipeline manifest. Untracked files that are not ignored make a checkout dirty.
+**Code revision.** The build records the git revision and whether the checkout was dirty in `dim_run_manifest.git_commit_sha` and `code_dirty`, and in `runs/<run>/pipeline_manifest.json` (`code`). Approval is refused unless the checkout is clean and at the revision of the build, and the run was built from a clean checkout; an unknown revision (no git checkout, or a run built before this check) is refused too. `--allow-code-mismatch` approves anyway and the accepted reasons are kept under `code_override` in the pipeline manifest, under `code.override` in the audit bundle and as `code_override` in the release record (empty lists when there was no override). Untracked files that are not ignored make a checkout dirty.
 
 **Audit bundle.** Per run: code version and revision, Python, DuckDB and Polars versions, the digests
 of the adsb.lol release and manifest of every input day, airport snapshot, route table and GLEC source,
@@ -296,7 +296,7 @@ counts, the exported files with digests, the approval, and the attribution text.
 so at a purge on day T the partition dated T-N is already N days old and is deleted: `d <= T - N`. What
 remains is younger than N days when the purge finishes, and a point can pass N days only in the gap before
 the next run, so the purge must run at least daily. Gold snapshots never defer deletion. The command is a dry
-run unless `--execute`, safe to repeat, logs to `retention_log.jsonl`, and refuses a configured period above 90
+run unless `--execute` (`make purge` and `make purge-execute DATA_DIR=...` are the one-command entries, scheduling is the owner's decision, see OWNER_CHECKLIST), safe to repeat, logs to `retention_log.jsonl`, and refuses a configured period above 90
 (Silver) or 30 days (Bronze). A partition name with an invalid date, or a workspace that is in use, is skipped,
 listed under `skipped` and makes the command exit non-zero, while everything else is still purged. It never
 touches `silver/aircraft` (kept while Gold exists, deleted by a blocklist request through its own process) or Gold.

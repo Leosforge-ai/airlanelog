@@ -123,7 +123,7 @@ AGENTS.md, ROSTER.md          Engineering and privacy rules, roles and review
 LICENSE, NOTICE               PolyForm Noncommercial 1.0.0, separate ODbL-1.0 data notice
 .env.example, .gitignore      Empty future R2 settings, files kept out of Git
 pyproject.toml, uv.lock       Package and locked dependencies
-Makefile                      `make test`: pytest and ruff
+Makefile                      `make test`: pytest and ruff; `make purge` (dry run) and `make purge-execute`
 setup.py                      Builds the duplicate-key C extension
 sql                           Link to src/airlanelog/sql
 src/airlanelog/
