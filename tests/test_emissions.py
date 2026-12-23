@@ -683,8 +683,8 @@ def test_each_kind_of_filling_is_flagged_on_the_leg_and_counted_in_the_block(db,
     assert got[clean] == ["ASSUMED_SEATS", "MODELLED_LOAD"]
     assert set(got[messy]) == {
         "INFERRED_AIRPORT", "PARTIAL_TRACK", "SYNONYM_MODEL", "INTERPOLATED_GAP", "REPAIRED_POINTS",
-        "GROUND_SPEED_AS_AIRSPEED", "UNCONVERGED_OR_CAPPED", "ASSUMED_SEATS", "MODELLED_LOAD",
-    }  # no DEFAULT_MASS: its load factor was resolved, so its fuel is calculated at that load
+        "GROUND_SPEED_AS_AIRSPEED", "DEFAULT_MASS", "UNCONVERGED_OR_CAPPED", "ASSUMED_SEATS", "MODELLED_LOAD",
+    }  # DEFAULT_MASS although its fuel follows the resolved load factor: that payload is still assumed
     assert set(got[messy]) <= set(disclosure.CODES)
     block = disclosure.block(db, run)
     counts = {k["code"]: (k["legs"], k["pct"]) for k in block["kinds"]}
@@ -1098,9 +1098,9 @@ def test_the_fuel_estimate_uses_the_resolved_load_factor(db, world, lf, expected
         "SELECT total_kg FROM silver_star.fact_leg_emissions_allocation WHERE leg_key=? AND factor_sk=? AND alloc_rule_sk=1", [key, PRIMARY]
     ).fetchone()
     assert float(total) == pytest.approx(expected * (TTW + WTT))
-    # the envelope stays an empty and a full aircraft, and the flag says the mass is no longer the default
+    # the envelope stays an empty and a full aircraft; the mass is still assumed (now from the load prior), so the flag stays
     row = db.execute("SELECT fe_fuel_kg_low, fe_fuel_kg_mid, fe_fuel_kg_high, fuel_load_source, list_contains(fill_kinds, 'DEFAULT_MASS') FROM silver_star.v_candidate WHERE leg_key=? AND factor_sk=?", [key, PRIMARY]).fetchone()
-    assert row == (pytest.approx(9000.0), pytest.approx(expected), pytest.approx(11000.0), "RESOLVED_LOAD_FACTOR", False)
+    assert row == (pytest.approx(9000.0), pytest.approx(expected), pytest.approx(11000.0), "RESOLVED_LOAD_FACTOR", True)
 
 
 def test_the_default_load_fraction_stays_where_no_load_factor_or_payload_prior_exists(db, world):

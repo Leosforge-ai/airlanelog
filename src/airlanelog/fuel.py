@@ -198,21 +198,23 @@ def intervals(points, repaired=None):
 
 
 MAX_BAD_POINT_PCT = 5.0
-# No commercial aircraft of the allowlist flies slower than this over the ground above this barometric altitude: a jet
+# No commercial aircraft of the allowlist flies slower than this over the ground this high above the ground: a jet
 # is far above its stall speed there, and even a turboprop in a strong headwind seldom drops below it for more than a few
 # readings. Positions that report it for a stretch of the flight (the signature of spoofed or jammed position data: on
 # 2026-12-18 a constant 54 kt at a median 8,000 ft) are invalid points, repaired when rare and otherwise the leg gets no fuel.
+# The height is the barometric altitude less the elevation of an airport within 15 km of the reading (tracks.snap), so a
+# take-off roll or taxi reported as airborne at Denver, Quito or La Paz is not mistaken for it; elsewhere it is the altitude.
 MIN_AIRBORNE_SPEED_KT = 80.0
 MIN_SPEED_CHECK_ALT_FT = 3000.0
 
 
-def implausible_speed(tas, alt):
-    """Readings that claim a speed no airliner flies at that height."""
+def implausible_speed(tas, alt, ground=0.0):
+    """Readings that claim a speed no airliner flies at that height above a nearby airport (sea level where none is near)."""
     with np.errstate(invalid="ignore"):
-        return (tas > 0) & (tas < MIN_AIRBORNE_SPEED_KT) & (alt > MIN_SPEED_CHECK_ALT_FT)
+        return (tas > 0) & (tas < MIN_AIRBORNE_SPEED_KT) & (alt - np.nan_to_num(ground) > MIN_SPEED_CHECK_ALT_FT)
 
 
-def repair_points(points, short_holes):
+def repair_points(points, short_holes, ground=0.0):
     """Repair sparse errors within a leg, counting the original bad pings once.
 
     Keep times and coordinates unchanged. np.interp holds the nearest valid
@@ -221,7 +223,7 @@ def repair_points(points, short_holes):
     group, t, _, _, tas, alt, vs = points
     starts = np.r_[0, np.flatnonzero(np.diff(group)) + 1]
     ends = np.r_[starts[1:], len(group)]
-    masks = (~np.isfinite(tas) | (tas <= 0) | implausible_speed(tas, alt), ~np.isfinite(alt), ~np.isfinite(vs))
+    masks = (~np.isfinite(tas) | (tas <= 0) | implausible_speed(tas, alt, ground), ~np.isfinite(alt), ~np.isfinite(vs))
     invalid = np.logical_or.reduce(masks)
     observed_bad = invalid | short_holes
     pct = 100 * np.add.reduceat(observed_bad.astype(int), starts) / (ends - starts)
@@ -262,10 +264,11 @@ def estimate(frame, legs, pool, priors, substitutes):
             .T
         )
         # Before the repair: how much of each leg claims a speed no airliner flies at that height.
+        ground = batch["elev_ft"].cast(pl.Float64).to_numpy() if "elev_ft" in batch.columns else 0.0
         first = np.r_[0, np.flatnonzero(np.diff(arrays[0])) + 1]
-        fake = 100 * np.add.reduceat(implausible_speed(arrays[4], arrays[5]).astype(int), first) / np.diff(np.r_[first, arrays.shape[1]])
+        fake = 100 * np.add.reduceat(implausible_speed(arrays[4], arrays[5], ground).astype(int), first) / np.diff(np.r_[first, arrays.shape[1]])
         pct, repaired = repair_points(
-            arrays, (batch["tas_source"] == "INTERPOLATED").to_numpy()
+            arrays, (batch["tas_source"] == "INTERPOLATED").to_numpy(), ground
         )
         values, bridge, _ = intervals(arrays, repaired)
         if not len(values[0]):

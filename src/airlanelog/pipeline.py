@@ -122,8 +122,12 @@ def run_day(
     state.data.setdefault("day", day.isoformat())
     # A run without the layered load priors goes on (reviewed per-type priors may still supply loads) but says so, loudly:
     # here, in the result, in the pipeline manifest and in the audit bundle, so that a blocked gate 3 has an obvious reason.
-    state.data["warnings"] = []
-    if not (load_priors and Path(load_priors).is_file()):
+    # The warning belongs to the step that loads the priors: a later call that only approves keeps what that step saw.
+    if state.done("emissions"):
+        state.data.setdefault("warnings", [])
+    else:
+        state.data["warnings"] = []
+    if not state.done("emissions") and not (load_priors and Path(load_priors).is_file()):
         where = f"({load_priors})" if load_priors else "(none given)"
         state.data["warnings"].append(
             {

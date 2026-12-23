@@ -415,3 +415,14 @@ def test_a_run_without_a_priors_file_warns_at_the_start_and_with_one_it_does_not
     capsys.readouterr()
     clean = run(tmp_path / "other", archives, load_priors=_priors_file(tmp_path))
     assert clean["warnings"] == [] and "WARNING" not in capsys.readouterr().err
+
+
+def test_the_load_priors_warning_belongs_to_the_run_that_loaded_them_not_to_the_approval(tmp_path, archives, monkeypatch):
+    _verified_with_priors(monkeypatch)
+    built = run(tmp_path, archives, load_priors=_priors_file(tmp_path))
+    assert built["status"] == "AWAITING_APPROVAL" and built["warnings"] == []
+    # approving from a place without the priors file says nothing about loads the run already had
+    published = run(tmp_path, archives, approval_ref="TICKET-1", load_priors=tmp_path / "elsewhere.parquet")
+    assert published["status"] == "PUBLISHED" and published["warnings"] == []
+    bundle = json.loads((tmp_path / "lake" / "audit" / published["run_id"] / "audit_bundle.json").read_text())
+    assert bundle["warnings"] == []
