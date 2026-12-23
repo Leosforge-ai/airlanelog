@@ -139,11 +139,13 @@ src/airlanelog/
   emissions.py, qa.py         Emissions and allocation SQL, schema and the 14 gates
   disclosure.py, uncertainty.py   Filled-in value registry, Gold flag check, fuel uncertainty band
   publish.py, retention.py    Approval, Gold and static export, audit bundle, purge
+  sitedata.py                 Static data of the public site from the published releases (`airlanelog site-data`)
   footprint.py                Measurement harness for Silver position storage variants
   reference/                  OurAirports, OpenFlights, DESNZ, GLEC, ISO 14083, routes and load file loaders
   seeds/                      Reviewed lists, factors and rules as TOML (hash-recorded per run)
   sql/                        01 schema, 02 views, 03 gates, 04 legs, 05 emissions, 06 load priors
 tests/                        One test module per source module, small synthetic fixtures in tests/fixtures/
+site/                         The public site: React, Vite, Tailwind, node tests (`make site-preview`)
 docs/
   ARCHITECTURE.md             Storage, trace screening, schema, QA gates and pipeline design
   METHODOLOGY.md              Physics, allocation, uncertainty and load priors

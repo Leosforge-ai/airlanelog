@@ -35,8 +35,8 @@ text = "Contains public sector information licensed under the Open Government Li
 [[sources]]
 id = "ISO14083_CORSIA"
 always = true
-licence = "reference constants, unverified"
-text = "Primary fuel constants follow ISO 14083 and ICAO CORSIA references. They are not yet verified by the project owner."
+licence = "reference constants, verified by the owner"
+text = "Primary fuel constants follow ICAO CORSIA documents and the ISO 14083 approach (ISO 14083 itself was not read). The project owner verified them on 2026-12-23; the record with its sources and caveats is in the disclosure block."
 
 [[sources]]
 id = "VRS"

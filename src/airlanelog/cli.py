@@ -53,6 +53,10 @@ def main(argv=None) -> int:
     priors.add_argument("--airports", type=Path, default=Path("data/reference/airports.csv"))
     priors.add_argument("--airlines", type=Path, default=Path("data/reference/airlines.dat"))
     priors.add_argument("--out", type=Path, default=Path("data/reference/loads/load_priors.parquet"))
+    site = sub.add_parser("site-data", help="write the static data of the public site from the published releases (Gold and static files only)")
+    site.add_argument("--data-dir", type=Path, default=Path("data"))
+    site.add_argument("--out", type=Path, default=Path("site/public/data"))
+    site.add_argument("--airports", type=Path, default=Path("data/reference/airports.csv"), help="OurAirports snapshot for airport names")
     check = sub.add_parser("check-archives", help="HEAD every recorded adsb.lol asset and compare sizes, no downloads")
     check.add_argument("--data-dir", type=Path, default=Path("data"))
     for name, arg_type, default, help_text in (
@@ -93,6 +97,10 @@ def main(argv=None) -> int:
             from .loadpriors import build_file
 
             result = build_file(args.reference_dir, args.airports, args.airlines, args.out)
+        elif args.command == "site-data":
+            from .sitedata import export_site_data
+
+            result = export_site_data(args.data_dir, args.out, args.airports)
         elif args.command == "check-archives":
             from .archive_check import check_archives
 

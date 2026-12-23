@@ -82,6 +82,16 @@ is unverified, so UK short and long-haul freighter legs receive no fallback row.
 3. **Intensity rules and limits**: confirm 50 km, a track of twice the straight line, and the export limits of 25,000 g/tkm and 2,500 g/pkm (`seeds/intensity.toml`). Gate 8 now blocks above the limits.
 4. **Seat uncertainty outside the US**: the type average is measured against foreign operators that fly to the US only (14.7%). European short-haul cabins are not measured.
 
+## The public site (feat/site)
+
+1. **Impressum values**: the name, c/o, street and city come from `site/.env.production.local` (`VITE_OPERATOR_NAME`, `_CARE_OF`, `_STREET`, `_CITY`), as on Sealanelog, so they are not in git. I did not read that file. Without them the build fails (a local preview shows marked placeholders).
+2. **Privacy notice**: it describes the planned set-up (Cloudflare Pages, Cloudflare Access with its `CF_Authorization` cookie, no analytics, no external request) and must be checked against the real one at launch, and by counsel. Check the removal address and the statement that requests are handled by hand.
+3. **Per-flight rows on the site**: they show the figures (CO2e rounded to two significant digits) and flags, no airport, airline, aircraft, flight number or time of day; departures by hour appear only summed over all flights (review fix: exact figures with the hour could be joined to the airports and routes with a single flight and a timetable). Confirm that this is how far per-flight data may go, or drop the per-flight table. Note that the route and airport aggregates already single out a route or airport with one flight on the day. The aggregates show airports, airlines and types.
+4. **AI label**: the footer and the privacy notice say the texts were drafted with AI assistance and are not yet reviewed. Review them and change the line.
+5. **Credit text in the published files**: the attribution of the factor set in the file of 2026-12-18 still says it is not yet verified (older than the verification). The site explains this next to the list. A restated run would carry the new text.
+6. **What Cloudflare must provide**: see `/tmp/airlanelog_cloudflare_needs.md` (access application, Pages project, R2 bucket, tokens, domain). Nothing is created yet.
+7. **Live aircraft map**: a marked placeholder only, it needs the provider's permission and its own privacy review.
+
 ## Scheduling the purge (decision for the owner, nothing is installed)
 
 Nothing runs the purge today. `make purge` shows what it would delete (a dry run) and `make purge-execute` deletes expired Bronze and Silver position partitions and expired day workspaces, logs to `<DATA_DIR>/retention_log.jsonl` and is safe to repeat. `DATA_DIR` defaults to `data`.
