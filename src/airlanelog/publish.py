@@ -10,7 +10,6 @@ from __future__ import annotations
 import hashlib
 import json
 import platform
-import subprocess
 import tomllib
 from datetime import UTC, date, datetime
 from importlib.resources import files
@@ -19,7 +18,7 @@ from uuid import UUID
 
 import duckdb
 
-from . import __version__, disclosure
+from . import __version__, codeversion, disclosure
 from .errors import SafeError
 
 GOLD_VIEWS = (
@@ -264,15 +263,6 @@ def _seed_digests() -> dict:
     return out
 
 
-def _git_state() -> dict:
-    try:
-        sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10, check=True).stdout.strip()
-        dirty = bool(subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True, timeout=10, check=True).stdout.strip())
-        return {"commit": sha, "dirty": dirty}
-    except (OSError, subprocess.SubprocessError):
-        return {"commit": None, "dirty": None}
-
-
 def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | None = None) -> dict:
     """Write audit/<run>/audit_bundle.json, ATTRIBUTION.md and SHA256SUMS."""
     import polars
@@ -303,7 +293,7 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
         "status": status,
         "approval": approval,
         "run_manifest": manifest_row,
-        "code": {"airlanelog": __version__, **_git_state(), "python": platform.python_version(),
+        "code": {"airlanelog": __version__, **codeversion.git_state(), "python": platform.python_version(),
                  "duckdb": duckdb.__version__, "polars": polars.__version__},
         "inputs": {
             "bronze_manifests": table(

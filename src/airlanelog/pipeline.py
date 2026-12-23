@@ -18,7 +18,7 @@ from uuid import UUID
 
 import duckdb
 
-from . import emissions, ingest, legs, loadpriors, publish, qa, retention
+from . import codeversion, emissions, ingest, legs, loadpriors, publish, qa, retention
 from .errors import SafeError
 from .qa import BlockingQAError
 from .reference import factors as factors_mod
@@ -100,6 +100,7 @@ def run_day(
     load_priors: Path | None = None,
     shards: int = 32,
     references: dict | None = None,
+    allow_code_mismatch: bool = False,
 ) -> dict:
     if partial and approval_ref:
         raise SafeError("a partial (single-day) run is diagnostic and cannot be published")
@@ -169,6 +170,9 @@ def run_day(
         retention.compact_database(db_path)
         state.data["run_id"] = str(run)
         state.data["iso_factor_sk"] = iso_sk
+        with duckdb.connect(str(db_path), read_only=True) as db:
+            commit, dirty = db.execute("SELECT git_commit_sha, code_dirty FROM silver_star.dim_run_manifest WHERE run_id=?", [run]).fetchone()
+        state.data["code"] = {"commit": commit, "dirty": dirty}  # the revision the run was built from, kept in the pipeline manifest
         state.mark("build", run_id=str(run), outcome=outcome)
     run = UUID(state.data["run_id"])
     if state.data["steps"]["build"]["outcome"] == "QA_FAILED":
@@ -202,6 +206,9 @@ def run_day(
         # 5. publish only what the gates open, and only with a human approval reference
         if outcome == "QA_PASSED" and approval_ref and not state.done("publish"):
             supersedes = state.data.get("restated_from") or publish.previous_release(root, day.isoformat(), str(run))
+            accepted = codeversion.check_approval(state.data.get("code") or {}, codeversion.git_state(), allow=allow_code_mismatch)
+            if accepted:
+                state.data["code_override"] = accepted  # approved from another checkout on purpose, kept in the pipeline manifest
             publish.approve(db, run, approval_ref)
             exported = publish.export_gold(db, root, run)
             static = publish.build_static(db, root, run)
@@ -269,6 +276,7 @@ def rebuild_day(day: date, root: Path, *, local_parts=None, approval_ref=None, *
     now_seeds = publish._seed_digests()
     differences = {
         "code": bundle["code"]["airlanelog"] != publish.__version__,
+        "code_commit": bundle["code"].get("commit") != codeversion.git_state()["commit"],
         "seeds": sorted(k for k, v in now_seeds.items() if bundle["inputs"]["seed_digests"].get(k) != v),
         "reference_files": sorted(
             k
