@@ -40,6 +40,20 @@ def archives(tmp_path):
     return out
 
 
+def _priors_file(tmp_path, seats=150.0):
+    """A minimal layered priors file (one T-100-style seat cell for the A320), the format build-priors writes."""
+    path = tmp_path / f"priors-{seats:g}.parquet"
+    with duckdb.connect() as db:
+        db.execute(
+            f"""COPY (SELECT 1::BIGINT AS prior_sk, 'SEATS' AS measure, 'TYPE_ALL_CARRIERS' AS grain, NULL::VARCHAR AS operator_icao,
+                       NULL::VARCHAR AS airport_a, NULL::VARCHAR AS airport_b, 'A320' AS doc8643_typecode, NULL::VARCHAR AS country_iso2,
+                       NULL::VARCHAR AS body_class, NULL::VARCHAR AS distance_band, {seats}::DOUBLE AS value, 100.0::DOUBLE AS n_departures,
+                       'SYNTHETIC' AS source_code, 'test' AS licence, DATE '2025-10-01' AS ref_period_start,
+                       DATE '2026-09-30' AS ref_period_end, 'synthetic' AS source_sha256) TO '{path}' (FORMAT parquet)"""
+        )
+    return path
+
+
 def run(tmp_path, archives, **kwargs):
     return pipeline.run_day(
         DAY, tmp_path / "lake", airports=AIRPORTS, desnz=DESNZ, local_parts=archives, shards=1, **kwargs
@@ -131,7 +145,8 @@ def test_publish_needs_an_approval_reference_then_exports_everything(tmp_path, a
 def test_restate_adds_a_second_run_beside_the_first(tmp_path, archives, monkeypatch):
     _verified_with_priors(monkeypatch)
     lake = tmp_path / "lake"
-    first = run(tmp_path, archives, approval_ref="TICKET-1")
+    priors = _priors_file(tmp_path)
+    first = run(tmp_path, archives, approval_ref="TICKET-1", load_priors=priors)
     old_files = {str(p): p.read_bytes() for p in (lake / "gold").rglob("*.parquet")}
     second = run(tmp_path, archives, approval_ref="TICKET-2", restate=True)
     assert second["status"] == "PUBLISHED" and second["run_id"] != first["run_id"]
@@ -220,14 +235,18 @@ def test_rebuild_recalculates_an_old_day_from_the_recorded_inputs(tmp_path, arch
 
     _verified_with_priors(monkeypatch)
     lake = tmp_path / "lake"
-    first = run(tmp_path, archives, approval_ref="TICKET-1")
+    priors = _priors_file(tmp_path)
+    first = run(tmp_path, archives, approval_ref="TICKET-1", load_priors=priors)
     old_files = {str(p): p.read_bytes() for p in (lake / "gold").rglob("run-*.parquet")}
     # Everything the pipeline needs to recompute has expired: Bronze, positions and the workspace.
     retention.purge(lake, DAY + timedelta(days=60), dry_run=False)
     assert not list((lake / "bronze").iterdir()) and not (lake / "work" / DAY.isoformat() / "workspace.duckdb").exists()
-    result = pipeline.rebuild_day(DAY, lake, approval_ref="TICKET-2", **{k: v for k, v in kwargs(archives).items()})
+    result = pipeline.rebuild_day(DAY, lake, approval_ref="TICKET-2", load_priors=priors, **kwargs(archives))
     assert result["status"] == "PUBLISHED" and result["run_id"] != first["run_id"]
-    assert result["rebuild"] == {"original_run": first["run_id"], "differences": {"code": False, "code_commit": False, "seeds": [], "reference_files": []}}
+    assert result["rebuild"] == {
+        "original_run": first["run_id"],
+        "differences": {"code": False, "code_commit": False, "seeds": [], "reference_files": [], "load_priors": False},
+    }
     assert len(list((lake / "bronze").iterdir())) == 3
     assert all(Path(k).read_bytes() == v for k, v in old_files.items())
     releases = [json.loads(p.read_text()) for p in (lake / "gold/_releases/dep_date=2026-12-18").iterdir()]
@@ -238,9 +257,10 @@ def test_rebuild_recalculates_an_old_day_from_the_recorded_inputs(tmp_path, arch
 def test_rebuild_refuses_a_different_archive_or_an_unpublished_day(tmp_path, archives, monkeypatch):
     _verified_with_priors(monkeypatch)
     lake = tmp_path / "lake"
+    priors = _priors_file(tmp_path)
     with pytest.raises(ValueError, match="no published run"):
-        pipeline.rebuild_day(DAY, lake, **kwargs(archives))
-    run(tmp_path, archives, approval_ref="TICKET-1")
+        pipeline.rebuild_day(DAY, lake, load_priors=priors, **kwargs(archives))
+    run(tmp_path, archives, approval_ref="TICKET-1", load_priors=priors)
     other = dict(archives)
     folder = tmp_path / "different"
     folder.mkdir()
@@ -249,18 +269,52 @@ def test_rebuild_refuses_a_different_archive_or_an_unpublished_day(tmp_path, arc
 
     shutil.rmtree(lake / "bronze" / f"dt={DAY.isoformat()}")
     with pytest.raises(ValueError, match="differs from the original run"):
-        pipeline.rebuild_day(DAY, lake, **kwargs(other))
+        pipeline.rebuild_day(DAY, lake, load_priors=priors, **kwargs(other))
 
 
 def test_the_rebuild_command_runs_from_the_command_line(tmp_path, archives, monkeypatch, capsys):
     _verified_with_priors(monkeypatch)
     lake = tmp_path / "lake"
-    run(tmp_path, archives, approval_ref="TICKET-1")
-    args = ["rebuild", "--day", DAY.isoformat(), "--data-dir", str(lake), "--airports", str(AIRPORTS), "--desnz", str(DESNZ), "--approval-ref", "TICKET-2"]
+    priors = _priors_file(tmp_path)
+    run(tmp_path, archives, approval_ref="TICKET-1", load_priors=priors)
+    args = ["rebuild", "--day", DAY.isoformat(), "--data-dir", str(lake), "--airports", str(AIRPORTS), "--desnz", str(DESNZ), "--approval-ref", "TICKET-2",
+            "--load-priors", str(priors)]
     for day, (aa, ab) in archives.items():
         args += ["--local-parts", day.isoformat(), str(aa), str(ab)]
     assert cli.main(args) == 0
-    assert json.loads(capsys.readouterr().out)["rebuild"]["differences"]["seeds"] == []
+    out = json.loads(capsys.readouterr().out)
+    assert out["rebuild"]["differences"]["seeds"] == [] and out["rebuild"]["differences"]["load_priors"] is False
+    with duckdb.connect(str(lake / "work" / DAY.isoformat() / "workspace.duckdb"), read_only=True) as db:
+        from airlanelog.loadpriors import sha256_file
+
+        assert db.execute("SELECT load_priors_sha256 FROM silver_star.dim_run_manifest").fetchone() == (sha256_file(priors),)
+
+
+def test_a_rebuild_never_runs_without_loads(tmp_path, archives, monkeypatch, capsys):
+    """A missing priors file stops the rebuild before anything is ingested, from Python and from the command line."""
+    _verified_with_priors(monkeypatch)
+    lake = tmp_path / "lake"
+    priors = _priors_file(tmp_path)
+    first = run(tmp_path, archives, approval_ref="TICKET-1", load_priors=priors)
+    missing = tmp_path / "no-priors.parquet"
+    with pytest.raises(ValueError, match="load priors"):
+        pipeline.rebuild_day(DAY, lake, load_priors=missing, **kwargs(archives))
+    with pytest.raises(ValueError, match="load priors"):
+        pipeline.rebuild_day(DAY, lake, **kwargs(archives))
+    args = ["rebuild", "--day", DAY.isoformat(), "--data-dir", str(lake), "--airports", str(AIRPORTS), "--desnz", str(DESNZ),
+            "--load-priors", str(missing)]
+    assert cli.main(args) == 1
+    assert "load priors" in capsys.readouterr().err
+    # Nothing new was built: the published run is still the only one.
+    assert sorted(p.name for p in (lake / "runs").iterdir()) == [first["run_id"]]
+
+
+def test_a_rebuild_reports_changed_load_priors(tmp_path, archives, monkeypatch):
+    _verified_with_priors(monkeypatch)
+    lake = tmp_path / "lake"
+    run(tmp_path, archives, approval_ref="TICKET-1", load_priors=_priors_file(tmp_path, seats=150.0))
+    result = pipeline.rebuild_day(DAY, lake, load_priors=_priors_file(tmp_path, seats=160.0), **kwargs(archives))
+    assert result["rebuild"]["differences"]["load_priors"] is True
 
 
 def make_bronze_and_states(root, days, verified):

@@ -323,8 +323,9 @@ runs are verified. Recalculating an old day after a method change therefore mean
 there, otherwise a new download of the same adsb.lol release, then all of Silver, fuel, emissions and QA again.
 `airlanelog rebuild --day D` does that from the audit bundle of the latest published run: it re-ingests the recorded release tag
 (through the recorded asset URLs), refuses the rebuild if the archive's SHA-256 differs from the original, runs the day as a new
-run beside the old one (`run --restate`) and reports whether the code revision, seed files or reference files differ from
-the original run. The run manifest and the audit bundle hold what a rebuild needs: release tag and asset list, SHA-256 of
+run beside the old one (`run --restate`) and reports whether the code revision, seed files, reference files or load priors differ from
+the original run. It needs the load priors file (`--load-priors`, default `data/reference/loads/load_priors.parquet`) and refuses to
+start without it, so a rebuild never runs without loads. The run manifest and the audit bundle hold what a rebuild needs: release tag and asset list, SHA-256 of
 every part and of the whole day, the code version, and the digests of every reference file and seed.
 
 **adsb.lol gives no availability guarantee.** Its documentation says the data comes "with no accuracy or availability

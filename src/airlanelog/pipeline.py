@@ -251,9 +251,15 @@ def rebuild_day(day: date, root: Path, *, local_parts=None, approval_ref=None, *
     Positions are kept only a few days, so an old day is rebuilt from Bronze if it is still there
     and otherwise from a fresh download of the same adsb.lol release. The archive digest must
     match the original run. The result is a new run beside the old one (``restate``), and the
-    reply lists what differs from the original: code revision, seed files, reference files.
+    reply lists what differs from the original: code revision, seed files, reference files and the load priors.
+    A rebuild never runs without loads: ``load_priors`` must name an existing priors file.
     """
     root = Path(root)
+    priors = kwargs.get("load_priors")
+    if not priors or not Path(priors).is_file():
+        raise SafeError(
+            "a rebuild needs the load priors file (--load-priors, built by build-priors); without it every allocation would lack its loads"
+        )
     records = sorted((root / "gold" / publish.RELEASES / f"dep_date={day.isoformat()}").glob("release-*.json"), key=lambda p: p.stat().st_mtime)
     if not records:
         raise SafeError("this day has no published run to rebuild, use run")
@@ -283,6 +289,7 @@ def rebuild_day(day: date, root: Path, *, local_parts=None, approval_ref=None, *
             for k, v in {"airports": kwargs["airports"], "desnz": kwargs["desnz"], **references}.items()
             if bundle["inputs"]["reference_files"].get(k) != publish.sha256_file(Path(v))
         ),
+        "load_priors": bundle["inputs"].get("load_priors_sha256") != loadpriors.sha256_file(priors),
     }
     result = run_day(day, root, local_parts=local_parts, approval_ref=approval_ref, restate=True, **kwargs)
     return {**result, "rebuild": {"original_run": original, "differences": differences}}

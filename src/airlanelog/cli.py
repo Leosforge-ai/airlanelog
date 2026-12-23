@@ -62,6 +62,7 @@ def main(argv=None) -> int:
         ("--desnz", Path, Path("data/reference/desnz-2026-flat.xlsx"), None),
         ("--routes", Path, None, "pinned VRS routes.csv.gz"),
         ("--glec-pdf", Path, None, "owner GLEC PDF, hashed into the audit bundle"),
+        ("--load-priors", Path, Path("data/reference/loads/load_priors.parquet"), "layered load priors built by build-priors, required (the rebuild fails if the file is missing)"),
         ("--approval-ref", str, None, "human approval reference to publish the new run"),
     ):
         rebuild.add_argument(name, type=arg_type, default=default, help=help_text, required=name == "--day")
@@ -111,6 +112,7 @@ def main(argv=None) -> int:
                 approval_ref=args.approval_ref,
                 allow_code_mismatch=args.allow_code_mismatch,
                 references={"glec_pdf": args.glec_pdf} if args.glec_pdf else None,
+                load_priors=args.load_priors,
             )
         else:
             from .pipeline import run_day
