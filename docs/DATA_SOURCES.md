@@ -248,5 +248,6 @@ These exclusions apply even to fallbacks. No retrieval or attribution is planned
 | tar1090-db as a separate source | Trace fields already supply the screening inputs. Avoid extra identity enrichment. |
 | EUROCONTROL SET | Licence forbids comparisons between aircraft types or operators. |
 | ICAO ICEC API | Non-commercial use only, with no storing or publishing results. |
+| EEA/EMEP LTO emissions calculator (Annex X, 2023) | Opened for validation and rejected: every sheet is marked "©EUROCONTROL 2023. All rights reserved" and forbids use for comparative analysis of fuel efficiency or emissions across aircraft models. The downloaded copy was deleted. |
 | EUROCONTROL ADRR | Restricted research access and reuse conditions do not fit reproducible public outputs. |
 | EUROCONTROL AEM / IMPACT / BADA | Access and redistribution rights have not been established for this project. |

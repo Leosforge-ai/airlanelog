@@ -68,6 +68,7 @@ def run_day(
     approval_ref: str | None = None,
     restate: bool = False,
     partial: bool = False,
+    allow_partial_archive: bool = False,
     shards: int = 32,
     references: dict | None = None,
 ) -> dict:
@@ -89,6 +90,11 @@ def run_day(
         return {**state.data, "note": "already published; use restate to add a new run"}
     state.data.setdefault("day", day.isoformat())
     started = time.monotonic()
+    if state.done("build") and not (work / "workspace.duckdb").exists():
+        # The workspace was purged under the retention rules before the run finished. Redo from the build.
+        for step in ("build", "emissions", "qa", "publish"):
+            state.data["steps"].pop(step, None)
+        state.save()
 
     # 1. ingest (streamed, never stored raw). The ingest itself is idempotent per day.
     if not state.done("ingest"):
@@ -98,9 +104,11 @@ def run_day(
             if local_parts and d in local_parts:
                 m = ingest.ingest(d, list(local_parts[d]), root, "local")
             else:
-                tag = release_tag(d)
-                m = ingest.ingest(d, ingest.release_parts(tag)[1], root, tag)
-            manifests.append({"day": m["day"], "release_tag": m["release_tag"], "file_sha256": m["file_sha256"], "run_id": m["run_id"]})
+                m = ingest.ingest_release(d, root, allow_partial=allow_partial_archive)
+            manifests.append({
+                "day": m["day"], "release_tag": m["release_tag"], "fallback": m.get("fallback"),
+                "file_sha256": m["file_sha256"], "run_id": m["run_id"],
+            })
         state.mark("ingest", days=manifests)
 
     # 2. build: Silver legs, route inference, fuel. A fresh workspace unless a finished one exists.
@@ -153,7 +161,7 @@ def run_day(
         outcome = state.data["steps"]["qa"]["outcome"]
         # 5. publish only what the gates open, and only with a human approval reference
         if outcome == "QA_PASSED" and approval_ref and not state.done("publish"):
-            supersedes = state.data.get("restated_from")
+            supersedes = state.data.get("restated_from") or publish.previous_release(root, day.isoformat(), str(run))
             publish.approve(db, run, approval_ref)
             exported = publish.export_gold(db, root, run)
             static = publish.build_static(db, root, run)
@@ -186,3 +194,45 @@ def _finish(state: DayState, root: Path, db_path: Path, run: UUID, status: str, 
                 [run],
             ).fetchall()
     return {**state.data, "run_id": str(run), "gates": [list(g) for g in gates]}
+
+
+def rebuild_day(day: date, root: Path, *, local_parts=None, approval_ref=None, **kwargs) -> dict:
+    """Recalculate a published day from the inputs its audit bundle recorded.
+
+    Positions are kept only a few days, so an old day is rebuilt from Bronze if it is still there
+    and otherwise from a fresh download of the same adsb.lol release. The archive digest must
+    match the original run. The result is a new run beside the old one (``restate``), and the
+    reply lists what differs from the original: code revision, seed files, reference files.
+    """
+    root = Path(root)
+    records = sorted((root / "gold" / publish.RELEASES / f"dep_date={day.isoformat()}").glob("release-*.json"), key=lambda p: p.stat().st_mtime)
+    if not records:
+        raise SafeError("this day has no published run to rebuild, use run")
+    original = json.loads(records[-1].read_text())["run_id"]
+    bundle = json.loads((root / "audit" / original / "audit_bundle.json").read_text())
+    manifests = {m["day"]: m for m in bundle["inputs"]["bronze_manifests"]}  # assets are parsed JSON
+    for d, m in manifests.items():
+        d = date.fromisoformat(d)
+        if local_parts and d in local_parts:
+            got = ingest.ingest(d, list(local_parts[d]), root, "local")
+        elif m["release_tag"] == "local":
+            raise SafeError("the original run read local archives, pass them again")
+        else:
+            assets = m.get("assets") or []
+            urls = [a["url"] for a in assets] or ingest.release_parts(m["release_tag"])[1]
+            got = ingest.ingest(d, urls, root, m["release_tag"], meta={"assets": assets, "fallback": m.get("fallback"), "tag_requested": m.get("tag_requested")})
+        if got["file_sha256"] != m["file_sha256"]:
+            raise SafeError(f"the archive for {d} differs from the original run, a rebuild would not be the same input")
+    references = kwargs.get("references") or {}
+    now_seeds = publish._seed_digests()
+    differences = {
+        "code": bundle["code"]["airlanelog"] != publish.__version__,
+        "seeds": sorted(k for k, v in now_seeds.items() if bundle["inputs"]["seed_digests"].get(k) != v),
+        "reference_files": sorted(
+            k
+            for k, v in {"airports": kwargs["airports"], "desnz": kwargs["desnz"], **references}.items()
+            if bundle["inputs"]["reference_files"].get(k) != publish.sha256_file(Path(v))
+        ),
+    }
+    result = run_day(day, root, local_parts=local_parts, approval_ref=approval_ref, restate=True, **kwargs)
+    return {**result, "rebuild": {"original_run": original, "differences": differences}}

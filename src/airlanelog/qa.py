@@ -18,7 +18,11 @@ class BlockingQAError(RuntimeError):
 def apply_schema(db: duckdb.DuckDBPyConnection) -> None:
     db.execute((SQL / "01_schema.sql").read_text())
     load_regions(db)
-    db.execute((SQL / "02_views.sql").read_text())
+    from . import disclosure, uncertainty
+
+    views = (SQL / "02_views.sql").read_text()
+    views = views.replace("__FILL_KINDS__", disclosure.fill_kinds_sql()).replace("__PCT_FILL_p__", disclosure.pct_columns("p")).replace("__BAND_COLUMNS__", uncertainty.band_columns())
+    db.execute(views)
 
 
 def load_regions(db: duckdb.DuckDBPyConnection) -> dict:
@@ -50,7 +54,8 @@ def load_manifest(db: duckdb.DuckDBPyConnection, path: Path) -> None:
                fetched_at_utc: 'TIMESTAMPTZ', kept_aircraft: 'UBIGINT', kept_points: 'UBIGINT',
                seeds: 'JSON', coverage_hours_present: 'UTINYINT',
                raw_stream_records_total: 'UBIGINT', bronze_written_records: 'UBIGINT',
-               dropped: 'MAP(VARCHAR, UBIGINT)'
+               dropped: 'MAP(VARCHAR, UBIGINT)', tag_requested: 'VARCHAR', fallback: 'VARCHAR',
+               repository: 'VARCHAR', assets: 'JSON', archive_quality: 'JSON'
            })""",
         [str(path)],
     )

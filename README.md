@@ -152,6 +152,11 @@ src/airlanelog/emissions.py   Runs the M5 SQL for one staged calculation
 src/airlanelog/pipeline.py    One day end to end, resumable, with approval-gated publishing
 src/airlanelog/publish.py     Approval, Gold Parquet export, static JSON, audit bundle
 src/airlanelog/retention.py   Purge job for expired Bronze and Silver position partitions
+src/airlanelog/disclosure.py  Registry of filled-in values, Gold flag check, disclosure block
+src/airlanelog/uncertainty.py Fuel uncertainty measurements and the per-leg band and grade
+src/airlanelog/releases.py    adsb.lol release lookup and archive plausibility checks
+src/airlanelog/archive_check.py HEAD check of the recorded adsb.lol assets
+docs/DISCLOSURES.md           Every filled-in value, its flag and measured effect
 src/airlanelog/cli.py         `airlanelog run` and `airlanelog purge`
 tests/test_emissions.py       Allocation, RFI, fallback and Gold flag tests
 tests/test_legs.py            Geometry, midnight, gaps and numerical tests

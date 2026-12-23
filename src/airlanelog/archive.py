@@ -18,7 +18,8 @@ BLOCK = 1024 * 1024
 MAX_TRACE = 32 * BLOCK
 
 
-def chunks(parts):
+def chunks(parts, info=None):
+    """Yield the bytes of every part. ``info`` collects name, size and SHA-256 of each part."""
     for part in parts:
         with (
             part.open("rb") if isinstance(part, Path) else urlopen(part, timeout=90)
@@ -29,18 +30,25 @@ def chunks(parts):
                     raise OSError("incomplete HTTP response")
                 expected = f.headers.get("Content-Length")
             size = 0
+            digest = hashlib.sha256()
             while block := f.read(BLOCK):
                 size += len(block)
+                digest.update(block)
                 yield block
             if not size or (expected is not None and size != int(expected)):
                 raise OSError("empty or incomplete archive part")
+            if info is not None:
+                name = part.name if isinstance(part, Path) else PurePosixPath(str(part)).name
+                info.append({"name": name, "size": size, "sha256": digest.hexdigest()})
 
 
 class DayStream(io.RawIOBase):
     """Hash every byte exactly once, including padding following the tar EOF."""
 
     def __init__(self, parts):
-        self.blocks = chunks(parts)
+        self.assets = []
+        self.folders = set()
+        self.blocks = chunks(parts, self.assets)
         self.pending = memoryview(b"")
         self.digest = hashlib.sha256()
         self.size = 0
@@ -79,6 +87,8 @@ def batches(stream, drops: Counter):
             ):
                 continue
             stream.trace_count += 1
+            if len(path.parts) >= 2 and re.fullmatch(r"[0-9a-f]{2}", path.parts[-2]):
+                stream.folders.add(path.parts[-2])
             with tar.extractfile(member) as raw:
                 try:
                     with gzip.GzipFile(fileobj=raw) as gz:

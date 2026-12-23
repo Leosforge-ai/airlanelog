@@ -321,13 +321,13 @@ def test_writer_lock_covers_stream(tmp_path, monkeypatch):
 
     original = archive.chunks
 
-    def observed(parts):
+    def observed(parts, info=None):
         with (
             (tmp_path / ".ingest.lock").open("a") as other,
             pytest.raises(BlockingIOError),
         ):
             fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield from original(parts)
+        yield from original(parts, info)
 
     monkeypatch.setattr(archive, "chunks", observed)
     ingest(DAY, parts(tmp_path, pack([trace()])), tmp_path)

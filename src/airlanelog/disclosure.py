@@ -1,0 +1,240 @@
+"""Every kind of filled-in value, how it is flagged, and the checks that keep the flags honest.
+
+Owner rule (2026-12-23): whenever missing information is filled in, say so in the documentation and
+next to the value. The registry below is the single list. Gold carries ``fill_kinds`` (a list of
+these codes) on each leg and a ``pct_fill_<code>`` column on each aggregate, each static file carries
+a disclosure block with plain-language text and the share of legs per kind, and
+``verify_gold`` refuses to export a Gold view that shows a derived value without its flag.
+The texts are meant to be rendered by a site next to the values they qualify.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .errors import SafeError
+
+
+@dataclass(frozen=True)
+class Kind:
+    code: str
+    title: str
+    text: str  # plain language, shown to a reader
+    sql: str  # boolean expression over the columns of silver_star.v_candidate
+
+
+KINDS = (
+    Kind(
+        "INFERRED_AIRPORT",
+        "Airport taken from a route table",
+        "One end of this flight was not seen on the ground by the receivers. The airport comes from a public table of airline "
+        "routes, matched to the callsign and checked against the flight path. It can be wrong.",
+        "'CALLSIGN_ROUTE_TABLE' IN (origin_source, dest_source)",
+    ),
+    Kind(
+        "PARTIAL_TRACK",
+        "Fuel covers only the part of the flight we saw",
+        "Take-off or landing was not observed, so the fuel counts only the observed part of the flight and is too low. "
+        "These flights are never added to the totals of fully observed flights.",
+        "NOT (origin_source = 'OBSERVED_SNAP' AND dest_source = 'OBSERVED_SNAP')",
+    ),
+    Kind(
+        "SYNONYM_MODEL",
+        "Fuel from a similar aircraft model",
+        "No performance model exists for this exact aircraft type, so the model of a similar type chosen by the OpenAP library was used.",
+        "fuel_model_class = 'SYNONYM'",
+    ),
+    Kind(
+        "SURROGATE_MODEL",
+        "Fuel from a reviewed substitute model",
+        "No model exists for this aircraft type, so a substitute type that the project reviewed was used.",
+        "fuel_model_class = 'SURROGATE'",
+    ),
+    Kind(
+        "DISTANCE_FALLBACK",
+        "Emissions from a distance factor",
+        "No fuel estimate was possible, so emissions come from a published average per tonne-kilometre or passenger-kilometre.",
+        "fuel_model_class = 'FALLBACK'",
+    ),
+    Kind(
+        "INTERPOLATED_GAP",
+        "Gaps in the track were bridged",
+        "The receivers lost the aircraft for a while. The missing part was filled with a straight, level flight between the last and next position.",
+        "coalesce(fe_gap_interpolated_pct, 0) > 0",
+    ),
+    Kind(
+        "REPAIRED_POINTS",
+        "Invalid position data was repaired",
+        "Some speed, altitude or climb-rate readings were missing or impossible and were interpolated from their neighbours.",
+        "coalesce(fe_bad_point_pct, 0) > 0",
+    ),
+    Kind(
+        "GROUND_SPEED_AS_AIRSPEED",
+        "Ground speed used as airspeed",
+        "The aircraft did not broadcast its airspeed for all or part of the flight, so ground speed was used. Wind is not modelled, "
+        "so headwinds and tailwinds change the real fuel burn.",
+        "fe_tas_source IN ('GS_RAW', 'MIXED')",
+    ),
+    Kind(
+        "DEFAULT_MASS",
+        "Aircraft mass assumed",
+        "Take-off mass is not known. The model assumes a typical payload (80 percent of capacity) and no extra reserve fuel. "
+        "The range between an empty and a full aircraft is shown as the low and high estimate.",
+        "fe_payload_prior_ref IS NULL OR fe_payload_prior_ref = 'OPENAP_DIAGNOSTIC'",
+    ),
+    Kind(
+        "UNCONVERGED_OR_CAPPED",
+        "Mass estimate did not settle",
+        "The iteration that finds the take-off mass did not converge or hit the maximum take-off mass, so this fuel figure is less reliable.",
+        "fe_mass0_converged IS NOT TRUE OR fe_is_payload_capped IS NOT FALSE",
+    ),
+    Kind(
+        "MODELLED_LOAD",
+        "Passengers and cargo are assumed",
+        "Passenger and cargo numbers are typical values, not measurements. Any per-passenger or per-tonne-kilometre figure is modelled.",
+        "load_basis = 'PRIOR'",
+    ),
+)
+CODES = tuple(k.code for k in KINDS)
+GENERAL_TEXT = (
+    "Emissions are estimates in kg CO2e, well to wake, without radiative forcing, calculated from modelled fuel burn.",
+    "Flights seen only in part, or with an airport taken from a table, are marked and never mixed into totals of fully observed flights.",
+)
+
+
+GRADES = (
+    ("A", "Nothing beyond the assumed mass and load was filled in: exact aircraft model, whole flight observed, no gaps."),
+    ("B", "A similar aircraft model was used, or gaps or repaired readings were bridged."),
+    ("C", "Part of the flight was not seen (an airport comes from a route table) or a large gap was bridged. The fuel is too low."),
+    ("D", "No fuel estimate (distance factor) or the mass estimate did not settle."),
+)
+UNCERTAINTY_TEXT = (
+    "The low and high figures are the envelope between an empty and a full aircraft. They are not a confidence interval.",
+    (
+        "The relative uncertainty combines only what could be measured or assumed, as independent errors: the load factor, a similar "
+        "aircraft model, ground speed used as airspeed and bridged gaps. It does not contain the error of the fuel model itself, which "
+        "has not been checked against measured fuel, and it does not contain the shortfall of a flight seen only in part."
+    ),
+    "The quality grade says what was filled in. It is not a measured accuracy.",
+)
+
+
+def fill_kinds_sql(prefix: str = "") -> str:
+    """The SQL list expression that builds ``fill_kinds`` for one leg."""
+    items = ", ".join(f"IF({k.sql}, '{k.code}', NULL)" for k in KINDS)
+    return f"list_filter([{items}], lambda x: x IS NOT NULL)"
+
+
+def pct_columns(alias: str) -> str:
+    """One ``pct_fill_<code>`` column per kind, for an aggregate over the alias's legs."""
+    return ",\n       ".join(
+        f"100.0 * count(*) FILTER (WHERE list_contains({alias}.fill_kinds, '{k.code}')) / count(*) AS pct_fill_{k.code.lower()}"
+        for k in KINDS
+    )
+
+
+def block(db, run_id) -> dict:
+    """The disclosure block of a run: plain text and the share of published legs per kind."""
+    rows = dict(
+        db.execute(
+            """SELECT kind, count(*) FROM silver_star.v_publishable p, unnest(p.fill_kinds) u(kind)
+               WHERE p.calc_run_id = ? AND p.is_default_rule GROUP BY 1""",
+            [run_id],
+        ).fetchall()
+    )
+    (legs,) = db.execute(
+        "SELECT count(*) FROM silver_star.v_publishable WHERE calc_run_id = ? AND is_default_rule", [run_id]
+    ).fetchone()
+    grades = dict(
+        db.execute(
+            "SELECT fuel_quality_grade, count(*) FROM silver_star.v_publishable WHERE calc_run_id = ? AND is_default_rule GROUP BY 1",
+            [run_id],
+        ).fetchall()
+    )
+    return {
+        "version": "m7b-2",
+        "legs": legs,
+        "general": list(GENERAL_TEXT),
+        "uncertainty": {
+            "text": list(UNCERTAINTY_TEXT),
+            "grades": [
+                {"grade": g, "meaning": m, "legs": grades.get(g, 0), "pct": round(100.0 * grades.get(g, 0) / legs, 2) if legs else None}
+                for g, m in GRADES
+            ],
+        },
+        "kinds": [
+            {
+                "code": k.code,
+                "title": k.title,
+                "text": k.text,
+                "legs": rows.get(k.code, 0),
+                "pct": round(100.0 * rows.get(k.code, 0) / legs, 2) if legs else None,
+            }
+            for k in KINDS
+        ],
+    }
+
+
+# Required flags per kind of derived column. A view without leg_key is an aggregate.
+_AIRPORT = ("origin_airport_sk", "dest_airport_sk", "origin_icao", "dest_icao")
+_FUEL_DERIVED = ("wtw_no_rf_kg", "wtw_full_leg_kg", "wtw_observed_segment_only_kg", "defra_wtw_no_rf_kg")
+
+
+def verify_gold(db) -> list[str]:
+    """Every Gold view that shows a filled-in or derived value must also show its flag."""
+    problems = []
+    views = [
+        r[0]
+        for r in db.execute(
+            "SELECT view_name FROM duckdb_views() WHERE schema_name = 'gold' AND NOT internal ORDER BY 1"
+        ).fetchall()
+    ]
+    for view in views:
+        cols = {r[0] for r in db.execute(f"DESCRIBE gold.{view}").fetchall()}
+        leg_level = "leg_key" in cols
+        pct = {f"pct_fill_{c.lower()}" for c in CODES}
+
+        def need(reason, required, view=view, cols=cols):
+            missing = sorted(set(required) - cols)
+            if missing:
+                problems.append(f"gold.{view}: {reason} without {', '.join(missing)}")
+
+        if cols & set(_AIRPORT):
+            need("airport shown", ("origin_source", "dest_source") if leg_level else ("pct_fill_inferred_airport",))
+        if cols & set(_FUEL_DERIVED):
+            need("fuel-derived value shown", ("fill_kinds", "fuel_track_coverage") if leg_level else (*pct, "legs_observed_segment_only"))
+        if any(c.startswith("intensity_") for c in cols):
+            need("intensity shown", ("load_basis",) if leg_level else ("pct_fill_modelled_load",))
+        if cols & {"wtw_low_kg", "wtw_high_kg", "wtw_full_leg_low_kg", "wtw_full_leg_high_kg", "fuel_rel_uncertainty_pct"}:
+            need("uncertainty shown", ("fuel_quality_grade",) if leg_level else ("pct_grade_a", "pct_grade_b", "pct_grade_c", "pct_grade_d"))
+    return problems
+
+
+def assert_gold_flags(db) -> None:
+    problems = verify_gold(db)
+    if problems:
+        raise SafeError("Gold shows values without their disclosure flags: " + "; ".join(problems))
+
+
+STATIC_ROW_KEYS = (
+    "legs",
+    "legs_observed_segment_only",
+    "wtw_full_leg_low_kg",
+    "wtw_full_leg_high_kg",
+    "pct_grade_a",
+    "pct_grade_b",
+    "pct_grade_c",
+    "pct_grade_d",
+    *(f"pct_fill_{c.lower()}" for c in CODES),
+)
+
+
+def verify_static(files: dict) -> None:
+    """Every row of a static file must carry the flag columns, and every file the disclosure block."""
+    for name, data in files.items():
+        if "disclosure" not in data:
+            raise SafeError(f"static file {name} has no disclosure block")
+        for row in data.get("rows", []):
+            missing = [k for k in STATIC_ROW_KEYS if k not in row]
+            if missing:
+                raise SafeError(f"static file {name} has a row without {', '.join(missing)}")

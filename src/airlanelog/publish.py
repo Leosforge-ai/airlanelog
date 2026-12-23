@@ -19,7 +19,7 @@ from uuid import UUID
 
 import duckdb
 
-from . import __version__
+from . import __version__, disclosure
 from .errors import SafeError
 
 GOLD_VIEWS = (
@@ -143,6 +143,8 @@ def export_gold(db, root: Path, run_id) -> dict:
     """Write each Gold mart as ZSTD Parquet under gold/<mart>/dep_date=D/run-<id>.parquet."""
     run = UUID(str(run_id))
     day = _day(_require_published(db, run))
+    disclosure.assert_gold_flags(db)
+    block = disclosure.block(db, run)
     files_out = []
     for view in GOLD_VIEWS:
         target = root / "gold" / view / f"dep_date={day}" / f"run-{run}.parquet"
@@ -155,8 +157,11 @@ def export_gold(db, root: Path, run_id) -> dict:
         have = db.execute("SELECT count(*) FROM read_parquet(?)", [str(target)]).fetchone()[0]
         if have != rows:
             raise FileExistsError(f"{target} has {have} rows but Gold now has {rows}")
+        side = target.with_suffix(".disclosure.json")
+        _json(side, {"file": target.name, "rows": rows, **block})
         files_out.append(
-            {"path": str(target.relative_to(root)), "rows": rows, "bytes": target.stat().st_size, "sha256": sha256_file(target)}
+            {"path": str(target.relative_to(root)), "rows": rows, "bytes": target.stat().st_size, "sha256": sha256_file(target),
+             "disclosure": str(side.relative_to(root))}
         )
     return {"day": day, "run_id": str(run), "files": files_out}
 
@@ -178,6 +183,7 @@ def build_static(db, root: Path, run_id) -> dict:
     """Pre-aggregated JSON for a static site, from Gold only, so only open regions appear."""
     run = UUID(str(run_id))
     day = _day(_require_published(db, run))
+    disclosure.assert_gold_flags(db)
     out = root / "static" / f"dt={day}" / f"run-{run}"
 
     def rows(sql, params=()):
@@ -191,7 +197,8 @@ def build_static(db, root: Path, run_id) -> dict:
 
     flags = (
         "pct_fuel_exact, pct_fuel_synonym, pct_fuel_surrogate, pct_fuel_fallback, pct_load_assumed,"
-        " pct_factor_unverified, pct_endpoint_inferred"
+        " pct_factor_unverified, pct_endpoint_inferred, wtw_full_leg_low_kg, wtw_full_leg_high_kg,"
+        " pct_grade_a, pct_grade_b, pct_grade_c, pct_grade_d, " + ", ".join(f"pct_fill_{c.lower()}" for c in disclosure.CODES)
     )
     base = (
         "legs, legs_observed_segment_only, wtw_full_leg_kg, wtw_observed_segment_only_kg, " + flags
@@ -232,12 +239,15 @@ def build_static(db, root: Path, run_id) -> dict:
         "load_note": "Passenger and cargo loads are priors, never measured.",
         "attribution": attribution(db, run),
     }
+    block = disclosure.block(db, run)
+    summary["disclosure"] = block
     written = {
         "summary.json": summary,
-        "operators.json": {"day": day, "rows": operators},
-        "types.json": {"day": day, "rows": types},
-        "routes.json": {"day": day, "limit": STATIC_ROUTE_LIMIT, "total": len(all_routes), "rows": all_routes[:STATIC_ROUTE_LIMIT]},
+        "operators.json": {"day": day, "disclosure": block, "rows": operators},
+        "types.json": {"day": day, "disclosure": block, "rows": types},
+        "routes.json": {"day": day, "disclosure": block, "limit": STATIC_ROUTE_LIMIT, "total": len(all_routes), "rows": all_routes[:STATIC_ROUTE_LIMIT]},
     }
+    disclosure.verify_static(written)
     size = 0
     for name, data in written.items():
         size += len(_json(out / name, data).encode())
@@ -298,7 +308,8 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
         "inputs": {
             "bronze_manifests": table(
                 "SELECT day, release_tag, file_sha256, byte_size, source_name, license_id, kept_aircraft, kept_points,"
-                " coverage_hours_present, raw_stream_records_total, bronze_written_records, seeds::VARCHAR AS seeds"
+                " coverage_hours_present, raw_stream_records_total, bronze_written_records, seeds::VARCHAR AS seeds,"
+                " tag_requested, fallback, repository, assets::VARCHAR AS assets, archive_quality::VARCHAR AS archive_quality"
                 " FROM bronze.ingestion_manifest ORDER BY day"
             ),
             "airport_snapshots": table("SELECT sha256, byte_size FROM silver_star.airport_source ORDER BY 1"),
@@ -316,7 +327,16 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
         "row_counts": counts,
         "exports": exported["files"],
         "attribution": attribution(db, run),
+        "how_to_rebuild": (
+            "airlanelog rebuild --day " + day + ": re-ingests the release tags and checks the file_sha256 values "
+            "listed under inputs.bronze_manifests, then recalculates with the current code and reference files "
+            "and reports which seeds, references and code revision differ from this run."
+        ),
     }
+    for m in bundle["inputs"]["bronze_manifests"]:
+        for key in ("assets", "archive_quality", "seeds"):
+            if isinstance(m.get(key), str):
+                m[key] = json.loads(m[key])
     out = root / "audit" / str(run)
     _json(out / "audit_bundle.json", bundle, compare=False)
     text = "# Attribution\n\n" + "\n".join(f"- **{a['id']}** ({a['licence']}): {a['text']}" for a in bundle["attribution"]) + "\n"
