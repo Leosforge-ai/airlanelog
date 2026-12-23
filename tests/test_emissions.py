@@ -748,3 +748,46 @@ def test_the_sql_conditions_and_the_registry_cover_the_same_kinds():
     assert len(set(disclosure.CODES)) == len(disclosure.CODES) == 11
     sql = disclosure.fill_kinds_sql()
     assert all(f"'{c}'" in sql for c in disclosure.CODES)
+
+
+def test_load_and_amount_columns_need_their_flags_too(db, world, tmp_path):
+    from airlanelog import disclosure
+
+    publish, run, _ = approved_world(db, world, tmp_path)
+    publish.approve(db, run, "TICKET-1")
+    for name, cols in {
+        "split": "leg_key, pax_kg, belly_kg",
+        "amount": "leg_key, ttw_no_rf_kg",
+        "split_total": "calc_run_id, sum(pax_km) AS pax_km, count(*) AS legs",
+    }.items():
+        tail = "" if "sum(" not in cols else " GROUP BY calc_run_id"
+        db.execute(f"CREATE VIEW gold.mart_{name} AS SELECT {cols} FROM silver_star.v_candidate{tail}")
+    problems = " ".join(disclosure.verify_gold(db))
+    assert "mart_split: load-derived value shown without load_basis" in problems
+    assert "mart_split: load-derived value shown without fill_kinds" in problems
+    assert "mart_amount: fuel-derived value shown without fill_kinds, fuel_track_coverage" in problems
+    assert "mart_split_total: load-derived value shown without pct_fill_modelled_load" in problems
+
+
+def test_a_fallback_release_is_declared_in_the_disclosure_block(db, world, tmp_path):
+    from airlanelog import disclosure
+
+    publish, run, _ = approved_world(db, world, tmp_path)
+    publish.approve(db, run, "TICKET-1")
+    db.execute(
+        "UPDATE bronze.ingestion_manifest SET release_tag='v2000.01.01-planes-readsb-staging-0',"
+        " tag_requested='v2000.01.01-planes-readsb-prod-0', fallback='staging-0',"
+        " archive_quality='{\"ok\": false, \"reasons\": [\"MISSING_TRACE_FOLDERS\"]}'"
+    )
+    block = disclosure.block(db, run)
+    assert block["sources"][0]["fallback"] == "staging-0"
+    text = " ".join(block["source_notes"])
+    assert "staging-0 release" in text and "looked cut short (MISSING_TRACE_FOLDERS)" in text
+    publish.build_static(db, tmp_path, run)
+    import json as js
+
+    summary = js.loads((tmp_path / "static/dt=2000-01-01" / f"run-{run}" / "summary.json").read_text())
+    assert summary["disclosure"]["source_notes"] == block["source_notes"]
+    exported = publish.export_gold(db, tmp_path, run)
+    side = js.loads((tmp_path / exported["files"][0]["disclosure"]).read_text())
+    assert side["source_notes"] == block["source_notes"]

@@ -10,6 +10,7 @@ The texts are meant to be rendered by a site next to the values they qualify.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 
 from .errors import SafeError
@@ -151,8 +152,28 @@ def block(db, run_id) -> dict:
             [run_id],
         ).fetchall()
     )
+    notes = []
+    sources = []
+    for day, tag, requested, fallback, quality in db.execute(
+        "SELECT day, release_tag, tag_requested, fallback, archive_quality::VARCHAR FROM bronze.ingestion_manifest ORDER BY day"
+    ).fetchall():
+        sources.append({"day": str(day), "release_tag": tag, "tag_requested": requested, "fallback": fallback})
+        if fallback:
+            notes.append(
+                f"The raw flight data of {day} comes from the adsb.lol {fallback} release ({tag}) because the usual production release "
+                f"({requested}) was not available or looked incomplete."
+            )
+        if quality:
+            q = json.loads(quality)
+            if q.get("ok") is False:
+                notes.append(
+                    f"The raw archive of {day} looked cut short ({', '.join(q.get('reasons', []))}) and was kept on request. "
+                    "Flights of that day may be missing."
+                )
     return {
-        "version": "m7b-2",
+        "version": "m8a-1",
+        "sources": sources,
+        "source_notes": notes,
         "legs": legs,
         "general": list(GENERAL_TEXT),
         "uncertainty": {
@@ -177,7 +198,20 @@ def block(db, run_id) -> dict:
 
 # Required flags per kind of derived column. A view without leg_key is an aggregate.
 _AIRPORT = ("origin_airport_sk", "dest_airport_sk", "origin_icao", "dest_icao")
-_FUEL_DERIVED = ("wtw_no_rf_kg", "wtw_full_leg_kg", "wtw_observed_segment_only_kg", "defra_wtw_no_rf_kg")
+_FUEL_DERIVED = (
+    "wtw_no_rf_kg",
+    "wtw_full_leg_kg",
+    "wtw_observed_segment_only_kg",
+    "defra_wtw_no_rf_kg",
+    "total_kg",
+    "ttw_no_rf_kg",
+    "wtt_no_rf_kg",
+    "ttw_with_rf_kg",
+    "wtt_with_rf_kg",
+    "ttw_co2_kg",
+)
+# Amounts split by an assumed load: they need the load flags as well as the fuel flags.
+_LOAD_DERIVED = ("pax_kg", "belly_kg", "freight_tkm", "pax_km", "pax_carried", "cargo_kg")
 
 
 def verify_gold(db) -> list[str]:
@@ -201,6 +235,9 @@ def verify_gold(db) -> list[str]:
 
         if cols & set(_AIRPORT):
             need("airport shown", ("origin_source", "dest_source") if leg_level else ("pct_fill_inferred_airport",))
+        if cols & set(_LOAD_DERIVED):
+            need("load-derived value shown", ("load_basis",) if leg_level else ("pct_fill_modelled_load",))
+            need("load-derived value shown", ("fill_kinds",) if leg_level else ("pct_fill_default_mass",))
         if cols & set(_FUEL_DERIVED):
             need("fuel-derived value shown", ("fill_kinds", "fuel_track_coverage") if leg_level else (*pct, "legs_observed_segment_only"))
         if any(c.startswith("intensity_") for c in cols):

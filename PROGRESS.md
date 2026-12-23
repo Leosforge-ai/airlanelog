@@ -317,6 +317,6 @@ fallback prod-0, prod-0tmp, staging-0, refusal of short or incomplete archives, 
 measurements with a per-leg band and grade. `make test` 204 passed.
 
 Measured on 18 December (32,971 OpenAP legs): load envelope low -10.1%, high +2.9% median; exact model swapped for a neighbouring
-model 14.1% typical (-29% to +42% by pair); ground speed for airspeed about 11% if used everywhere (44 legs); 10, 20, 40% of cruise
+model 14.1% typical (-29% to +42% by pair); ground speed for airspeed about 11% if used everywhere (a linear extrapolation from 44 legs); 10, 20, 40% of cruise
 bridged 0.18, 0.56, 2.9%; first 100 km of the track missing -24.6%, last 100 km -8.1%. Not validated against measured fuel.
 Details: [METHODOLOGY](docs/METHODOLOGY.md#uncertainty-and-accuracy-of-the-fuel-estimate-m7b), [DISCLOSURES](docs/DISCLOSURES.md).

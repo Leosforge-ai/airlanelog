@@ -121,7 +121,7 @@ def _sample(db, where, n, seed, per_type=None):
             FROM silver_star.fact_leg_fuel_estimate f JOIN work w USING (leg_key)
             LEFT JOIN silver_star.dim_aircraft_type t ON t.doc8643_typecode = w.type
             WHERE f.fuel_model_code = 'OPENAP' AND f.fuel_kg_mid IS NOT NULL AND {where}
-            ORDER BY hash(f.leg_key::VARCHAR || '{seed}')"""
+            ORDER BY hash(w.type || '|' || w.departure::VARCHAR || '|' || round(w.gcd_km, 1)::VARCHAR || '|{seed}'), w.type, w.departure"""
     ).fetchall()
     if per_type:
         seen, out = {}, []

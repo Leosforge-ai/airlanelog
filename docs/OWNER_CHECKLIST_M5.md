@@ -80,4 +80,4 @@ DESNZ passenger factors are not loaded yet.
 4. **Fuel uncertainty**: confirm the band definition (envelope, root-sum-square of four components, independence assumed), the grade rules, and the load-factor sigma of 10 points (an assumption).
 5. **Model error**: the OpenAP model's own error is unknown. A validation needs measured fuel of known flights from an operator or a regulator. Decide whether to pursue it.
 6. **Wind**: ground speed is used for about 81% of points. Wind data (for example ERA5, terms not yet read) would remove this error source.
-7. **Thin measurements**: the airspeed effect rests on 44 legs and the model swap on 17 pairs of one day. Repeat on more days before relying on the numbers.
+7. **Thin measurements**: the airspeed effect rests on 44 legs and the model swap on 14 pairs of one day (regional on a single pair). Repeat on more days before relying on the numbers.
