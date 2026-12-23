@@ -47,6 +47,7 @@ def main(argv=None) -> int:
     run.add_argument("--load-priors", type=Path, default=Path("data/reference/loads/load_priors.parquet"),
                      help="layered load priors built by build-priors, loads stay missing if the file is absent")
     run.add_argument("--allow-partial-archive", action="store_true", help="keep an adsb.lol archive that looks cut short")
+    run.add_argument("--allow-code-mismatch", action="store_true", help="approve even if the checkout is dirty or is not the revision the run was built from (recorded)")
     priors = sub.add_parser("build-priors", help="build the layered load priors Parquet from the pinned reference files")
     priors.add_argument("--reference-dir", type=Path, default=Path("data/reference/loads"))
     priors.add_argument("--airports", type=Path, default=Path("data/reference/airports.csv"))
@@ -64,6 +65,7 @@ def main(argv=None) -> int:
         ("--approval-ref", str, None, "human approval reference to publish the new run"),
     ):
         rebuild.add_argument(name, type=arg_type, default=default, help=help_text, required=name == "--day")
+    rebuild.add_argument("--allow-code-mismatch", action="store_true", help="approve even if the checkout is dirty or differs from the build (recorded)")
     rebuild.add_argument("--local-parts", nargs=3, action="append", metavar=("DAY", "TAR_AA", "TAR_AB"),
                          help="read a day from local split archives instead of the release (repeatable)")
 
@@ -107,6 +109,7 @@ def main(argv=None) -> int:
                 routes=args.routes,
                 local_parts=_parts(args.local_parts),
                 approval_ref=args.approval_ref,
+                allow_code_mismatch=args.allow_code_mismatch,
                 references={"glec_pdf": args.glec_pdf} if args.glec_pdf else None,
             )
         else:
@@ -123,6 +126,7 @@ def main(argv=None) -> int:
                 restate=args.restate,
                 partial=args.partial,
                 allow_partial_archive=args.allow_partial_archive,
+                allow_code_mismatch=args.allow_code_mismatch,
                 load_priors=args.load_priors,
                 references={"glec_pdf": args.glec_pdf} if args.glec_pdf else None,
             )

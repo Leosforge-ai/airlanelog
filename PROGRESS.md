@@ -381,3 +381,7 @@ gate 2 EU 9.79% to 10.04%, NA 10.14% to 10.17% (both open), global 9.98% to 10.1
 Fuel 347,122 t to 347,684 t (+561.6 t): -31.7 t of fuel of 310 removed legs, +37.0 t one new leg, +564.9 t for 29 flights that had no OpenAP estimate before (MODEL_DOMAIN fallbacks 189 to 130), -8.6 t on the 32,738 matched legs. By region EU 25,281 t to 25,273 t, NA 48,568 t to 48,809 t.
 Allocation, primary factor set: EU 6,815 to 6,643 legs, 90,277 t to 90,178 t WTW; NA 7,824 to 7,820 legs, 138,549 t to 138,775 t. Intensities hardly move: per tonne-km EU median 1,110 and 95th percentile 2,111 g (97.7% in the band), NA 1,166 and 2,446 (95.5%); per passenger-km EU 111 and 211, NA 120 and 256.
 
+## Code revision in the run manifest (fix/manifest-git-commit)
+
+`dim_run_manifest.git_commit_sha` was never filled. The build now records the revision and a `code_dirty` flag (new column) from `airlanelog.codeversion`, the pipeline manifest keeps them under `code`, and approval through `airlanelog run --approval-ref` or `rebuild` is refused when the current checkout is dirty, differs from the build, or either revision is unknown. `--allow-code-mismatch` overrides and records the accepted reasons (`code_override`). The audit bundle and the rebuild comparison use the same function. A run built before this change has no recorded revision and needs the override to be approved.
+

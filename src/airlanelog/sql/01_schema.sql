@@ -364,6 +364,7 @@ ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS l
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS load_sample_departures DOUBLE;
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS is_default_load BOOLEAN DEFAULT FALSE;
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS seat_basis VARCHAR;
+ALTER TABLE silver_star.dim_run_manifest ADD COLUMN IF NOT EXISTS code_dirty BOOLEAN;
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS intensity_null_reason VARCHAR;
 ALTER TABLE silver_star.dim_run_manifest ADD COLUMN IF NOT EXISTS load_priors_sha256 VARCHAR;
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS cargo_grain VARCHAR;

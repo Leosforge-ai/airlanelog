@@ -284,6 +284,8 @@ come from the Gold views only, so only open regions appear. They stay under 5 MB
 and observed-segment-only totals in separate fields, carry the inferred and load flags and the credit
 text of every source used, and need no per-visitor database.
 
+**Code revision.** The build records the git revision and whether the checkout was dirty in `dim_run_manifest.git_commit_sha` and `code_dirty`, and in `runs/<run>/pipeline_manifest.json` (`code`). Approval is refused unless the checkout is clean and at the revision of the build, and the run was built from a clean checkout; an unknown revision (no git checkout, or a run built before this check) is refused too. `--allow-code-mismatch` approves anyway and the accepted reasons are kept under `code_override` in the pipeline manifest. Untracked files that are not ignored make a checkout dirty.
+
 **Audit bundle.** Per run: code version and revision, Python, DuckDB and Polars versions, the digests
 of the adsb.lol release and manifest of every input day, airport snapshot, route table and GLEC source,
 the digest of every seed, the run manifest, all 14 gate results, the gate 2 result of every region, row

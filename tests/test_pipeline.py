@@ -227,7 +227,7 @@ def test_rebuild_recalculates_an_old_day_from_the_recorded_inputs(tmp_path, arch
     assert not list((lake / "bronze").iterdir()) and not (lake / "work" / DAY.isoformat() / "workspace.duckdb").exists()
     result = pipeline.rebuild_day(DAY, lake, approval_ref="TICKET-2", **{k: v for k, v in kwargs(archives).items()})
     assert result["status"] == "PUBLISHED" and result["run_id"] != first["run_id"]
-    assert result["rebuild"] == {"original_run": first["run_id"], "differences": {"code": False, "seeds": [], "reference_files": []}}
+    assert result["rebuild"] == {"original_run": first["run_id"], "differences": {"code": False, "code_commit": False, "seeds": [], "reference_files": []}}
     assert len(list((lake / "bronze").iterdir())) == 3
     assert all(Path(k).read_bytes() == v for k, v in old_files.items())
     releases = [json.loads(p.read_text()) for p in (lake / "gold/_releases/dep_date=2026-12-18").iterdir()]

@@ -11,7 +11,7 @@ from uuid import uuid4
 
 import polars as pl
 
-from . import fuel, qa, routeinfer, traces, tracks
+from . import codeversion, fuel, qa, routeinfer, traces, tracks
 from .reference import load, load_types
 from .reference.airlines import _seed
 from .regions import Regions
@@ -126,10 +126,11 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32, rout
             sources.append(str(part / "*.parquet"))
         if offset == 0:
             source = m["run_id"]
+    code = codeversion.git_state()
     db.execute(
-        """INSERT INTO silver_star.dim_run_manifest(run_id,leg_build_run_id,ingestion_id,primary_factor_sk,openap_ver)
-       VALUES (?,?,?,-1,'2.6.2')""",
-        [run, build_id, source],
+        """INSERT INTO silver_star.dim_run_manifest(run_id,leg_build_run_id,ingestion_id,primary_factor_sk,openap_ver,git_commit_sha,code_dirty)
+       VALUES (?,?,?,-1,'2.6.2',?,?)""",
+        [run, build_id, source, code["commit"], code["dirty"]],
     )
     db.execute("""CREATE TEMP TABLE work(leg BIGINT,aircraft_sk BIGINT,type VARCHAR,flight VARCHAR,
       departure BIGINT,arrival BIGINT,track_dist_km DOUBLE,max_gap_s DOUBLE,gap_count INTEGER,gap_durations_s DOUBLE[],split_reason VARCHAR,x DOUBLE,y DOUBLE,u DOUBLE,v DOUBLE,
