@@ -361,3 +361,14 @@ SHA-256 in the run manifest and the audit bundle, resolves one prior per leg and
 A leg intensity needs a transport distance. Legs with the same origin and destination, under 50 km, with a track over twice the straight line, or with an unobserved airport have none (`intensity_null_reason`),
 and the first three also have no tonne-km or passenger-km, so no route total divides by their near-zero distance. Their fuel and kilograms stay in all totals. The numbers behind 50 km and 2.0 are in `seeds/intensity.toml`.
 Export is refused if any shown intensity exceeds 25,000 g/tkm or 2,500 g/pkm.
+
+### Leg boundaries and ground-flag flicker
+
+A leg is a stretch of airborne readings of one aircraft. Three rules in `tracks.py` keep a flickering ground flag from creating or moving a leg (measured on 2026-12-18, where 541 of 39,821 commercial legs started and ended at the same airport, 286 of them under a minute):
+
+1. **Debounce.** A run of readings without the ground flag that lasts at most 60 seconds, with ground readings of the same aircraft directly before and after it (each at most 120 seconds away), is marked on the ground (`debounce_ground`). The blips had a median of 5 airborne readings over 21 seconds and the longest ran 59 seconds. The 120-second limit keeps a real take-off and landing around an unobserved flight apart. Debounced readings count as taxi time, so the landing is the last real airborne reading and not the end of the flicker.
+2. **Flying height.** A leg needs at least one airborne reading that is not a stop reading, that is more than 1,000 ft above the nearest airport (within 15 km) or away from every airport. Readings that stay low near an airport are ground movements.
+3. **Same-airport flights.** A flight that ends where it began needs at least 60 seconds in the air. Circuits and air returns last minutes (88 of 541 lasted over 20 minutes on 2026-12-18); a shorter one is an altitude spike between ground readings. Genuine same-airport flights stay legs, carry the quality flag `SAME_AIRPORT` and have no per-passenger or per-tonne figure (`intensity_null_reason`).
+
+Fuel is accounted exactly: the legs that disappear were never flights, and their modelled take-off and landing fuel disappears with them. 2026-12-18 before and after: 310 legs removed (31.7 t modelled fuel, 77 of them without a fuel estimate), 29 flights that had no OpenAP estimate (fallback reason `MODEL_DOMAIN`, the flicker readings were outside the model's domain) now have one (+564.9 t), the other matched legs change by -8.6 t in total as arrivals move to the last real airborne reading, and one leg of 37.0 t starts more than 15 minutes from its old match. Total +561.6 t on 347,122 t. No matched leg lost its estimate and none was counted twice.
+

@@ -369,3 +369,15 @@ Load layers, allocation rows: EU (6,815) route 70.4%, class and distance default
 Intensity per tonne-km, legs with a value (EU 5,287 of 6,815, NA 4,837 of 7,824): EU 1st, 5th, 50th, 95th, 99th percentile 467, 553, 1,110, 2,111, 2,989 (97.6% in the band, maximum 5,129); NA 525, 668, 1,165, 2,446, 3,177 (95.5%, maximum 5,582).
 Per passenger-km (EU 5,355, NA 6,386 legs): EU 47, 55, 111, 211, 299 g (maximum 513); NA 50, 63, 120, 256, 361 g (maximum 735).
 Without an intensity (EU, NA): observed segment only 1,085 and 1,314, same airport 302 and 28, under 50 km 65 and 86, not point to point 8 and 10. 18 December is a weak day (about 25 million points against 40 million on its neighbours).
+
+## Same-airport legs and the route calibration clean-up (fix/same-airport-legs)
+
+The 541 same-airport legs of 18 December were blips of the ground flag (254 of the 286 under a minute never rose 1,000 ft above their airport), altitude spikes and some real circuits. The leg builder now debounces the ground flag (60 s), requires a leg to climb 1,000 ft over its airport,
+and drops a same-airport flight under 60 s in the air; genuine same-airport flights stay legs with the quality flag `SAME_AIRPORT`. Rules and numbers in [METHODOLOGY](docs/METHODOLOGY.md#leg-boundaries-and-ground-flag-flicker). `python -m airlanelog.routeinfer calibrate` now removes the run's fact Parquet and Silver positions it created.
+
+18 December, before (main b7753d4, run a3c7bb12) and after (run 831e7c4f), same Bronze:
+legs 39,821 to 39,512; same-airport legs 541 to 233 (under 1 minute 286 to 0, 1 to 5 minutes 44 to 34, 5 to 20 minutes 123 to 111, over 20 minutes 88 to 88);
+gate 2 EU 9.79% to 10.04%, NA 10.14% to 10.17% (both open), global 9.98% to 10.11% (removed legs had known airports, so the unknown share rises slightly); gate 7 0.379% to 0.381%; gate 8 warning 485 to 484 legs.
+Fuel 347,122 t to 347,684 t (+561.6 t): -31.7 t of fuel of 310 removed legs, +37.0 t one new leg, +564.9 t for 29 flights that had no OpenAP estimate before (MODEL_DOMAIN fallbacks 189 to 130), -8.6 t on the 32,738 matched legs. By region EU 25,281 t to 25,273 t, NA 48,568 t to 48,809 t.
+Allocation, primary factor set: EU 6,815 to 6,643 legs, 90,277 t to 90,178 t WTW; NA 7,824 to 7,820 legs, 138,549 t to 138,775 t. Intensities hardly move: per tonne-km EU median 1,110 and 95th percentile 2,111 g (97.7% in the band), NA 1,166 and 2,446 (95.5%); per passenger-km EU 111 and 211, NA 120 and 256.
+

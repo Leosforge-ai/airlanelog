@@ -336,6 +336,11 @@ def main(argv=None) -> int:
     scratch = args.data_dir / "routeinfer_scratch.duckdb"
     for f in args.data_dir.glob("routeinfer_scratch.duckdb*"):
         f.unlink()
+    # legs.build also writes the run's fact Parquet and Silver positions under the data directory. Remember what was
+    # there, and remove whatever the build added, so that a calibration leaves positions and facts nowhere.
+    subs = ("runs", "silver", "spill")
+    existed = {sub: (args.data_dir / sub).exists() for sub in subs}
+    keep = {p for sub in subs for p in (args.data_dir / sub).rglob("*")}
     try:
         with duckdb.connect(str(scratch), config={"threads": 3, "memory_limit": "4GB", "temp_directory": str(args.data_dir / "spill")}) as db:
             qa.apply_schema(db)
@@ -349,6 +354,13 @@ def main(argv=None) -> int:
     finally:
         for f in args.data_dir.glob("routeinfer_scratch.duckdb*"):
             f.unlink()
+        for sub in subs:
+            top = args.data_dir / sub
+            added = [p for p in top.rglob("*") if p not in keep]
+            for p in sorted(added, key=lambda q: len(q.parts), reverse=True):  # deepest first, so directories are empty
+                p.rmdir() if p.is_dir() else p.unlink()
+            if not existed[sub] and top.is_dir() and not any(top.iterdir()):
+                top.rmdir()
     json.dump({"day": str(args.day), "grid": rows, "base": base}, sys.stdout, indent=1, sort_keys=True)
     sys.stdout.write("\n")
     return 0

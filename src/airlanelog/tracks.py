@@ -246,8 +246,52 @@ def short_turnaround(df, changed):
     ).fill_null(False)
 
 
+# A run of readings without the ground flag that is at most this long, between ground readings of the same aircraft, is a
+# flicker of the flag and not a flight (measured on 2026-12-18: the 286 same-airport legs under a minute had a median of
+# 5 airborne readings over 21 seconds, the longest over 59 seconds). The gaps either side must be short too, so that a
+# real take-off and landing with an unobserved flight in between is never bridged.
+DEBOUNCE_MAX_S = 60
+DEBOUNCE_MAX_GAP_S = 120
+# A flight has to climb above this height over the nearest airport (or fly away from every airport) at least once.
+# Readings that stay below it near an airport are ground movements with a wrong ground flag.
+MIN_FLYING_HEIGHT_FT = 1000
+# A flight that ends at the airport where it began needs at least this long in the air. Training circuits and air returns
+# take minutes (the shortest of 88 such legs over 20 minutes on 2026-12-18 was above 20 minutes); anything under a minute
+# is an altitude or position spike between ground readings (32 legs left after debouncing, median 4 readings over 8 seconds).
+MIN_SAME_AIRPORT_S = 60
+
+
+def debounce_ground(df, max_s=DEBOUNCE_MAX_S, max_gap_s=DEBOUNCE_MAX_GAP_S):
+    """Mark a short run of 'not on ground' readings between ground readings as ground. Adds ``ground_debounced``."""
+    g = c("is_on_ground")
+    changed = ((g != g.shift()) | (c(KEY) != c(KEY).shift())).fill_null(True)
+    df = df.with_columns(changed.cum_sum().alias("_run"))
+    runs = df.group_by("_run", maintain_order=True).agg(
+        c(KEY).first().alias("_key"),
+        g.first().alias("_g"),
+        c(T).min().alias("_t0"),
+        c(T).max().alias("_t1"),
+        c("dt_s").first().alias("_lead"),
+    )
+    runs = runs.with_columns(
+        (
+            ~c("_g")
+            & c("_g").shift().fill_null(False)
+            & c("_g").shift(-1).fill_null(False)
+            & (c("_key") == c("_key").shift()).fill_null(False)
+            & (c("_key") == c("_key").shift(-1)).fill_null(False)
+            & ((c("_t1") - c("_t0")) <= max_s * 1000)
+            & (c("_lead") <= max_gap_s).fill_null(False)
+            & (c("_lead").shift(-1) <= max_gap_s).fill_null(False)
+        ).alias("ground_debounced")
+    )
+    df = df.join(runs.select("_run", "ground_debounced"), on="_run", how="left", maintain_order="left").drop("_run")
+    return df.with_columns((g | c("ground_debounced")).alias("is_on_ground"))
+
+
 def split(df, db, digest, path):
     """Cut on extended stops or when adjacent observations contradict continuity."""
+    df = debounce_ground(df)
     df = df.with_row_index("idx")
     df.select("idx", "lat", "lon").write_parquet(path)
     hits = pl.DataFrame(snap(db, digest, path))
@@ -360,6 +404,7 @@ def summarize(df, day):
             c("lon").first().alias("y"),
             c("lat").last().alias("u"),
             c("lon").last().alias("v"),
+            (~c("stop")).any().alias("flew") if "stop" in df.columns else pl.lit(True).alias("flew"),
             pl.when(c("tas_source").n_unique() == 1)
             .then(c("tas_source").first())
             .otherwise(pl.lit("MIXED"))
@@ -367,8 +412,10 @@ def summarize(df, day):
         )
         .filter(
             c("arrival") > c("departure"),
+            c("flew"),
             pl.from_epoch("departure", time_unit="ms").dt.date() == day,
         )
+        .drop("flew")
     )
     ends = df.group_by("leg").agg(
         *[
@@ -395,8 +442,10 @@ def summarize(df, day):
         .clip(0, 1200)
         .alias("taxi_s"),
     )
-    return legs.join(ends, on="leg", maintain_order="left").with_columns(
+    out = legs.join(ends, on="leg", maintain_order="left").with_columns(
         pl.Series("gcd_km", distance(*(legs[k].to_numpy() for k in "xyuv"))),
         c("origin_airport_sk").fill_null(-1),
         c("dest_airport_sk").fill_null(-1),
     )
+    spike = (c("origin_airport_sk") == c("dest_airport_sk")) & (c("origin_airport_sk") != -1) & ((c("arrival") - c("departure")) < MIN_SAME_AIRPORT_S * 1000)
+    return out.filter(~spike)

@@ -59,7 +59,7 @@ For the first three the transport work (tonne-km, passenger-km) is also empty, s
 since the route aggregates already keep partial flights apart from fully observed ones. **The fuel and the kilograms of CO2e of these flights stay in every kilogram total**: they are real fuel
 (or, for a flicker of seconds, a few kilograms of modelled taxi fuel). Gate 8 (`INTENSITY_BAND`) counts only flights that have an intensity: outside 250 to 2,500 g per tonne-km is a warning,
 and a value above 25,000 g per tonne-km or 2,500 g per passenger-km turns the gate BLOCKING. The Gold check (`verify_gold`) refuses to export a view that shows such a value, or an intensity without `intensity_null_reason`.
-Same-airport legs are also a symptom of the leg builder, see [PROGRESS](../PROGRESS.md#m8a-review-fixes-crosswalk-and-intensity).
+Flickers of the ground flag no longer create same-airport legs, see [METHODOLOGY](METHODOLOGY.md#leg-boundaries-and-ground-flag-flicker). A same-airport leg that remains is a flight (training, air return, diversion back) and carries the quality flag `SAME_AIRPORT` in Silver.
 
 ## Rebuilding and the raw data
 

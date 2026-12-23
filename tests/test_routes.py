@@ -198,6 +198,7 @@ def test_calibrate_command_builds_the_day_in_a_scratch_workspace_and_removes_it(
     real = routes_mod.load_params
     monkeypatch.setattr(routes_mod, "load_params", lambda: {**real(), "table": {**real()["table"], "sha256": digest}})
     airports = Path(__file__).parent / "fixtures/airports_excerpt.csv"
+    before = sorted(p.relative_to(root) for p in root.rglob("*"))
     code = routeinfer.main(
         ["calibrate", "--data-dir", str(root), "--day", DAY.isoformat(), "--airports", str(airports), "--routes", str(path),
          "--cross-track-km", "50", "500", "--bearing-deg", "30"]
@@ -208,3 +209,5 @@ def test_calibrate_command_builds_the_day_in_a_scratch_workspace_and_removes_it(
     assert {(r["mode"], r["xt"], r["brg"]) for r in out["grid"]} == {(m, xt, 30.0) for m in routeinfer.MODES for xt in (50.0, 500.0)}
     assert all(r["tested"] == 2 for r in out["grid"])
     assert not list(root.glob("routeinfer_scratch.duckdb*"))  # callsigns lived only in the scratch workspace
+    # the build's fact Parquet and Silver positions were removed again: the data directory is as it was
+    assert sorted(p.relative_to(root) for p in root.rglob("*")) == before

@@ -87,6 +87,6 @@ is unverified, so UK short and long-haul freighter legs receive no fallback row.
 ## M8a review fixes
 
 1. **Crosswalk evidence**: the 60 BTS rows now carry the traffic behind them. Confirm the two evidence-based mappings: code 699 to A321 (BTS label says A321neo XLR, the traffic is the ceo) and code 748 to E295 (only Porter, 132 seats, so the E195-E2). The first-generation E195 and the MD83 and MD88 have no T-100 cell.
-2. **Same-airport legs**: about 540 of 40,000 legs on 18 December start and end at the same airport, most of them seconds long. They look like a leg-builder artefact (a ground flag that flickers). Their fuel stays in the totals and they carry no intensity. Decide whether the builder should drop airborne blips under a minimum duration, which changes leg counts and gate 2.
+2. **Same-airport legs**: confirm the leg-builder rules that replaced the 541 same-airport legs of 18 December (ground-flag debounce of 60 s, a flight must climb 1,000 ft over its airport, a same-airport flight needs 60 s in the air; `tracks.py`, METHODOLOGY). What remains of 233 are real flights of 1 to 5 minutes or longer.
 3. **Intensity rules and limits**: confirm 50 km, a track of twice the straight line, and the export limits of 25,000 g/tkm and 2,500 g/pkm (`seeds/intensity.toml`). Gate 8 now blocks above the limits.
 4. **Seat uncertainty outside the US**: the type average is measured against foreign operators that fly to the US only (14.7%). European short-haul cabins are not measured.
