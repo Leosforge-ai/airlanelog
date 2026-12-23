@@ -74,6 +74,11 @@ def test_the_build_records_its_revision_and_a_different_checkout_cannot_approve(
     assert published["status"] == "PUBLISHED"
     manifest = json.loads((lake / "runs" / published["run_id"] / "pipeline_manifest.json").read_text())
     assert manifest["code_override"] and "built at aaaaaaaaaaaa" in manifest["code_override"][0]
+    # the same reasons are in the audit bundle and in the release record, next to the approval
+    bundle = json.loads((lake / "audit" / published["run_id"] / "audit_bundle.json").read_text())
+    release = json.loads(next((lake / "gold/_releases/dep_date=2026-12-18").iterdir()).read_text())
+    assert bundle["code"]["override"] == manifest["code_override"] == release["code_override"]
+    assert bundle["code"]["commit"] == "b" * 40 and bundle["run_manifest"]["git_commit_sha"] == "a" * 40  # approved from b, built at a
 
 
 def test_a_run_built_from_a_dirty_checkout_cannot_be_approved_from_a_clean_one(tmp_path, archives, monkeypatch):  # noqa: F811
@@ -101,3 +106,13 @@ def test_the_command_line_has_the_override(tmp_path):
         assert seen["allow_code_mismatch"] is True
         cli.main(["run", "--day", "2026-12-18", "--data-dir", str(tmp_path)])
         assert seen["allow_code_mismatch"] is False
+
+
+def test_an_ordinary_approval_records_an_empty_override(tmp_path, archives, monkeypatch):  # noqa: F811
+    _verified_with_priors(monkeypatch)
+    lake = tmp_path / "lake"
+    run(tmp_path, archives)
+    published = run(tmp_path, archives, approval_ref="TICKET-1")
+    bundle = json.loads((lake / "audit" / published["run_id"] / "audit_bundle.json").read_text())
+    release = json.loads(next((lake / "gold/_releases/dep_date=2026-12-18").iterdir()).read_text())
+    assert bundle["code"]["override"] == [] and release["code_override"] == []

@@ -264,7 +264,7 @@ def _seed_digests() -> dict:
     return out
 
 
-def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | None = None) -> dict:
+def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | None = None, code_override: list[str] | None = None) -> dict:
     """Write audit/<run>/audit_bundle.json, ATTRIBUTION.md and SHA256SUMS."""
     import polars
 
@@ -294,7 +294,7 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
         "status": status,
         "approval": approval,
         "run_manifest": manifest_row,
-        "code": {"airlanelog": __version__, **codeversion.git_state(), "python": platform.python_version(),
+        "code": {"airlanelog": __version__, **codeversion.git_state(), "override": list(code_override or []), "python": platform.python_version(),
                  "duckdb": duckdb.__version__, "polars": polars.__version__},
         "inputs": {
             "bronze_manifests": table(
@@ -344,7 +344,7 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
     return {"dir": str(out.relative_to(root))}
 
 
-def write_release(db, root: Path, run_id, exported: dict, static: dict, supersedes: str | None) -> Path:
+def write_release(db, root: Path, run_id, exported: dict, static: dict, supersedes: str | None, code_override: list[str] | None = None) -> Path:
     """Append-only release record per run; readers find the current run by the newest record."""
     run = UUID(str(run_id))
     (approval,) = db.execute("SELECT approval_ref FROM silver_star.run_approval WHERE calc_run_id=?", [run]).fetchone()
@@ -358,6 +358,8 @@ def write_release(db, root: Path, run_id, exported: dict, static: dict, supersed
         "audit_bundle_sha256": sha256_file(root / "audit" / str(run) / "audit_bundle.json"),
         "files": exported["files"],
         "static": static,
+        # Why the approval came from a dirty or different checkout, empty when it did not (airlanelog.codeversion).
+        "code_override": list(code_override or []),
     }
     path = root / "gold" / RELEASES / f"dep_date={exported['day']}" / f"release-{run}.json"
     _json(path, record)

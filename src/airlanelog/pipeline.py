@@ -212,8 +212,9 @@ def run_day(
             publish.approve(db, run, approval_ref)
             exported = publish.export_gold(db, root, run)
             static = publish.build_static(db, root, run)
-            publish.build_audit(db, root, run, exported, {"airports": airports, "desnz": desnz, **(references or {})})
-            release = publish.write_release(db, root, run, exported, static, supersedes)
+            override = state.data.get("code_override") or []
+            publish.build_audit(db, root, run, exported, {"airports": airports, "desnz": desnz, **(references or {})}, code_override=override)
+            release = publish.write_release(db, root, run, exported, static, supersedes, code_override=override)
             state.data["published"] = True
             state.mark("publish", release=str(release.relative_to(root)))
             status = "PUBLISHED"
