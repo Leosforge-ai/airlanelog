@@ -255,6 +255,10 @@ DEBOUNCE_MAX_GAP_S = 120
 # A flight has to climb above this height over the nearest airport (or fly away from every airport) at least once.
 # Readings that stay below it near an airport are ground movements with a wrong ground flag.
 MIN_FLYING_HEIGHT_FT = 1000
+# A flight that ends at the airport where it began needs at least this long in the air. Training circuits and air returns
+# take minutes (the shortest of 88 such legs over 20 minutes on 2026-12-18 was above 20 minutes); anything under a minute
+# is an altitude or position spike between ground readings (32 legs left after debouncing, median 4 readings over 8 seconds).
+MIN_SAME_AIRPORT_S = 60
 
 
 def debounce_ground(df, max_s=DEBOUNCE_MAX_S, max_gap_s=DEBOUNCE_MAX_GAP_S):
@@ -438,8 +442,10 @@ def summarize(df, day):
         .clip(0, 1200)
         .alias("taxi_s"),
     )
-    return legs.join(ends, on="leg", maintain_order="left").with_columns(
+    out = legs.join(ends, on="leg", maintain_order="left").with_columns(
         pl.Series("gcd_km", distance(*(legs[k].to_numpy() for k in "xyuv"))),
         c("origin_airport_sk").fill_null(-1),
         c("dest_airport_sk").fill_null(-1),
     )
+    spike = (c("origin_airport_sk") == c("dest_airport_sk")) & (c("origin_airport_sk") != -1) & ((c("arrival") - c("departure")) < MIN_SAME_AIRPORT_S * 1000)
+    return out.filter(~spike)

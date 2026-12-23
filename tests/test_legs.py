@@ -634,3 +634,10 @@ def test_debounce_only_bridges_short_runs_between_ground_readings_of_one_aircraf
     # the ground readings belong to another aircraft
     out = tracks.debounce_ground(frame([True, False, True], [0, 10, 20], keys=[1, 2, 3]))
     assert out["is_on_ground"].to_list() == [True, False, True]
+
+
+def test_an_altitude_spike_between_distant_ground_readings_creates_no_same_airport_leg(tmp_path):
+    parked = [(t, *EDDF, "ground") for t in range(0, 1500, 300)]
+    spike = [(t, EDDF[0], EDDF[1], 20000) for t in (800, 810, 820)]  # 20 s, ground readings 200 s away on both sides
+    with build_day(tmp_path, day_rows(parked, spike)) as db:
+        assert db.execute("SELECT count(*) FROM silver_star.fact_flight_leg").fetchone() == (0,)
