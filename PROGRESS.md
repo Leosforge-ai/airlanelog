@@ -341,3 +341,29 @@ EU: route (Eurostat) 70.4% (of which 68.6% with default belly cargo), class × d
 NA: carrier × route × type 63.5%, carrier × type 16.3%, class × distance default 19.9%, country 0.2%.
 
 Fuel mass in the solver still uses 80% load, not the resolved load factor.
+
+## M8a review fixes, crosswalk and intensity
+
+The review of 8fd8447 asked for changes; two blocking findings and the non-blocking items are closed on the same branch (commits 5a341ed, 75807c3).
+
+**B1, crosswalk.** All 60 rows were checked against the raw T-100 file (departures, seats per departure, top carriers; recorded as `evidence` per row).
+Code 699 is labelled A321neo XLR by BTS but is the A321ceo (578,000 departures a year, 190 seats, AA DL B6 F9 NK) and now maps to A321; A21N rests on code 721 (205 seats).
+Code 748 (only Porter, 132 seats) maps to E295 on that evidence, owner to confirm. Code 655 stays MD82 with a note that MD83 and MD88 have no cell. CRJ550 (161,000 departures, 50 seats) and the Dornier 328 have no allowlisted designator and are listed as unmapped.
+The build now fails when a code with at least 1,000 departures and 30 or more seats (or a 4,000 lb freighter payload) is neither mapped nor listed (`loadpriors.crosswalk_gaps`, tested). No other row contradicted its traffic.
+
+**B2, intensity.** The reviewer was right: the explosion comes from the distance, not from the cargo (intensity is total fuel over transport mass times distance). Rules in `seeds/intensity.toml`:
+no intensity and no tonne-km or passenger-km for `SAME_AIRPORT`, `BELOW_MIN_DISTANCE` (under 50 km) and `NOT_POINT_TO_POINT` (track over twice the straight line); no leg-level intensity for `OBSERVED_SEGMENT_ONLY`. The reason is stored (`intensity_null_reason`) and shown in Gold.
+Kilograms stay in every total. Gate 8 counts only legs with an intensity, warns outside 250 to 2,500 g/tkm and turns BLOCKING above 25,000 g/tkm or 2,500 g/pkm; `verify_gold` refuses an exported view with a value above the limits or an intensity without its reason.
+The first rerun showed the guard working: one leg on a T-100 cell with a 0.05% load factor (a cargo or positioning cell) gave 5,570 g/pkm for one passenger. T-100 cells under a 5% yearly load factor (22 cells) are no longer passenger priors and the layer errors were remeasured.
+
+**Same-airport legs are a leg-builder symptom.** 541 of 39,821 commercial legs on 18 December start and end at the same airport. 286 last under a minute with a median straight-line distance of 1.5 km, a flickering ground flag or altitude reading that splits one movement into airborne blips,
+and 88 last 20 minutes or more (training, air returns, holds). Their fuel is 0.29% of the day's fuel, almost all of it in the long ones. Decision: they stay in totals (the long ones are real fuel, the blips add about 40 tonnes of modelled taxi and take-off fuel in 347,000 tonnes) and show no intensity.
+Recommendation to the owner: a minimum airborne duration or distance in `tracks.summarize`, in its own milestone because it changes leg counts and gate 2.
+
+**Seats.** A US type average used for a flight with no US end is now an `ASSUMED_SEATS` flag with its own error (14.7% measured against foreign operators that fly to the US; European short-haul cabins are not measured). 5,953 of 6,815 EU legs are in this case.
+
+**Rerun of 18 December** (run c47682b7, priors 1bfd2e34…): AWAITING_APPROVAL, not approved. Gate 3 passes; gate 2 WARNING 9.98% (open: EU 9.79%, NA 10.14%); gate 8 WARNING 485 legs with an intensity outside the band (418 of them under 900 km, median 285 km, short legs where take-off and landing fuel dominates); gates 6, 7, 9 pass.
+Load layers, allocation rows: EU (6,815) route 70.4%, class and distance default 28.6%, carrier and type 1.0%. NA (7,824) carrier, route and type 67.7%, carrier and type 17.2%, class default 14.9%, country 0.1%.
+Intensity per tonne-km, legs with a value (EU 5,287 of 6,815, NA 4,837 of 7,824): EU 1st, 5th, 50th, 95th, 99th percentile 467, 553, 1,110, 2,111, 2,989 (97.6% in the band, maximum 5,129); NA 525, 668, 1,165, 2,446, 3,177 (95.5%, maximum 5,582).
+Per passenger-km (EU 5,355, NA 6,386 legs): EU 47, 55, 111, 211, 299 g (maximum 513); NA 50, 63, 120, 256, 361 g (maximum 735).
+Without an intensity (EU, NA): observed segment only 1,085 and 1,314, same airport 302 and 28, under 50 km 65 and 86, not point to point 8 and 10. 18 December is a weak day (about 25 million points against 40 million on its neighbours).
