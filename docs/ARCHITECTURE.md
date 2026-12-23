@@ -288,7 +288,7 @@ text of every source used, and need no per-visitor database.
 
 **Audit bundle.** Per run: code version and revision, Python, DuckDB and Polars versions, the digests
 of the adsb.lol release and manifest of every input day, airport snapshot, route table and GLEC source,
-the digest of every seed, the run manifest, all 14 gate results, the gate 2 result of every region, row
+the digest of every seed, the run manifest, any warnings of the run (`warnings`, for example `NO_LOAD_PRIORS`), all 14 gate results, the gate 2 result of every region, row
 counts, the exported files with digests, the approval, and the attribution text.
 
 **Retention.** `airlanelog purge` enforces "never older than the configured period" (Bronze 7 days by default, 30 at most) and "never older than 90 days"
@@ -300,6 +300,8 @@ run unless `--execute` (`make purge` and `make purge-execute DATA_DIR=...` are t
 (Silver) or 30 days (Bronze). A partition name with an invalid date, or a workspace that is in use, is skipped,
 listed under `skipped` and makes the command exit non-zero, while everything else is still purged. It never
 touches `silver/aircraft` (kept while Gold exists, deleted by a blocklist request through its own process) or Gold.
+
+**Run without load priors.** `airlanelog run` goes on when the load priors file is missing (reviewed per-type priors may still supply loads), but warns at the start (stderr), in the result and the pipeline manifest (`warnings`) and in the audit bundle, with the code `NO_LOAD_PRIORS`; legs without a prior then have no loads and gate 3 stops publication. `airlanelog rebuild` refuses to start without the file.
 
 **Day workspaces.** `work/<D>/workspace.duckdb` holds Silver legs, aircraft versions (with `icao24` and the
 match key) and the run's tables. Cleaned positions are removed from it, and the file is rewritten (a DELETE

@@ -264,7 +264,7 @@ def _seed_digests() -> dict:
     return out
 
 
-def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | None = None, code_override: list[str] | None = None) -> dict:
+def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | None = None, code_override: list[str] | None = None, warnings: list[dict] | None = None) -> dict:
     """Write audit/<run>/audit_bundle.json, ATTRIBUTION.md and SHA256SUMS."""
     import polars
 
@@ -317,6 +317,7 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
             " neither_inferred_legs, include_neither, threshold_pct, gate_basis, passed FROM silver_star.fact_region_gate WHERE calc_run_id=? ORDER BY region",
             [run],
         ),
+        "warnings": list(warnings or []),
         "row_counts": counts,
         "exports": exported["files"],
         "attribution": attribution(db, run),

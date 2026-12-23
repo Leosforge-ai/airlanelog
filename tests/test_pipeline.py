@@ -67,6 +67,11 @@ def test_a_day_without_load_priors_stops_at_qa_failed(tmp_path, archives):
     assert {g[1] for g in result["gates"] if not g[4] and g[2] == "BLOCKING"} == {"MASS_BALANCE_ALLOC"}
     assert not (lake / "gold").exists() and not (lake / "static").exists()
     run_id = result["run_id"]
+    # the reason is obvious: a warning in the result, the pipeline manifest and the audit bundle
+    assert [w["code"] for w in result["warnings"]] == ["NO_LOAD_PRIORS"] and "gate 3" in result["warnings"][0]["text"]
+    bundle = json.loads((lake / "audit" / run_id / "audit_bundle.json").read_text())
+    assert [w["code"] for w in bundle["warnings"]] == ["NO_LOAD_PRIORS"]
+    assert [w["code"] for w in json.loads((lake / "runs" / run_id / "pipeline_manifest.json").read_text())["warnings"]] == ["NO_LOAD_PRIORS"]
     assert (lake / "audit" / run_id / "audit_bundle.json").exists()
     manifest = json.loads((lake / "runs" / run_id / "pipeline_manifest.json").read_text())
     assert set(manifest["steps"]) == {"ingest", "build", "emissions", "qa"}
@@ -398,3 +403,15 @@ def test_layered_load_priors_reach_the_allocation_manifest_audit_and_gold(tmp_pa
         assert seats == "BTS_T100:TYPE_ALL_CARRIERS_NON_US" and "DEFAULT_LOAD" in kinds and "ASSUMED_SEATS" in kinds
     side = json.loads(next((lake / "gold/mart_leg_flags_current/dep_date=2026-12-18").glob("*.disclosure.json")).read_text())
     assert {k["code"]: k["legs"] for k in side["kinds"]}["DEFAULT_LOAD"] == 2
+
+
+def test_a_run_without_a_priors_file_warns_at_the_start_and_with_one_it_does_not(tmp_path, archives, monkeypatch, capsys):
+    _verified_with_priors(monkeypatch)
+    missing = tmp_path / "no-priors.parquet"
+    result = run(tmp_path, archives, load_priors=missing)
+    err = capsys.readouterr().err
+    assert "WARNING NO_LOAD_PRIORS" in err and "build-priors" in err and str(missing) in err
+    assert result["warnings"][0]["code"] == "NO_LOAD_PRIORS"
+    capsys.readouterr()
+    clean = run(tmp_path / "other", archives, load_priors=_priors_file(tmp_path))
+    assert clean["warnings"] == [] and "WARNING" not in capsys.readouterr().err
