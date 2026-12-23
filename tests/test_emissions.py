@@ -645,3 +645,103 @@ def test_restatement_adds_a_run_and_never_overwrites(db, world, tmp_path):
     # The first run is no longer exportable once it stopped being the current release.
     with pytest.raises(ValueError, match="approved current release"):
         publish.export_gold(db, tmp_path, run)
+
+
+# --- M7b: every kind of filled-in value is flagged ---------------------------------------
+
+
+def test_each_kind_of_filling_is_flagged_on_the_leg_and_counted_in_the_block(db, world, tmp_path):
+    from airlanelog import disclosure
+
+    run, build = world
+    clean = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
+    messy = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, origin=2, dest=-1, mode="SYNONYM", converged=False)
+    for key in (clean, messy):
+        stitch(db, build, key, "EU", "EU")
+    db.execute(
+        "UPDATE silver_star.fact_leg_fuel_estimate SET load_prior_ref='SYNTHETIC-REVIEWED', tas_source='MODE_S_TAS',"
+        " gap_interpolated_pct=0, bad_point_pct=0, is_payload_capped=FALSE WHERE leg_key=?",
+        [clean],
+    )
+    db.execute(
+        "UPDATE silver_star.fact_leg_fuel_estimate SET load_prior_ref='OPENAP_DIAGNOSTIC', tas_source='GS_RAW',"
+        " gap_interpolated_pct=12.5, bad_point_pct=2.0, is_payload_capped=FALSE WHERE leg_key=?",
+        [messy],
+    )
+    db.execute(
+        "UPDATE silver_star.fact_flight_leg SET dest_airport_inferred_sk=1, dest_source='CALLSIGN_ROUTE_TABLE' WHERE leg_key=?",
+        [messy],
+    )
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    run_qa(db, run)
+    db.execute("UPDATE silver_star.dim_run_manifest SET run_status='APPROVED'")
+    db.execute("INSERT INTO silver_star.current_release VALUES (20000101, ?)", [run])
+    got = dict(db.execute("SELECT leg_key, fill_kinds FROM gold.mart_leg_flags_current").fetchall())
+    # The reviewed prior and a modelled load: only the load is filled in for the clean leg.
+    assert got[clean] == ["MODELLED_LOAD"]
+    assert set(got[messy]) == {
+        "INFERRED_AIRPORT", "PARTIAL_TRACK", "SYNONYM_MODEL", "INTERPOLATED_GAP", "REPAIRED_POINTS",
+        "GROUND_SPEED_AS_AIRSPEED", "DEFAULT_MASS", "UNCONVERGED_OR_CAPPED", "MODELLED_LOAD",
+    }
+    assert set(got[messy]) <= set(disclosure.CODES)
+    block = disclosure.block(db, run)
+    counts = {k["code"]: (k["legs"], k["pct"]) for k in block["kinds"]}
+    assert block["legs"] == 2 and counts["MODELLED_LOAD"] == (2, 100.0) and counts["INTERPOLATED_GAP"] == (1, 50.0)
+    assert counts["SURROGATE_MODEL"] == (0, 0.0) and counts["DISTANCE_FALLBACK"] == (0, 0.0)
+    assert all(k["text"] and k["title"] for k in block["kinds"]) and block["general"]
+    # The aggregates carry one percentage per kind.
+    (agg,) = db.execute("SELECT pct_fill_interpolated_gap, pct_fill_inferred_airport, pct_fill_synonym_model FROM gold.mart_emissions_by_operator_day").fetchall()
+    assert agg == (50.0, 50.0, 50.0)
+
+
+def test_gold_view_without_its_flags_is_caught_and_blocks_the_export(db, world, tmp_path):
+    from airlanelog import disclosure
+
+    publish, run, _ = approved_world(db, world, tmp_path)
+    publish.approve(db, run, "TICKET-1")
+    assert disclosure.verify_gold(db) == []
+    db.execute("CREATE VIEW gold.mart_unflagged AS SELECT leg_key, origin_airport_sk, wtw_no_rf_kg, intensity_g_per_pkm FROM silver_star.v_publishable")
+    db.execute("CREATE VIEW gold.mart_unflagged_total AS SELECT calc_run_id, sum(wtw_no_rf_kg) AS wtw_no_rf_kg, count(*) AS legs FROM silver_star.v_publishable GROUP BY 1")
+    problems = disclosure.verify_gold(db)
+    assert any("mart_unflagged: airport shown without dest_source, origin_source" in p for p in problems)
+    assert any("mart_unflagged: fuel-derived value shown without fill_kinds, fuel_track_coverage" in p for p in problems)
+    assert any("mart_unflagged: intensity shown without load_basis" in p for p in problems)
+    assert any("mart_unflagged_total: fuel-derived value shown without" in p and "pct_fill_interpolated_gap" in p for p in problems)
+    for call in (lambda: publish.export_gold(db, tmp_path, run), lambda: publish.build_static(db, tmp_path, run)):
+        with pytest.raises(ValueError, match="without their disclosure flags"):
+            call()
+    assert not (tmp_path / "gold").exists() and not (tmp_path / "static").exists()
+
+
+def test_static_files_and_gold_sidecars_carry_the_disclosure_block(db, world, tmp_path):
+    import json as js
+
+    from airlanelog import disclosure
+
+    publish, run, _ = approved_world(db, world, tmp_path)
+    publish.approve(db, run, "TICKET-1")
+    exported = publish.export_gold(db, tmp_path, run)
+    publish.build_static(db, tmp_path, run)
+    out = tmp_path / "static/dt=2000-01-01" / f"run-{run}"
+    for name in ("summary.json", "operators.json", "types.json", "routes.json"):
+        data = js.loads((out / name).read_text())
+        assert data["disclosure"]["legs"] == 2 and [k["code"] for k in data["disclosure"]["kinds"]] == list(disclosure.CODES)
+        assert data["disclosure"]["general"] and all(k["text"] for k in data["disclosure"]["kinds"])
+        for row in data.get("rows", []):
+            assert set(disclosure.STATIC_ROW_KEYS) <= set(row)
+    for f in exported["files"]:
+        side = js.loads((tmp_path / f["disclosure"]).read_text())
+        assert side["rows"] == f["rows"] and side["legs"] == 2 and len(side["kinds"]) == len(disclosure.CODES)
+    with pytest.raises(ValueError, match="no disclosure block"):
+        disclosure.verify_static({"x.json": {"rows": []}})
+    with pytest.raises(ValueError, match="without pct_fill_inferred_airport"):
+        row = {k: 0 for k in disclosure.STATIC_ROW_KEYS if k != "pct_fill_inferred_airport"}
+        disclosure.verify_static({"x.json": {"disclosure": {}, "rows": [row]}})
+
+
+def test_the_sql_conditions_and_the_registry_cover_the_same_kinds():
+    from airlanelog import disclosure
+
+    assert len(set(disclosure.CODES)) == len(disclosure.CODES) == 11
+    sql = disclosure.fill_kinds_sql()
+    assert all(f"'{c}'" in sql for c in disclosure.CODES)

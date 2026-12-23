@@ -18,7 +18,11 @@ class BlockingQAError(RuntimeError):
 def apply_schema(db: duckdb.DuckDBPyConnection) -> None:
     db.execute((SQL / "01_schema.sql").read_text())
     load_regions(db)
-    db.execute((SQL / "02_views.sql").read_text())
+    from . import disclosure
+
+    views = (SQL / "02_views.sql").read_text()
+    views = views.replace("__FILL_KINDS__", disclosure.fill_kinds_sql()).replace("__PCT_FILL_p__", disclosure.pct_columns("p"))
+    db.execute(views)
 
 
 def load_regions(db: duckdb.DuckDBPyConnection) -> dict:

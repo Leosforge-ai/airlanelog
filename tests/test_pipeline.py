@@ -113,9 +113,9 @@ def test_publish_needs_an_approval_reference_then_exports_everything(tmp_path, a
     run_id = published["run_id"]
     assert published["status"] == "PUBLISHED" and run_id == waiting["run_id"]
     gold = lake / "gold/mart_leg_emissions_current/dep_date=2026-12-18"
-    assert [p.name for p in gold.iterdir()] == [f"run-{run_id}.parquet"]
+    assert sorted(p.name for p in gold.iterdir()) == [f"run-{run_id}.disclosure.json", f"run-{run_id}.parquet"]
     with duckdb.connect() as db:
-        assert db.execute("SELECT count(*) FROM read_parquet(?)", [str(next(gold.iterdir()))]).fetchone() == (2,)
+        assert db.execute("SELECT count(*) FROM read_parquet(?)", [str(gold / f"run-{run_id}.parquet")]).fetchone() == (2,)
     assert (lake / "static/dt=2026-12-18" / f"run-{run_id}" / "summary.json").exists()
     release = json.loads(next((lake / "gold/_releases/dep_date=2026-12-18").iterdir()).read_text())
     assert release["run_id"] == run_id and release["approval_ref"] == "TICKET-1" and release["supersedes_run_id"] is None
@@ -139,7 +139,7 @@ def test_restate_adds_a_second_run_beside_the_first(tmp_path, archives, monkeypa
     releases = sorted((lake / "gold/_releases/dep_date=2026-12-18").iterdir())
     records = {json.loads(p.read_text())["run_id"]: json.loads(p.read_text()) for p in releases}
     assert records[second["run_id"]]["supersedes_run_id"] == first["run_id"]
-    assert len(list((lake / "gold/mart_leg_emissions_current/dep_date=2026-12-18").iterdir())) == 2
+    assert len(list((lake / "gold/mart_leg_emissions_current/dep_date=2026-12-18").glob("*.parquet"))) == 2
 
 
 def test_command_line_runs_a_day_and_purges(tmp_path, archives, capsys):
