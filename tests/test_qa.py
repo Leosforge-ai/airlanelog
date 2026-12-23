@@ -317,7 +317,7 @@ def test_retention_settings_are_explicit_and_idempotent(db):
                gold_retention_days, gold_snapshot_interval_days, blocklist_purge_schedule
         FROM control.retention_policy
     """).fetchall() == [
-        (30, 48, 7, False, "HARD_MAX_90_DAYS", "WHILE_GOLD_EXISTS", True, None, 7, "monthly")
+        (7, 48, 7, False, "HARD_MAX_90_DAYS", "WHILE_GOLD_EXISTS", True, None, 7, "monthly")
     ]
 
 

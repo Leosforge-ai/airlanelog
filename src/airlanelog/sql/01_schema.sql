@@ -167,7 +167,7 @@ CREATE TABLE IF NOT EXISTS silver_star.fact_pipeline_qa (
 -- as Gold exists (blocklist removal still deletes a mapping on request).
 CREATE SCHEMA IF NOT EXISTS control;
 CREATE OR REPLACE VIEW control.retention_policy AS
-SELECT 30::INTEGER AS bronze_partition_days,
+SELECT 7::INTEGER AS bronze_partition_days,
        30::INTEGER AS bronze_partition_max_days,
        48::INTEGER AS hot_buffer_hours_if_enabled,
        7::INTEGER AS silver_position_days,

@@ -205,13 +205,13 @@ def test_a_workspace_purged_before_approval_is_rebuilt_from_bronze(tmp_path, arc
     _verified_with_priors(monkeypatch)
     lake = tmp_path / "lake"
     assert run(tmp_path, archives)["status"] == "AWAITING_APPROVAL"
-    # Eight days later the default 7-day Silver period has removed the workspace, Bronze (30 days) is still there.
+    # Eight days later the 7-day periods have removed the workspace, the positions and the filtered Bronze.
     purged = retention.purge(lake, DAY + timedelta(days=8), dry_run=False)
-    assert {p["kind"] for p in purged["partitions"]} >= {"workspace_file", "silver_positions"}
-    assert not (lake / "work" / DAY.isoformat() / "workspace.duckdb").exists()
-    assert len(list((lake / "bronze").iterdir())) == 3 and isinstance(DAY, date)
+    assert {p["kind"] for p in purged["partitions"]} >= {"workspace_file", "silver_positions", "bronze"}
+    assert not (lake / "work" / DAY.isoformat() / "workspace.duckdb").exists() and not list((lake / "bronze").iterdir())
+    # The run starts again: it fetches the archive again, the original bytes must match, then it builds and publishes.
     again = run(tmp_path, archives, approval_ref="TICKET-1")
-    assert again["status"] == "PUBLISHED"
+    assert again["status"] == "PUBLISHED" and len(list((lake / "bronze").iterdir())) == 3 and isinstance(DAY, date)
 
 
 def test_rebuild_recalculates_an_old_day_from_the_recorded_inputs(tmp_path, archives, monkeypatch):
@@ -260,3 +260,39 @@ def test_the_rebuild_command_runs_from_the_command_line(tmp_path, archives, monk
         args += ["--local-parts", day.isoformat(), str(aa), str(ab)]
     assert cli.main(args) == 0
     assert json.loads(capsys.readouterr().out)["rebuild"]["differences"]["seeds"] == []
+
+
+def make_bronze_and_states(root, days, verified):
+    for d in days:
+        (root / "bronze" / f"dt={d}").mkdir(parents=True)
+        (root / "bronze" / f"dt={d}" / "_manifest.json").write_text("{}")
+    for d in verified:
+        (root / "work" / str(d)).mkdir(parents=True, exist_ok=True)
+        (root / "work" / str(d) / "state.json").write_text(json.dumps({"steps": {"qa": {"outcome": "QA_PASSED"}}}))
+
+
+def test_bronze_is_released_only_when_all_three_readers_are_verified(tmp_path):
+    from datetime import date
+
+    root = tmp_path / "lake"
+    d = [date(2026, 12, 14) + timedelta(days=i) for i in range(5)]
+    make_bronze_and_states(root, d, verified=[d[0], d[1], d[2]])
+    # Days 14, 15 and 16 are verified: only day 15 has all of 14, 15 and 16, so only its Bronze goes.
+    assert pipeline.release_bronze(root, d[1]) == [d[1].isoformat()]
+    assert sorted(p.name for p in (root / "bronze").iterdir()) == [f"dt={x}" for x in (d[0], d[2], d[3], d[4])]
+    assert pipeline.release_bronze(root, d[1]) == []  # idempotent
+    # A failed neighbour keeps its Bronze, since a retry needs it.
+    (root / "work" / str(d[3])).mkdir(parents=True)
+    (root / "work" / str(d[3]) / "state.json").write_text(json.dumps({"steps": {"qa": {"outcome": "QA_FAILED"}}}))
+    (root / "work" / str(d[4])).mkdir(parents=True)
+    (root / "work" / str(d[4]) / "state.json").write_text(json.dumps({"steps": {"qa": {"outcome": "QA_PASSED"}}}))
+    assert pipeline.release_bronze(root, d[3]) == []
+    assert d[2].isoformat() in " ".join(p.name for p in (root / "bronze").iterdir())
+
+
+def test_a_single_verified_run_keeps_its_bronze_until_the_neighbour_runs_exist(tmp_path, archives, monkeypatch):
+    _verified_with_priors(monkeypatch)
+    result = run(tmp_path, archives)
+    assert result["status"] == "AWAITING_APPROVAL" and result["bronze_released"] == []
+    assert len(list((tmp_path / "lake/bronze").iterdir())) == 3
+    assert len(list((tmp_path / "lake/manifests/ingest").iterdir())) == 3  # the fingerprints stay

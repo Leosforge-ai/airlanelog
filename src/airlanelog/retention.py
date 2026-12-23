@@ -1,6 +1,6 @@
 """Retention purge by partition date. Primary control for the owner's rules.
 
-Bronze: never older than its configured period, at most 30 days. Silver positions: never older than
+Bronze: a working input, deleted once the runs that read it are verified, and never older than its configured period (default 7 days, hard limit 30). Silver positions: never older than
 their configured period (default 7 days, hard limit 90), whether or not a Gold snapshot covers them.
 Legs, fuel, emissions, the Silver ID-link table and Gold are not positions and are kept. Silver identity mapping: kept for as long as Gold exists, so it is never
 touched here (a blocklist request deletes a mapping through its own process). Gold: no fixed end,
@@ -33,11 +33,14 @@ from .errors import SafeError
 # Hard upper limits the configuration may never exceed (owner rules).
 BRONZE_DAYS = 30
 SILVER_POSITION_DAYS = 90
-# Defaults. Bronze can be shortened by configuration alone. Silver positions are a working input,
+# Defaults. The filtered Bronze copy of a day is a working input only (owner decision 2026-12-23): the adsb.lol archive is
+# the raw record and the day manifest its fingerprint. Bronze of day X is read by the runs of X-1, X and X+1, so it is
+# deleted as soon as all three are verified (pipeline.release_bronze), and this period is the backstop for runs that
+# never finish. Bronze can be shortened by configuration alone. Silver positions are a working input,
 # not an archive: the stitch needs D-1, D and D+1, a run happens after D+1 is complete (about two
 # days after D), and the rest is margin for a failed or late run to be repeated before its
 # inputs vanish. Seven days gives five days of margin.
-BRONZE_DEFAULT_DAYS = 30
+BRONZE_DEFAULT_DAYS = 7
 SILVER_POSITION_DEFAULT_DAYS = 7
 _PART = re.compile(r"^(?:dt|flight_date)=(\d{4}-\d{2}-\d{2})$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")

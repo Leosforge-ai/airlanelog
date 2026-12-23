@@ -60,11 +60,11 @@ def main(argv=None) -> int:
     rebuild.add_argument("--local-parts", nargs=3, action="append", metavar=("DAY", "TAR_AA", "TAR_AB"),
                          help="read a day from local split archives instead of the release (repeatable)")
 
-    purge = sub.add_parser("purge", help="delete expired Bronze (30 d) and Silver position (90 d) partitions")
+    purge = sub.add_parser("purge", help="delete expired Bronze (7 d default, 30 at most) and Silver position (7 d default, 90 at most) partitions")
     purge.add_argument("--data-dir", type=Path, default=Path("data"))
     purge.add_argument("--execute", action="store_true", help="actually delete, the default is a dry run")
     purge.add_argument("--today", type=date.fromisoformat, default=None)
-    purge.add_argument("--bronze-days", type=int, default=30, help="at most 30")
+    purge.add_argument("--bronze-days", type=int, default=7, help="at most 30")
     purge.add_argument("--silver-position-days", type=int, default=7, help="at most 90")
 
     args = parser.parse_args(argv)

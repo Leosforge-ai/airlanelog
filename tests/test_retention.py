@@ -203,7 +203,7 @@ def test_a_workspace_in_use_is_skipped_not_fatal(tmp_path):
 def test_a_malformed_partition_name_is_skipped_and_the_purge_goes_on(lake, capsys):
     (lake / "bronze" / "dt=2026-13-45").mkdir()
     (lake / "silver/positions" / "flight_date=2027-02-30").mkdir()
-    result = purge(lake, TODAY, dry_run=False)
+    result = purge(lake, TODAY, config=LIMITS, dry_run=False)
     assert sorted(s["path"] for s in result["skipped"]) == ["bronze/dt=2026-13-45", "silver/positions/flight_date=2027-02-30"]
     assert names(lake, "bronze") == sorted([f"dt={(TODAY - timedelta(days=29)).isoformat()}", "dt=2026-13-45"])
     assert len((lake / "retention_log.jsonl").read_text().splitlines()) == 1
@@ -232,7 +232,7 @@ def test_policy_view_and_constants_agree():
         row = db.execute(
             "SELECT bronze_partition_days, silver_position_days, gold_retention_days FROM control.retention_policy"
         ).fetchone()
-    assert row == (retention.BRONZE_DEFAULT_DAYS, retention.SILVER_POSITION_DEFAULT_DAYS, None)
+    assert row == (retention.BRONZE_DEFAULT_DAYS, retention.SILVER_POSITION_DEFAULT_DAYS, None) and retention.BRONZE_DEFAULT_DAYS == 7
     with duckdb.connect() as db:
         apply_schema(db)
         assert db.execute(
@@ -242,10 +242,21 @@ def test_policy_view_and_constants_agree():
 
 def test_defaults_are_30_days_for_bronze_and_7_for_silver_positions_with_90_as_the_cap(lake):
     config = RetentionConfig()
-    assert (config.bronze_days, config.silver_position_days) == (30, 7)
+    assert (config.bronze_days, config.silver_position_days) == (7, 7)
     purge(lake, TODAY, dry_run=False)
     assert names(lake, "silver/positions") == []  # every synthetic partition is at least 29 days old
-    assert names(lake, "bronze") == [f"dt={(TODAY - timedelta(days=29)).isoformat()}"]
+    assert names(lake, "bronze") == []  # every synthetic partition is at least 29 days old
+
+
+def test_bronze_default_boundary_at_seven_days_and_thirty_is_the_cap(tmp_path):
+    root = tmp_path / "lake"
+    for age in (5, 6, 7, 8, 29, 30):
+        part(root, "bronze", TODAY - timedelta(days=age))
+    purge(root, TODAY, dry_run=False)
+    assert names(root, "bronze") == sorted(f"dt={(TODAY - timedelta(days=a)).isoformat()}" for a in (5, 6))
+    assert RetentionConfig(bronze_days=30).bronze_days == 30
+    with pytest.raises(ValueError, match="retention must be"):
+        RetentionConfig(bronze_days=31)
 
 
 def test_silver_default_boundary_at_seven_days(tmp_path):
