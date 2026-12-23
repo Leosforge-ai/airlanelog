@@ -395,3 +395,14 @@ This ends the empty Gold of run a8be8715: `gold.v_publishable` requires a verifi
 ## Rebuild with load priors (fix/rebuild-load-priors)
 
 `airlanelog rebuild` did not pass the load priors file to the pipeline, so a rebuild would have run every allocation without loads. It now takes `--load-priors` (default `data/reference/loads/load_priors.parquet`), refuses to start when the file is missing (before anything is ingested), passes it to the new run, and its difference report says whether the priors changed against the original run (`load_priors`, by SHA-256 against `inputs.load_priors_sha256` of the audit bundle). Tests cover the missing file from Python and from the command line (nothing is built), an unchanged file and a changed file.
+
+## Follow-ups from the reviews (feat/followups)
+
+1. **Fuel at the leg's load factor.** The solver still runs an empty, a default (80% of payload capacity, `fuel.DEFAULT_LOAD_FRACTION`) and a full aircraft. After the loads are resolved, a leg with a passenger load factor gets its middle fuel from the quadratic through the three runs (`fact_leg_fuel_load`, within 0.03% of solving again, checked on five types), the others keep the declared 80% and `DEFAULT_MASS`.
+   Measured on 18 December in a scratch dir (same Bronze, main before and after): 31,072 of 32,768 legs (94.8%) have a resolved load factor (median 0.78, 5th to 95th percentile 0.69 to 0.90); leg fuel changes by a median of -0.14% (5th to 95th percentile -1.9% to +1.6%); emissions of the open legs +0.12% in total (1,333,680 t to 1,335,330 t), Europe +0.41% (96,942 t to 97,341 t), North America +0.14% (187,225 t to 187,479 t);
+   per passenger-km medians EU 111.2 to 111.8 g, NA 120.3 to 119.9 g, per tonne-km EU 1,123 to 1,129 g, NA 1,174 to 1,172 g; gate 6 unchanged (0.111%), quality grades unchanged, median fuel uncertainty unchanged (11.04%).
+2. **Spoofed or jammed positions** (the UUEE same-airport legs): a steady 54 kt at a median 8,000 ft with positions inside 3 km of the airport. General rule in `fuel.py`: readings under 80 kt above 3,000 ft are invalid; above 5% of a leg the leg has no fuel estimate (`IMPLAUSIBLE_SPEED`). 256 legs on 18 December (see METHODOLOGY for the effect). Options not taken: dropping the legs from Silver, or estimating them from the last reliable position.
+3. **Override in the audit bundle and the release record.** `code.override` in the bundle and `code_override` in the release record carry the reasons of a `--allow-code-mismatch` approval, empty otherwise.
+4. **Purge entry.** `make purge` (dry run) and `make purge-execute DATA_DIR=...`, tested on synthetic partitions; nothing is scheduled, the owner checklist has cron and systemd examples for the owner to decide.
+5. **Run without load priors.** `NO_LOAD_PRIORS` warning on stderr at the start, in the result, the pipeline manifest and the audit bundle (`warnings`).
+
