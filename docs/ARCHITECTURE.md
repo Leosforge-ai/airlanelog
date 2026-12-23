@@ -372,3 +372,14 @@ fetches the archive again and checks its digest against the manifest.
 
 **Accepted consequence.** If adsb.lol removes or changes an archive, that day cannot be rebuilt (`rebuild` refuses a changed digest and a missing
 release stops the re-ingest). Published Gold, its release record and its audit bundle stay, and so do the manifests that say what the input was.
+
+
+### M8a: layered load priors
+
+`airlanelog build-priors` turns the pinned open files (`data/reference/loads`, listed with digests in `seeds/load_sources.toml`) into one ZSTD Parquet file of
+priors, `dim_allocation_load_prior_v2` (one row per measure, grain and key, with source, licence, reference period, sample size and file digest). `airlanelog run --load-priors`
+loads it into the day workspace and the run manifest records its SHA-256. `loadpriors.resolve` (`sql/06_load_priors.sql`) then writes `fact_leg_load_prior`, one row per leg with the
+winning layer of each measure (passenger load factor, seats, belly cargo, freighter payload), and `05_emissions.sql` reads only that table. The older
+`dim_allocation_load_prior` stays as layer 0 for reviewed or observed priors. Allocation rows, Gold flag views and the disclosure blocks carry `load_grain`, `load_source`,
+`load_ref_period` and `load_sample_departures`; legs on a class, national or DESNZ default are `DEFAULT_LOAD`, legs on OpenAP's seat maximum are `ASSUMED_SEATS`. The Gold sidecars and static files
+list the sources used (BTS, Eurostat, Statistics Canada) with their credit text. Gate 3 passes when every leg has a prior at some layer.

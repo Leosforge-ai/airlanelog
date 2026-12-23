@@ -81,3 +81,14 @@ DESNZ passenger factors are not loaded yet.
 5. **Model error**: the OpenAP model's own error is unknown. A validation needs measured fuel of known flights from an operator or a regulator. Decide whether to pursue it.
 6. **Wind**: ground speed is used for about 81% of points. Wind data (for example ERA5, terms not yet read) would remove this error source.
 7. **Thin measurements**: the airspeed effect rests on 44 legs and the model swap on 14 pairs of one day (regional on a single pair). Repeat on more days before relying on the numbers.
+
+## M8a additions
+
+1. **Bronze is gone after use**: the filtered copy of a day is deleted when the runs of the day before, the day and the day after passed their gates (7 days at the latest, 30 the cap). If adsb.lol removes an archive, that day cannot be rebuilt. Published Gold and its audit bundle stay.
+2. **Load layers**: confirm the layer order (the research table order: carrier x route x type, route, carrier x type, country, type or class default, DESNZ). The owner message listed carrier x type second, the research table puts route before it.
+3. **Defaults**: legs on a class, national or DESNZ average are labelled default loads. Decide whether the site may show per-passenger and per-tonne-km figures for them, or only totals.
+4. **Seats**: OpenAP's maximum overstates seats by about 19% against T-100, so passenger counts without a reported seat figure are high. Decide whether to correct by the measured bias instead of only flagging it.
+5. **Japan MLIT**: the file could not be fetched (the e-Stat id from the research no longer resolves, the listing is JavaScript, the API needs an application id). Supply the Table 3 workbook or an application id to add it. Brazil ANAC licence, Colombia (CC BY-SA), UK CAA (no resale) and ICAO/IATA stay out.
+6. **Crosswalk review**: `seeds/bts_aircraft_types.toml` (60 BTS codes) and the rule that an IATA carrier code needs exactly one allowlisted operator.
+7. **Eurostat window**: 2024 is the latest complete year the tables offer, 12 to 24 months old. T-100 is about 3 months old.
+8. **Fuel mass**: the fuel solver still assumes 80% load. Feeding the resolved load factor back into the fuel mass is possible but not done.
