@@ -143,11 +143,12 @@ def test_restate_adds_a_second_run_beside_the_first(tmp_path, archives, monkeypa
 
 
 def test_command_line_runs_a_day_and_purges(tmp_path, archives, capsys):
-    args = ["run", "--day", DAY.isoformat(), "--data-dir", str(tmp_path / "cli"), "--airports", str(AIRPORTS), "--desnz", str(DESNZ)]
+    args = ["run", "--day", DAY.isoformat(), "--data-dir", str(tmp_path / "cli"), "--airports", str(AIRPORTS), "--desnz", str(DESNZ),
+            "--load-priors", str(tmp_path / "no-priors.parquet")]
     for day, (aa, ab) in archives.items():
         args += ["--local-parts", day.isoformat(), str(aa), str(ab)]
     assert cli.main(args) == 0
-    assert json.loads(capsys.readouterr().out)["status"] == "QA_FAILED"
+    assert json.loads(capsys.readouterr().out)["status"] == "QA_FAILED"  # no priors file, so the loads stay missing
     assert cli.main(["purge", "--data-dir", str(tmp_path / "cli"), "--today", "2027-06-01"]) == 0
     dry = json.loads(capsys.readouterr().out)
     assert dry["dry_run"] and len(dry["partitions"]) > 0
@@ -296,3 +297,50 @@ def test_a_single_verified_run_keeps_its_bronze_until_the_neighbour_runs_exist(t
     assert result["status"] == "AWAITING_APPROVAL" and result["bronze_released"] == []
     assert len(list((tmp_path / "lake/bronze").iterdir())) == 3
     assert len(list((tmp_path / "lake/manifests/ingest").iterdir())) == 3  # the fingerprints stay
+
+
+def test_layered_load_priors_reach_the_allocation_manifest_audit_and_gold(tmp_path, archives, monkeypatch):
+    import hashlib
+
+    from airlanelog.qa import apply_schema
+
+    real = load.load_aircraft_types
+
+    def verified(db):
+        n = real(db)
+        db.execute("UPDATE silver_star.dim_factor_set SET is_disaggregation_verified=TRUE, rfi_co2_basis='SOURCE_EXACT' WHERE standard_id='ISO14083_CORSIA'")
+        return n
+
+    monkeypatch.setattr(pipeline.load, "load_aircraft_types", verified)
+    priors = tmp_path / "priors.parquet"
+    with duckdb.connect() as con:
+        apply_schema(con)
+        rows = [
+            (1, "PAX_LF", "CLASS_DISTANCE_DEFAULT", None, None, None, None, None, "NARROWBODY", "500-1500", 0.8, 5000),
+            (2, "BELLY_KG", "CLASS_DISTANCE_DEFAULT", None, None, None, None, None, "NARROWBODY", "500-1500", 500.0, 5000),
+            (3, "SEATS", "TYPE_ALL_CARRIERS", None, None, None, "A320", None, None, None, 150.0, 5000),
+        ]
+        for sk, measure, grain, op, a, b, typ, country, body, band, value, n in rows:
+            con.execute(
+                "INSERT INTO silver_star.dim_allocation_load_prior_v2 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                [sk, measure, grain, op, a, b, typ, country, body, band, value, n, "TEST_SOURCE", "test licence", "2025-10-01", "2026-09-30", "b" * 64],
+            )
+        con.execute("COPY silver_star.dim_allocation_load_prior_v2 TO ? (FORMAT parquet)", [str(priors)])
+    digest = hashlib.sha256(priors.read_bytes()).hexdigest()
+    waiting = run(tmp_path, archives, load_priors=priors)
+    assert waiting["status"] == "AWAITING_APPROVAL"
+    published = run(tmp_path, archives, load_priors=priors, approval_ref="TICKET-1")
+    assert published["status"] == "PUBLISHED"
+    lake = tmp_path / "lake"
+    bundle = json.loads((lake / "audit" / published["run_id"] / "audit_bundle.json").read_text())
+    assert bundle["inputs"]["load_priors_sha256"] == digest
+    assert {"BTS_T100", "Eurostat", "StatCan"} <= {a["id"] for a in bundle["attribution"]}
+    with duckdb.connect() as db:
+        gold = next((lake / "gold/mart_leg_flags_current/dep_date=2026-12-18").glob("*.parquet"))
+        got = db.execute("SELECT load_grain, load_source, load_ref_period, seat_basis, fill_kinds FROM read_parquet(?)", [str(gold)]).fetchall()
+    assert len(got) == 2
+    for grain, source, period, seats, kinds in got:
+        assert (grain, source, period) == ("CLASS_DISTANCE_DEFAULT", "TEST_SOURCE", "2025-10..2026-09")
+        assert seats == "BTS_T100:TYPE_ALL_CARRIERS" and "DEFAULT_LOAD" in kinds and "ASSUMED_SEATS" not in kinds
+    side = json.loads(next((lake / "gold/mart_leg_flags_current/dep_date=2026-12-18").glob("*.disclosure.json")).read_text())
+    assert {k["code"]: k["legs"] for k in side["kinds"]}["DEFAULT_LOAD"] == 2

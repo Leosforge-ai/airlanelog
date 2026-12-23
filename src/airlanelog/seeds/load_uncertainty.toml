@@ -1,0 +1,29 @@
+# How far each layer of the load priors is from the finest cells, measured on the BTS T-100 data of 2025-10 to 2026-09
+# (python -m airlanelog.loadpriors measure, tests in tests/test_loadpriors.py). Cells are carrier x route x type with 20 or more
+# departures. Each figure is the 68th percentile of the absolute error, in load-factor points, or kilograms of cargo per departure.
+# The month-to-month spread inside a cell stands in for flight-to-flight variation, which T-100 does not publish.
+version = "m8a-1"
+
+[lf_sigma_points]
+CARRIER_ROUTE_TYPE = 6.2           # month to month inside a cell (129,404 monthly cells)
+ROUTE = 6.6                        # a route's other carriers predicting a cell (14,632 cells)
+CARRIER_TYPE = 8.3                 # the carrier and type without the cell (16,021 cells)
+CLASS_DISTANCE_DEFAULT = 7.9       # body class and distance band without the cell (16,045 cells)
+DESNZ_HAUL = 9.3                   # the DESNZ short-haul average against cells under 3,700 km, long haul measures 7.2
+COUNTRY = 8.3                      # ASSUMPTION: not measurable, set equal to the carrier and type layer
+REVIEWED_TYPE = 10.0               # ASSUMPTION: no data behind a reviewed or observed type prior
+TYPE_ALL_CARRIERS = 7.9            # ASSUMPTION: set equal to the class default
+
+[cargo_sigma_kg_per_departure]
+CARRIER_ROUTE_TYPE = 14.8          # month to month inside a cell. The median cell carries only 6.2 kg per departure
+CARRIER_TYPE = 64.5
+CLASS_DISTANCE_DEFAULT = 78.4
+REVIEWED_TYPE = 0.0                # ASSUMPTION: reviewed priors carry no spread of their own
+TYPE_ALL_CARRIERS = 78.4           # ASSUMPTION: set equal to the class default
+# Freighter payload per departure is not measured separately, the same kilograms are used and the relative figure is large.
+
+[seats]
+# OpenAP's certified maximum against reported seats per departure, 29 types, departure weighted (T-100, same window).
+openap_over_reported_weighted_mean_pct = 19.3
+openap_over_reported_median_pct = 23.3
+openap_abs_p68_pct = 52.5

@@ -90,6 +90,20 @@ KINDS = (
         "fe_mass0_converged IS NOT TRUE OR fe_is_payload_capped IS NOT FALSE",
     ),
     Kind(
+        "ASSUMED_SEATS",
+        "Seat count is the certified maximum",
+        "No reported seats per flight exist for this aircraft type and operator, so the maximum from the aircraft model library was used. "
+        "That is more than most cabins hold, so passenger numbers can be too high.",
+        "seat_basis = 'OPENAP_MAX'",
+    ),
+    Kind(
+        "DEFAULT_LOAD",
+        "Load comes from an average, not from this operator or route",
+        "No published load figure exists for this operator or route. The passenger load factor, cargo or payload is an average for the aircraft "
+        "class and distance (or a national average). Per-passenger and per-tonne figures built on it are defaults.",
+        "is_default_load",
+    ),
+    Kind(
         "MODELLED_LOAD",
         "Passengers and cargo are assumed",
         "Passenger and cargo numbers are typical values, not measurements. Any per-passenger or per-tonne-kilometre figure is modelled.",

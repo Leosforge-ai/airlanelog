@@ -1,0 +1,365 @@
+# Reviewed crosswalk: BTS T-100 AIRCRAFT_TYPE code to ICAO Doc 8643 designator.
+# Source of the codes and names: BTS lookup L_AIRCRAFT_TYPE (transtats.bts.gov, Download_Lookup.asp), see docs/DATA_SOURCES.md.
+# Only codes whose type is on the commercial allowlist (seeds/types.toml) appear. Business, general-aviation and helicopter codes are left out on purpose.
+# Where one BTS code covers several designators, the dominant one in service is used and the note says so.
+version = "m8a-1"
+
+[[map]]
+bts_code = "673"
+doc8643 = "E75L"
+bts_name = "Embraer ERJ-175"
+note = "ERJ-175 is E75L (long wing) or E75S, the long-wing version dominates US service"
+
+[[map]]
+bts_code = "614"
+doc8643 = "B738"
+bts_name = "Boeing 737-800"
+note = ""
+
+[[map]]
+bts_code = "838"
+doc8643 = "B38M"
+bts_name = "Boeing B737 Max 800"
+note = ""
+
+[[map]]
+bts_code = "612"
+doc8643 = "B737"
+bts_name = "Boeing 737-700/700LR/Max 7"
+note = "700 series, Max 7 included in the BTS code"
+
+[[map]]
+bts_code = "699"
+doc8643 = "A21N"
+bts_name = "Airbus A321Neoxlr"
+note = ""
+
+[[map]]
+bts_code = "694"
+doc8643 = "A320"
+bts_name = "Airbus A320-100/200"
+note = ""
+
+[[map]]
+bts_code = "638"
+doc8643 = "CRJ9"
+bts_name = "Canadair CRJ 900"
+note = ""
+
+[[map]]
+bts_code = "888"
+doc8643 = "B739"
+bts_name = "Boeing 737-900ER"
+note = ""
+
+[[map]]
+bts_code = "721"
+doc8643 = "A21N"
+bts_name = "Airbus A321-200n"
+note = ""
+
+[[map]]
+bts_code = "698"
+doc8643 = "A319"
+bts_name = "Airbus A319"
+note = ""
+
+[[map]]
+bts_code = "626"
+doc8643 = "B763"
+bts_name = "Boeing 767-300/300ER"
+note = ""
+
+[[map]]
+bts_code = "631"
+doc8643 = "CRJ7"
+bts_name = "Canadair RJ-700"
+note = ""
+
+[[map]]
+bts_code = "839"
+doc8643 = "B39M"
+bts_name = "Boeing B737 Max 900"
+note = ""
+
+[[map]]
+bts_code = "675"
+doc8643 = "E145"
+bts_name = "Embraer-145"
+note = ""
+
+[[map]]
+bts_code = "724"
+doc8643 = "BCS3"
+bts_name = "A220-300 BD-500-1A11"
+note = ""
+
+[[map]]
+bts_code = "608"
+doc8643 = "B712"
+bts_name = "Boeing 717-200"
+note = ""
+
+[[map]]
+bts_code = "622"
+doc8643 = "B752"
+bts_name = "Boeing 757-200"
+note = ""
+
+[[map]]
+bts_code = "722"
+doc8643 = "A20N"
+bts_name = "Airbus A320-200n"
+note = ""
+
+[[map]]
+bts_code = "629"
+doc8643 = "CRJ2"
+bts_name = "Canadair RJ-200ER /RJ-440"
+note = ""
+
+[[map]]
+bts_code = "627"
+doc8643 = "B772"
+bts_name = "Boeing 777-200ER/200LR/233LR"
+note = "200LR flights are few, mapped with the ER"
+
+[[map]]
+bts_code = "677"
+doc8643 = "E170"
+bts_name = "Embraer-Emb-170"
+note = ""
+
+[[map]]
+bts_code = "889"
+doc8643 = "B789"
+bts_name = "B787-900 Dreamliner"
+note = ""
+
+[[map]]
+bts_code = "696"
+doc8643 = "A332"
+bts_name = "Airbus A330-200"
+note = ""
+
+[[map]]
+bts_code = "637"
+doc8643 = "B77W"
+bts_name = "Boeing 777-300/300ER/333ER"
+note = "The 300ER dominates the 777-300 family in service"
+
+[[map]]
+bts_code = "691"
+doc8643 = "A306"
+bts_name = "Airbus A300-600/R/CF/RCF"
+note = ""
+
+[[map]]
+bts_code = "723"
+doc8643 = "BCS1"
+bts_name = "A200-100 BD-500-1A10"
+note = ""
+
+[[map]]
+bts_code = "674"
+doc8643 = "E135"
+bts_name = "Embraer-135"
+note = ""
+
+[[map]]
+bts_code = "683"
+doc8643 = "B77L"
+bts_name = "Boeing B777-F"
+note = "Doc 8643 groups the 777 freighter with the 200LR as B77L"
+
+[[map]]
+bts_code = "887"
+doc8643 = "B788"
+bts_name = "B787-800 Dreamliner"
+note = ""
+
+[[map]]
+bts_code = "821"
+doc8643 = "B748"
+bts_name = "Boeing B747-8"
+note = ""
+
+[[map]]
+bts_code = "819"
+doc8643 = "B744"
+bts_name = "Boeing 747-400"
+note = ""
+
+[[map]]
+bts_code = "623"
+doc8643 = "B753"
+bts_name = "Boeing 757-300"
+note = ""
+
+[[map]]
+bts_code = "687"
+doc8643 = "A333"
+bts_name = "Airbus A330-300/333"
+note = ""
+
+[[map]]
+bts_code = "837"
+doc8643 = "B78X"
+bts_name = "Boeing 787-10 Dreamliner"
+note = ""
+
+[[map]]
+bts_code = "339"
+doc8643 = "A339"
+bts_name = "Airbus A330-900"
+note = ""
+
+[[map]]
+bts_code = "836"
+doc8643 = "A35K"
+bts_name = "Airbus 350-1000"
+note = ""
+
+[[map]]
+bts_code = "359"
+doc8643 = "A359"
+bts_name = "Airbus A350-900"
+note = ""
+
+[[map]]
+bts_code = "624"
+doc8643 = "B764"
+bts_name = "Boeing 767-400/ER"
+note = ""
+
+[[map]]
+bts_code = "482"
+doc8643 = "DH8D"
+bts_name = "De Havilland DHC8-400 Dash-8"
+note = ""
+
+[[map]]
+bts_code = "634"
+doc8643 = "B739"
+bts_name = "Boeing 737-900"
+note = ""
+
+[[map]]
+bts_code = "820"
+doc8643 = "B744"
+bts_name = "Boeing 747-400F"
+note = "The freighter shares the 747-400 designator"
+
+[[map]]
+bts_code = "882"
+doc8643 = "A388"
+bts_name = "Airbus A380-800"
+note = ""
+
+[[map]]
+bts_code = "824"
+doc8643 = "A339"
+bts_name = "Airbus A330-900neo"
+note = ""
+
+[[map]]
+bts_code = "894"
+doc8643 = "B38M"
+bts_name = "Boeing 737 Max 8-200"
+note = ""
+
+[[map]]
+bts_code = "617"
+doc8643 = "B734"
+bts_name = "Boeing 737-400"
+note = ""
+
+[[map]]
+bts_code = "748"
+doc8643 = "E195"
+bts_name = "Embraer EMB195"
+note = "E195 or E295 (E195-E2), the BTS name says EMB195"
+
+[[map]]
+bts_code = "678"
+doc8643 = "E190"
+bts_name = "Embraer 190"
+note = ""
+
+[[map]]
+bts_code = "676"
+doc8643 = "E135"
+bts_name = "Embraer-140"
+note = "The ERJ-140 is covered by the E135 designator"
+
+[[map]]
+bts_code = "655"
+doc8643 = "MD82"
+bts_name = "McDonnell Douglas DC9 Super 80/MD81/82/83/88"
+note = "Several MD-80 designators in one BTS code, MD82 stands for all"
+
+[[map]]
+bts_code = "619"
+doc8643 = "B733"
+bts_name = "Boeing 737-300"
+note = ""
+
+[[map]]
+bts_code = "740"
+doc8643 = "MD11"
+bts_name = "McDonnell Douglas MD-11"
+note = ""
+
+[[map]]
+bts_code = "625"
+doc8643 = "B762"
+bts_name = "Boeing 767-200/ER/EM"
+note = ""
+
+[[map]]
+bts_code = "432"
+doc8643 = "SB20"
+bts_name = "Saab 2000"
+note = ""
+
+[[map]]
+bts_code = "871"
+doc8643 = "A343"
+bts_name = "Airbus A340-300"
+note = ""
+
+[[map]]
+bts_code = "442"
+doc8643 = "AT72"
+bts_name = "Aerospatiale/Aeritalia ATR-72"
+note = ""
+
+[[map]]
+bts_code = "874"
+doc8643 = "A346"
+bts_name = "Airbus A340-600"
+note = ""
+
+[[map]]
+bts_code = "632"
+doc8643 = "J328"
+bts_name = "Dornier 328 Jet"
+note = ""
+
+[[map]]
+bts_code = "459"
+doc8643 = "SF34"
+bts_name = "Saab-Fairchild 340/A"
+note = ""
+
+[[map]]
+bts_code = "817"
+doc8643 = "B742"
+bts_name = "Boeing 747-200/300"
+note = "The 747-200 and 747-300 share the code, B742 is used"
+
+[[map]]
+bts_code = "715"
+doc8643 = "B722"
+bts_name = "Boeing 727-200/231A"
+note = ""

@@ -18,7 +18,7 @@ from uuid import UUID
 
 import duckdb
 
-from . import emissions, ingest, legs, publish, qa, retention
+from . import emissions, ingest, legs, loadpriors, publish, qa, retention
 from .errors import SafeError
 from .qa import BlockingQAError
 from .reference import factors as factors_mod
@@ -99,6 +99,7 @@ def run_day(
     restate: bool = False,
     partial: bool = False,
     allow_partial_archive: bool = False,
+    load_priors: Path | None = None,
     shards: int = 32,
     references: dict | None = None,
 ) -> dict:
@@ -178,6 +179,12 @@ def run_day(
     with _connect(db_path) as db:
         # 3. emissions
         if not state.done("emissions"):
+            if load_priors and Path(load_priors).is_file():
+                loadpriors.load_parquet(db, load_priors)
+                db.execute(
+                    "UPDATE silver_star.dim_run_manifest SET load_priors_sha256=? WHERE run_id=?",
+                    [loadpriors.sha256_file(load_priors), run],
+                )
             (desnz_sk,) = db.execute(
                 "SELECT factor_sk FROM silver_star.dim_factor_set WHERE standard_id=? AND basis='FUEL'", [STANDARD_ID_DESNZ]
             ).fetchone()

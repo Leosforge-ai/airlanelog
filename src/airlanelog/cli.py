@@ -44,7 +44,14 @@ def main(argv=None) -> int:
     run.add_argument("--approval-ref", help="human approval reference, required to publish a run that passed QA")
     run.add_argument("--restate", action="store_true", help="add a new run beside an already published day")
     run.add_argument("--partial", action="store_true", help="diagnostic: one day only, no neighbours")
+    run.add_argument("--load-priors", type=Path, default=Path("data/reference/loads/load_priors.parquet"),
+                     help="layered load priors built by build-priors, loads stay missing if the file is absent")
     run.add_argument("--allow-partial-archive", action="store_true", help="keep an adsb.lol archive that looks cut short")
+    priors = sub.add_parser("build-priors", help="build the layered load priors Parquet from the pinned reference files")
+    priors.add_argument("--reference-dir", type=Path, default=Path("data/reference/loads"))
+    priors.add_argument("--airports", type=Path, default=Path("data/reference/airports.csv"))
+    priors.add_argument("--airlines", type=Path, default=Path("data/reference/airlines.dat"))
+    priors.add_argument("--out", type=Path, default=Path("data/reference/loads/load_priors.parquet"))
     check = sub.add_parser("check-archives", help="HEAD every recorded adsb.lol asset and compare sizes, no downloads")
     check.add_argument("--data-dir", type=Path, default=Path("data"))
     for name, arg_type, default, help_text in (
@@ -79,6 +86,10 @@ def main(argv=None) -> int:
                 config=RetentionConfig(args.bronze_days, args.silver_position_days),
                 dry_run=not args.execute,
             )
+        elif args.command == "build-priors":
+            from .loadpriors import build_file
+
+            result = build_file(args.reference_dir, args.airports, args.airlines, args.out)
         elif args.command == "check-archives":
             from .archive_check import check_archives
 
@@ -112,6 +123,7 @@ def main(argv=None) -> int:
                 restate=args.restate,
                 partial=args.partial,
                 allow_partial_archive=args.allow_partial_archive,
+                load_priors=args.load_priors,
                 references={"glec_pdf": args.glec_pdf} if args.glec_pdf else None,
             )
     except SafeError as error:

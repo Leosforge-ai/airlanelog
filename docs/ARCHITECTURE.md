@@ -62,7 +62,7 @@ before relying on these periods.
 
 | Data | Sealanelog evidence at that revision | AirLaneLog setting |
 | --- | --- | --- |
-| Filtered Bronze positions | `docs/DATA_MODEL.md:13`, `backend/app/config.py:58-59`, `backend/app/db/lake_flusher.py:205-214,382-387` | 30 days. A partition dated on or before UTC today minus 30 days is deleted (it holds points from 00:00 of its date). Raw source archives are never stored. |
+| Filtered Bronze positions | `docs/DATA_MODEL.md:13`, `backend/app/config.py:58-59`, `backend/app/db/lake_flusher.py:205-214,382-387` | A working input only (owner decision 2026-12-23): deleted as soon as the runs of the previous day, the day and the next day are verified, and never older than its configured period (7 days by default, 30 days at most). A partition dated on or before UTC today minus the period is deleted (it holds points from 00:00 of its date). Raw source archives are never stored. |
 | Optional hot buffer | `README.md:47,136`, `backend/app/db/lake_flusher.py:316-324,360-376` | 48 hours after observation, only after recorded export. AirLaneLog has no hot buffer today. |
 | Silver cleaned positions | `docs/SILVER_GOLD_RUNBOOK.md:8,19,73`, `backend/app/config.py:62`, `backend/app/db/writer.py:207-227` | 7 days by default (a working input, see M7b), 90 days is the hard upper limit the configuration refuses to exceed. A missing covering Gold snapshot never defers deletion. |
 | Gold records and snapshots | `README.md:49-50`, `backend/app/config.py:62-63`, `backend/app/db/gold.py:812-820`, `backend/app/db/removal.py:176-190` | No fixed end (`NULL`), subject to justified removal. Seven days is the snapshot interval. |
@@ -82,7 +82,7 @@ differently, deliberately:
    is kept for as long as Gold exists, so per-aircraft aggregation stays
    possible. This is a deliberate rule. Blocklist removal still deletes a
    mapping on request, together with the affected derived records.
-3. Bronze stays at 30 days. Gold has no fixed end.
+3. Bronze is a working input, not an archive: deleted once the day's readers are verified, 7 days at the latest by default, 30 days as the cap. Gold has no fixed end.
 
 `control.retention_policy` records these values. No purge job exists yet.
 Other non-position Silver state (checkpoints) still needs a lifetime
@@ -302,7 +302,7 @@ of the adsb.lol release and manifest of every input day, airport snapshot, route
 the digest of every seed, the run manifest, all 14 gate results, the gate 2 result of every region, row
 counts, the exported files with digests, the approval, and the attribution text.
 
-**Retention.** `airlanelog purge` enforces "never older than 30 days" (Bronze) and "never older than 90 days"
+**Retention.** `airlanelog purge` enforces "never older than the configured period" (Bronze 7 days by default, 30 at most) and "never older than 90 days"
 (Silver positions) by partition date. A partition named for a UTC date holds points from 00:00 of that date,
 so at a purge on day T the partition dated T-N is already N days old and is deleted: `d <= T - N`. What
 remains is younger than N days when the purge finishes, and a point can pass N days only in the gap before
@@ -323,7 +323,7 @@ keeps the leg and fuel facts, which carry surrogate keys only.
 
 ### M7b: positions are a working input, rebuilding, and adsb.lol availability
 
-**Retention values.** Bronze defaults to 30 days and may be set lower but never above 30. Silver positions default to
+**Retention values.** Bronze defaults to 7 days (and is normally released earlier, see below) and may be set lower but never above 30. Silver positions default to
 7 days and may be set lower but never above 90. The configuration refuses a value above either limit
 (`RetentionConfig`). Why 7: a day D needs the positions of D-1, D and D+1, so its run can start only when D+1
 is complete, about two days after D. The remaining five days are margin to repeat a failed or late run before its inputs
@@ -358,3 +358,17 @@ render the `fill_kinds` flags (leg level), the `pct_fill_*` columns (aggregates)
 (plain-language text and share of legs per kind), and the fuel quality grade and uncertainty band, next to the value they qualify, not
 on a separate page. The text lives in `airlanelog.disclosure` and [DISCLOSURES](DISCLOSURES.md). `disclosure.verify_gold` refuses to export a
 Gold view that shows a derived value without its flag, and the static builder refuses rows without them.
+
+
+### M8a: dropping Bronze
+
+The owner decided not to keep our own copy of the filtered flight data. The adsb.lol archive is the raw record, and the only thing we keep
+of an ingestion is its fingerprint manifest (tag, asset names and sizes, digests, our SHA-256 of every part, fetch time) under `manifests/ingest/`
+and in the audit bundle. The filtered Bronze of a day exists to feed the stitch, so it is read by the runs of the day before, the day and the day after.
+`pipeline.release_bronze` deletes the Bronze of day X as soon as the runs of X-1, X and X+1 all passed their blocking gates (state `QA_PASSED`).
+A run that failed, or a neighbour that was never run, keeps the Bronze until the period (default 7 days, hard limit 30) removes it, so a failed run can be
+repeated. The shortest safe lifetime is therefore three runs after ingestion, and 7 days is the backstop. A run that needs a Bronze day that is gone
+fetches the archive again and checks its digest against the manifest.
+
+**Accepted consequence.** If adsb.lol removes or changes an archive, that day cannot be rebuilt (`rebuild` refuses a changed digest and a missing
+release stops the re-ingest). Published Gold, its release record and its audit bundle stay, and so do the manifests that say what the input was.

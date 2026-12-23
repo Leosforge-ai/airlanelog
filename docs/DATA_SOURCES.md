@@ -163,6 +163,26 @@ file. Cite page numbers instead.
   [METHODOLOGY](METHODOLOGY.md#route-inference-m5b). Status: reference, accepted by the owner
   on 2026-12-22. Listed in the run manifest by digest.
 
+### Load priors: BTS T-100, Eurostat, Statistics Canada, DESNZ Table 36
+
+Used only for the layered passenger-load and cargo priors (owner decision 2026-12-23, design in the load-source research). Each file was
+downloaded once on 2026-12-23 by `python -m airlanelog.reference.loadfetch`, is pinned by SHA-256 in `seeds/load_sources.toml`, lives in
+`data/reference/loads/` (gitignored, 6 MB of zips and 45 MB of unpacked CSV) and is refused by `airlanelog build-priors` if the digest differs.
+The priors file derived from them (`load_priors.parquet`) is small, deterministic and carries the digest in its manifest and in every run manifest.
+
+| Source | What it gives | Reference period | Licence and credit |
+| --- | --- | --- | --- |
+| US DOT BTS T-100 Segment (All Carriers) | Seats per departure, passenger load factor, belly cargo and freighter payload by carrier, route and type, then carrier and type, type, and a body-class by distance default | October 2025 to September 2026 (two yearly downloads, window applied), both directions pooled, cells of at least 20 departures | US government work, no restriction (usa.gov/government-works). Credit: "Source: U.S. Department of Transportation, Bureau of Transportation Statistics, T-100 Segment (All Carriers), October 2025 to September 2026." BTS web-policy pages answered 403, so the licence rests on the BTS data catalogue entry and the usa.gov page. Foreign carriers appear only on segments that touch the US. |
+| Eurostat avia_par_xx (33 reporting countries) | Route passenger load factor, passengers on board over seats, pooled over months and both directions | January to December 2024, the latest complete year the tables offer | CC BY 4.0 (Eurostat copyright notice). Credit: "Source: Eurostat, avia_par_<country> tables (extracted 2026-12-23), modified by AirLaneLog (aggregated to load factors). Eurostat has no responsibility for this use." avia_par_ba (candidate state, reuse exception) and avia_par_uk (ends 2019) are not used. No operator, no aircraft type, no seat split of cargo. |
+| Statistics Canada table 23-10-0079-01 | National passenger load factor of major Canadian airlines (passenger-km over seat-km) | October 2025 to September 2026 | Statistics Canada Open Licence. Credit: "Adapted from Statistics Canada, Operating and financial statistics for major Canadian airlines, monthly (Table 23-10-0079-01), September 2026. This does not constitute an endorsement by Statistics Canada of this product." |
+| DESNZ 2026 GHG conversion factors methodology paper, Table 36 | Last-resort average load factors 74.9% domestic, 83.3% short-haul, 81.3% long-haul | CAA statistics for 2023 | OGL-UK-3.0. Credit: "Contains public sector information licensed under the Open Government Licence v3.0. DESNZ GHG Conversion Factors 2026 methodology paper, Table 36 (page 96)." Page 93 gives the crude 3,700 km rule between short and long haul. The current DESNZ rule is region based and needs UK context. Domestic means one country here, UK only for DESNZ. |
+
+Crosswalks (reviewed seeds): `seeds/bts_aircraft_types.toml` maps 60 BTS aircraft codes to Doc 8643 designators on the commercial allowlist
+(source of codes and names: BTS lookup L_AIRCRAFT_TYPE, SHA-256 `4fdb4909c671582f0267a730b7a486cab218d2405076d95c344e4d4b2f77d4c4`).
+BTS IATA carrier codes map to ICAO designators through OpenFlights, only where exactly one allowlisted operator carries the IATA code. Airports map by OurAirports IATA code.
+**Not included:** Japan MLIT domestic routes (the e-Stat file id of the research no longer resolves, the listing is JavaScript and its API needs an application id),
+Brazil ANAC (licence unverified), Colombia Aerocivil (CC BY-SA), UK CAA (no resale), ICAO and IATA publications (non-commercial terms), Australia BITRE and India DGCA (not verified).
+
 ## Commercial admission lists
 
 The [m3-2 types and m4-1 operators](../src/airlanelog/seeds/) cover 97 aircraft types and

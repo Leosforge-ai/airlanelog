@@ -77,6 +77,11 @@ def load_seed() -> dict:
     return tomllib.loads(files("airlanelog").joinpath("seeds", "fuel_uncertainty.toml").read_text())
 
 
+def load_load_seed() -> dict:
+    """Measured error of each load-prior layer (seeds/load_uncertainty.toml)."""
+    return tomllib.loads(files("airlanelog").joinpath("seeds", "load_uncertainty.toml").read_text())
+
+
 # --- experiments on a built day -------------------------------------------------------------------
 
 
@@ -323,8 +328,14 @@ def band_columns(seed: dict | None = None) -> str:
     contain the OpenAP model's own error and it does not contain the shortfall of a partial track.
     """
     seed = seed or load_seed()
+    loads = load_load_seed()
     a, m = seed["assumptions"], seed["measured"]
-    mass = f"({a['load_factor_sigma_points'] / 100.0!r} * (fe_fuel_kg_high - fe_fuel_kg_low) * 100.0 / nullif(fe_fuel_kg_mid, 0))"
+    lf_cases = " ".join(f"WHEN '{g}' THEN {v!r}" for g, v in loads["lf_sigma_points"].items())
+    lf_sigma = f"(CASE load_grain {lf_cases} ELSE {a['load_factor_sigma_points']!r} END)"
+    cargo_cases = " ".join(f"WHEN '{g}' THEN {v!r}" for g, v in loads["cargo_sigma_kg_per_departure"].items())
+    cargo_sigma = f"(CASE cargo_grain {cargo_cases} ELSE 0.0 END)"
+    seats_sigma = loads["seats"]["openap_abs_p68_pct"]
+    mass = f"({lf_sigma} / 100.0 * (fe_fuel_kg_high - fe_fuel_kg_low) * 100.0 / nullif(fe_fuel_kg_mid, 0))"
     swap = m["model_swap_abs_p68_pct"]
     by_body = " ".join(f"WHEN '{k.upper()}' THEN {v!r}" for k, v in swap.items() if k != "all")
     syn = f"IF(fuel_model_class IN ('SYNONYM', 'SURROGATE'), CASE body_class {by_body} ELSE {swap['all']!r} END, 0.0)"
@@ -343,7 +354,12 @@ def band_columns(seed: dict | None = None) -> str:
        wtw_no_rf_kg * fe_fuel_kg_low / nullif(fe_fuel_kg_mid, 0) AS wtw_low_kg,
        wtw_no_rf_kg * fe_fuel_kg_high / nullif(fe_fuel_kg_mid, 0) AS wtw_high_kg,
        IF(origin_missing_km IS NULL AND dest_missing_km IS NULL, NULL,
-          coalesce({start}, 0.0) + coalesce({end}, 0.0)) AS fuel_partial_shortfall_pct"""
+          coalesce({start}, 0.0) + coalesce({end}, 0.0)) AS fuel_partial_shortfall_pct,
+       IF(pax_km IS NOT NULL AND seats_installed > 0 AND pax_carried > 0,
+          sqrt(fuel_rel_uncertainty_pct ^ 2 + ({lf_sigma} / (pax_carried * 1.0 / seats_installed)) ^ 2
+               + IF(seat_basis = 'OPENAP_MAX', {seats_sigma!r} ^ 2, 0.0)), NULL) AS intensity_pkm_rel_uncertainty_pct,
+       IF(freight_tkm > 0 AND cargo_kg > 0,
+          least(sqrt(fuel_rel_uncertainty_pct ^ 2 + ({cargo_sigma} / cargo_kg * 100.0) ^ 2), 999.0), NULL) AS intensity_tkm_rel_uncertainty_pct"""
 
 
 def sql_list(codes) -> str:

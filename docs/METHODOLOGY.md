@@ -331,3 +331,23 @@ number of legs. The shared parts (model, mass assumption, wind) do not shrink, s
 
 **What could not be validated:** the absolute fuel burn of any flight, the OpenAP model for the types in our data, the effect of wind, the
 payload assumption and the engine variant. A real validation needs fuel burn reported by an operator for known flights.
+
+
+## Load priors (M8a)
+
+Allocation needs passengers and cargo per leg and no operator publishes them per flight, so they are priors resolved in layers from open statistics
+(owner decision 2026-12-23, [source register](DATA_SOURCES.md#load-priors-bts-t-100-eurostat-statistics-canada-desnz-table-36), table in [DISCLOSURES](DISCLOSURES.md#where-a-passenger-or-cargo-number-comes-from)).
+`airlanelog build-priors` builds them deterministically from the hash-pinned files into one Parquet file, pooling both directions and the trailing 12 months
+(GLEC page 133 asks for load factors averaged over both directions and the year) and requiring 20 departures per cell. The pipeline loads that file, records its
+SHA-256 in the run manifest and the audit bundle, resolves one prior per leg and measure (`sql/06_load_priors.sql`) and copies layer, source and period onto every allocation row.
+
+- **Seats.** T-100 seats per departure replace OpenAP's `pax.max` wherever a layer has them. Otherwise OpenAP's maximum is used and flagged: against T-100 it is about 19% too high.
+- **Crosswalks.** `seeds/bts_aircraft_types.toml` (60 BTS codes to Doc 8643, reviewed, tested against the allowlist), IATA carrier to ICAO designator through OpenFlights only where exactly one allowlisted operator carries the code, airports through OurAirports.
+  In the window 92% of T-100 departures have a mapped type. The rest (general aviation, helicopters, types off the allowlist) are not used.
+- **Pax and cargo.** Cargo is T-100 freight plus mail per departure on passenger-configured aircraft (belly) or on freighter configurations (payload), converted from pounds. Eurostat has no cargo split, so a route
+  load factor from Eurostat can sit beside a cargo figure from a lower layer. Both layers are recorded.
+- **Fuel stays at the OpenAP default mass.** The resolved load factor feeds the allocation and the disclosed uncertainty, not the fuel solver, which still assumes 80% load. The per-leg
+  band replaces the former fixed 10-point load-factor assumption by the measured error of the layer that supplied the load.
+- **Uncertainty added to per-passenger and per-tonne figures.** For passengers: root of fuel band squared, the layer's load-factor error divided by the load factor, and the OpenAP seat error (52.5% at the 68th percentile) when seats are assumed. For tonnes: fuel band and the layer's cargo error in kg over the cargo assumed, capped at 999%. Values in `seeds/load_uncertainty.toml`,
+  measured on T-100 itself (leave-the-cell-out, month-to-month spread inside a cell as a proxy for flight-to-flight variation). The errors are 68th percentiles of absolute differences and independence is an assumption.
+- **What this does not do.** It does not validate the priors against the flights themselves. A cell is an average over a carrier's flights on a route in 12 months, and any single flight can differ by far more than the percentile shown.

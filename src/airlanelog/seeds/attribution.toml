@@ -49,3 +49,21 @@ id = "GLEC"
 when = "glec"
 licence = "Smart Freight Centre copyright"
 text = "Smart Freight Centre, Global Logistics Emissions Council Framework v3.3 (October 2026). Not used for any published number unless a verified GLEC factor row is listed in this run's manifest. Commercial use needs written permission from Smart Freight Centre."
+
+[[sources]]
+id = "BTS_T100"
+when = "load_priors"
+licence = "US government work (public domain)"
+text = "Source: U.S. Department of Transportation, Bureau of Transportation Statistics, T-100 Segment (All Carriers), October 2025 to September 2026. Passenger load factors, seats and cargo per departure are derived from it."
+
+[[sources]]
+id = "Eurostat"
+when = "load_priors"
+licence = "CC BY 4.0"
+text = "Source: Eurostat, avia_par tables (extracted 2026-12-23), modified by AirLaneLog (aggregated to load factors). Eurostat has no responsibility for this use."
+
+[[sources]]
+id = "StatCan"
+when = "load_priors"
+licence = "Statistics Canada Open Licence"
+text = "Adapted from Statistics Canada, Operating and financial statistics for major Canadian airlines, monthly (Table 23-10-0079-01), September 2026. This does not constitute an endorsement by Statistics Canada of this product."

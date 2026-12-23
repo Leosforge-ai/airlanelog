@@ -333,3 +333,36 @@ ALTER TABLE bronze.ingestion_manifest ADD COLUMN IF NOT EXISTS archive_quality J
 -- It says how much of the flight the fuel estimate does not cover.
 ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS origin_missing_km DOUBLE;
 ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS dest_missing_km DOUBLE;
+
+-- M8a layered load priors. One row is one measure at one grain with provenance. Precedence is the grain,
+-- see sql/06_load_priors.sql. The older dim_allocation_load_prior stays as layer 0 (reviewed or observed priors per type).
+CREATE TABLE IF NOT EXISTS silver_star.dim_allocation_load_prior_v2 (
+    prior_sk BIGINT PRIMARY KEY,
+    measure VARCHAR NOT NULL CHECK (measure IN ('PAX_LF', 'SEATS', 'BELLY_KG', 'FREIGHTER_KG')),
+    grain VARCHAR NOT NULL CHECK (grain IN ('CARRIER_ROUTE_TYPE', 'ROUTE', 'CARRIER_TYPE', 'COUNTRY',
+        'TYPE_ALL_CARRIERS', 'CLASS_DISTANCE_DEFAULT', 'DESNZ_HAUL')),
+    operator_icao VARCHAR, airport_a VARCHAR, airport_b VARCHAR, doc8643_typecode VARCHAR,
+    country_iso2 VARCHAR, body_class VARCHAR, distance_band VARCHAR,
+    value DOUBLE NOT NULL CHECK (isfinite(value) AND value >= 0),
+    n_departures DOUBLE NOT NULL, source_code VARCHAR NOT NULL, licence VARCHAR NOT NULL,
+    ref_period_start DATE NOT NULL, ref_period_end DATE NOT NULL, source_sha256 VARCHAR NOT NULL
+);
+-- The prior each leg of a calculation resolved to, per measure, with grain, source and reference period.
+CREATE TABLE IF NOT EXISTS silver_star.fact_leg_load_prior (
+    leg_key UUID NOT NULL, calc_run_id UUID NOT NULL,
+    pax_lf DOUBLE, pax_lf_grain VARCHAR, pax_lf_source VARCHAR, pax_lf_period VARCHAR, pax_lf_n DOUBLE,
+    seats DOUBLE, seats_grain VARCHAR, seats_source VARCHAR, seats_period VARCHAR, seats_n DOUBLE,
+    belly_kg DOUBLE, belly_grain VARCHAR, belly_source VARCHAR, belly_period VARCHAR, belly_n DOUBLE,
+    freighter_kg DOUBLE, freighter_grain VARCHAR, freighter_source VARCHAR, freighter_period VARCHAR, freighter_n DOUBLE,
+    is_observed BOOLEAN NOT NULL DEFAULT FALSE, is_default_load BOOLEAN NOT NULL DEFAULT FALSE,
+    seat_basis VARCHAR, load_grain VARCHAR, load_source VARCHAR, load_ref_period VARCHAR, load_sample_departures DOUBLE,
+    PRIMARY KEY (leg_key, calc_run_id)
+);
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS load_grain VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS load_source VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS load_ref_period VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS load_sample_departures DOUBLE;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS is_default_load BOOLEAN DEFAULT FALSE;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS seat_basis VARCHAR;
+ALTER TABLE silver_star.dim_run_manifest ADD COLUMN IF NOT EXISTS load_priors_sha256 VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS cargo_grain VARCHAR;

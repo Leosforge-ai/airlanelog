@@ -678,10 +678,10 @@ def test_each_kind_of_filling_is_flagged_on_the_leg_and_counted_in_the_block(db,
     db.execute("INSERT INTO silver_star.current_release VALUES (20000101, ?)", [run])
     got = dict(db.execute("SELECT leg_key, fill_kinds FROM gold.mart_leg_flags_current").fetchall())
     # The reviewed prior and a modelled load: only the load is filled in for the clean leg.
-    assert got[clean] == ["MODELLED_LOAD"]
+    assert got[clean] == ["ASSUMED_SEATS", "MODELLED_LOAD"]
     assert set(got[messy]) == {
         "INFERRED_AIRPORT", "PARTIAL_TRACK", "SYNONYM_MODEL", "INTERPOLATED_GAP", "REPAIRED_POINTS",
-        "GROUND_SPEED_AS_AIRSPEED", "DEFAULT_MASS", "UNCONVERGED_OR_CAPPED", "MODELLED_LOAD",
+        "GROUND_SPEED_AS_AIRSPEED", "DEFAULT_MASS", "UNCONVERGED_OR_CAPPED", "ASSUMED_SEATS", "MODELLED_LOAD",
     }
     assert set(got[messy]) <= set(disclosure.CODES)
     block = disclosure.block(db, run)
@@ -745,7 +745,7 @@ def test_static_files_and_gold_sidecars_carry_the_disclosure_block(db, world, tm
 def test_the_sql_conditions_and_the_registry_cover_the_same_kinds():
     from airlanelog import disclosure
 
-    assert len(set(disclosure.CODES)) == len(disclosure.CODES) == 11
+    assert len(set(disclosure.CODES)) == len(disclosure.CODES) == 13
     sql = disclosure.fill_kinds_sql()
     assert all(f"'{c}'" in sql for c in disclosure.CODES)
 
@@ -791,3 +791,152 @@ def test_a_fallback_release_is_declared_in_the_disclosure_block(db, world, tmp_p
     exported = publish.export_gold(db, tmp_path, run)
     side = js.loads((tmp_path / exported["files"][0]["disclosure"]).read_text())
     assert side["source_notes"] == block["source_notes"]
+
+
+# --- M8a: layered load priors ----------------------------------------------------------------------------------
+
+
+def v2(db, measure, grain, value, n=100, **keys):
+    cols = {"operator_icao": None, "airport_a": None, "airport_b": None, "doc8643_typecode": None,
+            "country_iso2": None, "body_class": None, "distance_band": None, **keys}
+    (sk,) = db.execute("SELECT coalesce(max(prior_sk), 0) + 1 FROM silver_star.dim_allocation_load_prior_v2").fetchone()
+    db.execute(
+        "INSERT INTO silver_star.dim_allocation_load_prior_v2 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        [sk, measure, grain, cols["operator_icao"], cols["airport_a"], cols["airport_b"], cols["doc8643_typecode"],
+         cols["country_iso2"], cols["body_class"], cols["distance_band"], value, n, f"SRC_{grain}", "test licence",
+         "2025-10-01", "2026-09-30", "a" * 64],
+    )
+
+
+def resolved(db, run):
+    return db.execute(
+        "SELECT pax_lf, pax_lf_grain, seats, seats_grain, seat_basis, belly_kg, belly_grain, is_default_load,"
+        " load_source, load_ref_period FROM silver_star.fact_leg_load_prior WHERE calc_run_id=?",
+        [run],
+    ).fetchone()
+
+
+def test_each_layer_wins_in_order_and_grains_are_never_stacked(db, world):
+    from airlanelog import loadpriors
+
+    run, build = world
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    db.execute("UPDATE silver_star.dim_aircraft_type SET body_class='NARROWBODY'")
+    leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, gcd=1000.0)  # XXAA (DE) to XXBB (US), operator TST, type PAX1
+    v2(db, "PAX_LF", "DESNZ_HAUL", 0.70, distance_band="SHORT")
+    v2(db, "PAX_LF", "CLASS_DISTANCE_DEFAULT", 0.71, body_class="NARROWBODY", distance_band="500-1500")
+    v2(db, "PAX_LF", "COUNTRY", 0.72, country_iso2="DE")  # needs a domestic leg, this one is international
+    v2(db, "PAX_LF", "CARRIER_TYPE", 0.73, operator_icao="TST", doc8643_typecode="PAX1")
+    v2(db, "PAX_LF", "ROUTE", 0.74, airport_a="XXAA", airport_b="XXBB")
+    v2(db, "PAX_LF", "CARRIER_ROUTE_TYPE", 0.75, operator_icao="TST", airport_a="XXAA", airport_b="XXBB", doc8643_typecode="PAX1")
+    v2(db, "PAX_LF", "CARRIER_ROUTE_TYPE", 0.99, operator_icao="OTHER", airport_a="XXAA", airport_b="XXBB", doc8643_typecode="PAX1")
+    order = ["CARRIER_ROUTE_TYPE", "ROUTE", "CARRIER_TYPE", "CLASS_DISTANCE_DEFAULT", "DESNZ_HAUL"]
+    expected_lf = {"CARRIER_ROUTE_TYPE": 0.75, "ROUTE": 0.74, "CARRIER_TYPE": 0.73, "CLASS_DISTANCE_DEFAULT": 0.71, "DESNZ_HAUL": 0.70}
+    for grain in order:
+        db.execute("DELETE FROM silver_star.fact_leg_load_prior")
+        assert loadpriors.resolve(db, run) == 1
+        got = resolved(db, run)
+        assert (got[0], got[1]) == (expected_lf[grain], grain)
+        assert got[7] == (grain in loadpriors.DEFAULT_GRAINS)  # the default flag
+        db.execute("DELETE FROM silver_star.dim_allocation_load_prior_v2 WHERE grain = ? AND operator_icao IS DISTINCT FROM 'OTHER'", [grain])
+    db.execute("DELETE FROM silver_star.fact_leg_load_prior")
+    loadpriors.resolve(db, run)
+    assert resolved(db, run)[:2] == (None, None)  # nothing left, the load stays missing
+    assert loadpriors.LAYER["CARRIER_ROUTE_TYPE"] < loadpriors.LAYER["ROUTE"] < loadpriors.LAYER["CARRIER_TYPE"] < loadpriors.LAYER["COUNTRY"]
+
+
+def test_country_layer_needs_a_domestic_leg_and_seats_prefer_reported_figures(db, world):
+    from airlanelog import loadpriors
+
+    run, build = world
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    domestic = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, gcd=800.0, origin=1, dest=1)  # both ends in DE
+    v2(db, "PAX_LF", "COUNTRY", 0.82, country_iso2="DE")
+    v2(db, "SEATS", "CARRIER_TYPE", 140.0, n=500, operator_icao="TST", doc8643_typecode="PAX1")
+    loadpriors.resolve(db, run)
+    got = db.execute(
+        "SELECT pax_lf, pax_lf_grain, seats, seats_grain, seat_basis FROM silver_star.fact_leg_load_prior WHERE leg_key=?", [domestic]
+    ).fetchone()
+    assert got == (0.82, "COUNTRY", 140.0, "CARRIER_TYPE", "BTS_T100:CARRIER_TYPE")
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior_v2 WHERE measure = 'SEATS'")
+    db.execute("DELETE FROM silver_star.fact_leg_load_prior")
+    loadpriors.resolve(db, run)
+    assert db.execute("SELECT seats, seats_grain, seat_basis FROM silver_star.fact_leg_load_prior").fetchone() == (100.0, "OPENAP_MAX", "OPENAP_MAX")
+
+
+def test_allocation_carries_layer_source_period_and_the_default_label_into_gold(db, world, tmp_path):
+    import json as js
+
+    from airlanelog import disclosure
+
+    run, build = world
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    db.execute("UPDATE silver_star.dim_aircraft_type SET body_class='NARROWBODY'")
+    keys = {
+        "route": leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, gcd=1000.0),
+        "default": leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, gcd=1000.0, origin=1, dest=2),
+    }
+    db.execute("UPDATE silver_star.fact_flight_leg SET operator_sk = 1")
+    v2(db, "PAX_LF", "CLASS_DISTANCE_DEFAULT", 0.7, body_class="NARROWBODY", distance_band="500-1500")
+    v2(db, "BELLY_KG", "CLASS_DISTANCE_DEFAULT", 1500.0, body_class="NARROWBODY", distance_band="500-1500")
+    for key in keys.values():
+        stitch(db, build, key, "EU", "EU")
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    row = db.execute(
+        "SELECT load_grain, load_source, load_ref_period, is_default_load, seat_basis, load_sample_departures, pax_carried, cargo_kg"
+        " FROM silver_star.fact_leg_emissions_allocation WHERE leg_key=? AND factor_sk=? AND alloc_rule_sk=1",
+        [keys["route"], PRIMARY],
+    ).fetchone()
+    assert row == ("CLASS_DISTANCE_DEFAULT", "SRC_CLASS_DISTANCE_DEFAULT", "2025-10..2026-09", True, "OPENAP_MAX", 100.0, 70, 1500.0)
+    run_qa(db, run)
+    db.execute("UPDATE silver_star.dim_run_manifest SET run_status='APPROVED'")
+    db.execute("INSERT INTO silver_star.current_release VALUES (20000101, ?)", [run])
+    flags = db.execute(
+        "SELECT fill_kinds, load_grain, load_source, load_ref_period, seat_basis FROM gold.mart_leg_flags_current WHERE leg_key=?",
+        [keys["route"]],
+    ).fetchone()
+    assert {"DEFAULT_LOAD", "MODELLED_LOAD", "ASSUMED_SEATS"} <= set(flags[0])
+    assert flags[1:] == ("CLASS_DISTANCE_DEFAULT", "SRC_CLASS_DISTANCE_DEFAULT", "2025-10..2026-09", "OPENAP_MAX")
+    block = disclosure.block(db, run)
+    counts = {k["code"]: k["legs"] for k in block["kinds"]}
+    assert counts["DEFAULT_LOAD"] == 2 and counts["ASSUMED_SEATS"] == 2
+    assert js.dumps(block)  # serialisable for a site
+
+
+def test_load_layer_error_enters_the_fuel_band_and_the_per_passenger_and_per_tonne_bands(db, world):
+    import math
+
+    from airlanelog import uncertainty
+
+    run, build = world
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    db.execute("UPDATE silver_star.dim_aircraft_type SET body_class='NARROWBODY'")
+    a = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, gcd=1000.0)
+    db.execute("UPDATE silver_star.fact_leg_fuel_estimate SET load_prior_ref='REVIEWED', tas_source='MODE_S_TAS', gap_interpolated_pct=0, bad_point_pct=0, is_payload_capped=FALSE")
+    db.execute("UPDATE silver_star.fact_flight_leg SET operator_sk = 1")
+    stitch(db, build, a, "EU", "EU")
+    v2(db, "PAX_LF", "CARRIER_ROUTE_TYPE", 0.8, operator_icao="TST", airport_a="XXAA", airport_b="XXBB", doc8643_typecode="PAX1")
+    v2(db, "SEATS", "CARRIER_ROUTE_TYPE", 100.0, operator_icao="TST", airport_a="XXAA", airport_b="XXBB", doc8643_typecode="PAX1")
+    v2(db, "BELLY_KG", "CLASS_DISTANCE_DEFAULT", 1500.0, body_class="NARROWBODY", distance_band="500-1500")
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    run_qa(db, run)
+    db.execute("UPDATE silver_star.dim_run_manifest SET run_status='APPROVED'")
+    db.execute("INSERT INTO silver_star.current_release VALUES (20000101, ?)", [run])
+    loads = uncertainty.load_load_seed()
+    lf = loads["lf_sigma_points"]["CARRIER_ROUTE_TYPE"]
+    fuel_rel, per_pax, per_t = db.execute(
+        "SELECT fuel_rel_uncertainty_pct, intensity_pkm_rel_uncertainty_pct, intensity_tkm_rel_uncertainty_pct FROM gold.mart_leg_flags_current"
+    ).fetchone()
+    assert fuel_rel == pytest.approx(lf / 100 * (1.1 - 0.9) * 100)  # fixture scenarios 0.9 and 1.1
+    assert per_pax == pytest.approx(math.hypot(fuel_rel, lf / 0.8))  # reported seats, so no seat error is added
+    assert per_t == pytest.approx(math.hypot(fuel_rel, loads["cargo_sigma_kg_per_departure"]["CLASS_DISTANCE_DEFAULT"] / 1500 * 100))
+    # With the certified maximum as the seat count the per-passenger band grows by the measured seat error.
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior_v2 WHERE measure = 'SEATS'")
+    db.execute("UPDATE silver_star.dim_run_manifest SET run_status='STAGED'")
+    db.execute("DELETE FROM silver_star.fact_leg_emissions_allocation")
+    db.execute("DELETE FROM silver_star.fact_leg_emissions_defra_cmp")
+    db.execute("DELETE FROM silver_star.fact_leg_fallback_status")
+    db.execute("DELETE FROM silver_star.fact_leg_load_prior")
+    assert emissions.calculate(db, run, PRIMARY, DESNZ)
+    wider = db.execute("SELECT intensity_pkm_rel_uncertainty_pct FROM silver_star.v_candidate WHERE is_primary AND is_default_rule").fetchone()[0]
+    assert wider == pytest.approx(math.hypot(fuel_rel, lf / 0.8, loads["seats"]["openap_abs_p68_pct"]))

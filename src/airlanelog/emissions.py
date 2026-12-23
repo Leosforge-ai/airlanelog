@@ -4,6 +4,7 @@ from uuid import UUID
 
 import duckdb
 
+from . import loadpriors
 from .qa import SQL
 from .reference.factor_set import STANDARD_ID_DESNZ
 from .reference.glec import GLEC_STANDARD_ID
@@ -85,6 +86,7 @@ def calculate(
             " WHERE run_id=?",
             [primary_factor_sk, glec[0][0] if glec else None, run],
         )
+        loadpriors.resolve(db, run)
         for statement in db.extract_statements((SQL / "05_emissions.sql").read_text()):
             db.execute(statement, {k: params[k] for k in statement.named_parameters})
         db.execute("DROP TABLE IF EXISTS em_base; DROP TABLE IF EXISTS em_dist; DROP TABLE IF EXISTS em_fallback")

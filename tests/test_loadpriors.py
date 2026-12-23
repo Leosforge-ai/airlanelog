@@ -1,0 +1,98 @@
+"""Layered load priors on synthetic reference rows and legs. No real flight, carrier route or load figure is used as truth."""
+
+import hashlib
+from datetime import date
+from uuid import uuid4
+
+import duckdb
+import pytest
+
+from airlanelog import loadpriors
+from airlanelog.qa import apply_schema
+
+CSV_HEADER = "DEPARTURES_PERFORMED,PAYLOAD,SEATS,PASSENGERS,FREIGHT,MAIL,DISTANCE,UNIQUE_CARRIER,CARRIER,ORIGIN,DEST,AIRCRAFT_TYPE,AIRCRAFT_CONFIG,YEAR,MONTH,CLASS\n"
+
+
+def row(deps, seats, pax, freight, mail, miles, carrier, origin, dest, bts, config=1, year=2026, month=3):
+    return f"{deps},0,{seats},{pax},{freight},{mail},{miles},{carrier},{carrier},{origin},{dest},{bts},{config},{year},{month},F\n"
+
+
+@pytest.fixture
+def db():
+    with duckdb.connect() as con:
+        apply_schema(con)
+        con.execute(
+            """INSERT INTO silver_star.dim_airport (airport_sk, icao_code, iata_code, country_iso2) VALUES
+               (1, 'KAAA', 'AAA', 'US'), (2, 'KBBB', 'BBB', 'US'), (3, 'KCCC', 'CCC', 'US')"""
+        )
+        yield con
+
+
+def test_crosswalk_targets_are_allowlisted_types_and_codes_are_unique():
+    mapping = loadpriors.bts_crosswalk()
+    assert mapping["614"] == "B738" and mapping["694"] == "A320" and mapping["722"] == "A20N" and len(mapping) >= 50
+    assert "416" not in mapping  # a Cessna Caravan is not on the allowlist
+
+
+def test_carrier_codes_need_exactly_one_allowlisted_operator():
+    dat = (
+        b'1,"A","\\N","DL","DAL","DELTA","United States","Y"\n'
+        b'2,"B","\\N","XX","DLH","LH","Germany","Y"\n'
+        b'3,"C","\\N","XX","BAW","BA","United Kingdom","Y"\n'  # two allowlisted operators share the IATA code
+        b'4,"D","\\N","ZZ","ZZZ","NOPE","Nowhere","Y"\n'  # not an allowlisted operator
+        b'5,"E","\\N","AA","AAL","AMERICAN","United States","N"\n'  # inactive
+    )
+    assert loadpriors.iata_to_icao_carrier(dat) == {"DL": "DAL"}
+
+
+def test_t100_cells_pool_directions_months_and_apply_the_minimum(db, tmp_path):
+    rows = [
+        # two directions and two months of one carrier on one route and type: 40 departures, 5,600 seats, 4,480 passengers
+        row(10, 1400, 1120, 1000, 0, 100, "DL", "AAA", "BBB", "614", month=3),
+        row(10, 1400, 1120, 0, 1000, 100, "DL", "BBB", "AAA", "614", month=3),
+        row(10, 1400, 1120, 1000, 0, 100, "DL", "AAA", "BBB", "614", month=4),
+        row(10, 1400, 1120, 1000, 0, 100, "DL", "BBB", "AAA", "614", month=4),
+        # too few departures for a cell of its own
+        row(5, 700, 700, 0, 0, 100, "DL", "AAA", "CCC", "614"),
+        # a freighter configuration and a month outside the window
+        row(30, 0, 0, 0, 90000, 2000, "5X", "AAA", "BBB", "614", config=2),
+        row(40, 5600, 100, 0, 0, 100, "DL", "AAA", "BBB", "614", year=2025, month=1),
+        # a type that is not on the allowlist
+        row(50, 250, 200, 0, 0, 100, "DL", "AAA", "BBB", "416"),
+    ]
+    path = tmp_path / "t100.csv"
+    path.write_text(CSV_HEADER + "".join(rows))
+    info = loadpriors.build_t100(db, [path], ("2025-10", "2026-09"), {"DL": "DAL", "5X": "UPS"}, 20, "f" * 64)
+    got = {
+        (m, g): v
+        for m, g, v in db.execute(
+            "SELECT measure, grain, value FROM silver_star.dim_allocation_load_prior_v2 WHERE operator_icao = 'DAL' OR operator_icao IS NULL"
+        ).fetchall()
+        if g == "CARRIER_ROUTE_TYPE"
+    }
+    assert got[("PAX_LF", "CARRIER_ROUTE_TYPE")] == pytest.approx(4480 / 5600)
+    assert got[("SEATS", "CARRIER_ROUTE_TYPE")] == pytest.approx(5600 / 40)
+    assert got[("BELLY_KG", "CARRIER_ROUTE_TYPE")] == pytest.approx(4000 * loadpriors.LB_TO_KG / 40)
+    cell = db.execute(
+        "SELECT airport_a, airport_b, doc8643_typecode, n_departures, ref_period_start, ref_period_end, source_sha256"
+        " FROM silver_star.dim_allocation_load_prior_v2 WHERE grain = 'CARRIER_ROUTE_TYPE' AND measure = 'PAX_LF'"
+    ).fetchall()
+    assert cell == [("KAAA", "KBBB", "B738", 40.0, date(2025, 10, 1), date(2026, 9, 30), "f" * 64)]  # the 5-departure route is absent
+    freighter = db.execute(
+        "SELECT operator_icao, value FROM silver_star.dim_allocation_load_prior_v2 WHERE measure = 'FREIGHTER_KG' AND grain = 'CARRIER_TYPE'"
+    ).fetchall()
+    assert freighter == [("UPS", pytest.approx(90000 * loadpriors.LB_TO_KG / 30))]
+    assert info["departures_with_mapped_type"] < info["departures_total"]  # the Cessna type is counted as unmapped
+    assert db.execute("SELECT count(*) FROM silver_star.dim_allocation_load_prior_v2 WHERE grain = 'CLASS_DISTANCE_DEFAULT'").fetchone()[0] > 0
+
+
+def test_files_must_match_their_pinned_digest(tmp_path):
+    f = tmp_path / "a.csv"
+    f.write_bytes(b"data")
+    digest = hashlib.sha256(b"data").hexdigest()
+    assert loadpriors.verify_files(tmp_path, [{"name": "a.csv", "sha256": digest}])
+    with pytest.raises(ValueError, match="pinned SHA-256"):
+        loadpriors.verify_files(tmp_path, [{"name": "a.csv", "sha256": "0" * 64}])
+    with pytest.raises(FileNotFoundError):
+        loadpriors.verify_files(tmp_path, [{"name": "missing.csv", "sha256": digest}])
+    assert uuid4()

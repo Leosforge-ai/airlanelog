@@ -22,7 +22,9 @@ measured fuel, because no measured fuel from operators is available.
 | `GROUND_SPEED_AS_AIRSPEED` | When the aircraft broadcasts no airspeed, ground speed is used. The model has no wind. | `tas_source` (`GS_RAW` or `MIXED`), `fill_kinds` | The median leg has broadcast airspeed on only 19% of its points (quartiles 2% and 23%), so about 81% of the points use ground speed. Replacing the airspeed by ground speed on the 44 legs with at least half observed airspeed changes fuel by 5.8% (68th percentile, 12.6% at the 90th), a **linear extrapolation (an assumption, not a measurement)** gives about 11% if all points were replaced. That sample is thin: short flights only. |
 | `DEFAULT_MASS` | Take-off mass is not known. OpenAP's default payload (80% of capacity) is assumed, no reserve fuel is added, and an empty and a full aircraft give the low and high estimate. | `load_prior_ref` = `OPENAP_DIAGNOSTIC`, `fill_kinds`, `wtw_low_kg`, `wtw_high_kg` | The low estimate is a median 10.1% below the mid (5th to 95th percentile 2.2% to 18.1%), the high 2.9% above (0.6% to 5.2%). Half of the envelope width has a median of 6.5% (widebody 2.7%, narrowbody 7.4%). A load factor 10 points off the assumed 80% moves fuel by about 1.3% (assumption of the 10 points, derived from the envelope). |
 | `UNCONVERGED_OR_CAPPED` | The mass iteration did not settle, or reached the maximum take-off mass. | `mass0_converged`, `is_payload_capped`, `fill_kinds` | 0.38% of fuel estimates. |
-| `MODELLED_LOAD` | Passenger and cargo numbers are priors, never measurements. | `load_basis` = `PRIOR`, `pct_load_assumed`, `intensity_*_modelled` | No load prior exists yet, so no per-passenger or per-tonne-km figure is published. |
+| `ASSUMED_SEATS` | No reported seats per departure exist for the type, so OpenAP's certified maximum seat count is used. | `seat_basis` = `OPENAP_MAX`, `fill_kinds`, `pct_fill_assumed_seats` | Against T-100 seats per departure (29 types, departure weighted) OpenAP's maximum is 19.3% too high on average (median 23.3%, 68th percentile of the absolute difference 52.5%). Passenger numbers and per-passenger figures are too high by about that much. |
+| `DEFAULT_LOAD` | No published load for this operator and route. The passenger load factor or cargo comes from an average by body class and distance band, from a national figure, or from the DESNZ haul average. | `is_default_load`, `load_grain`, `load_source`, `load_ref_period`, `fill_kinds`, `pct_fill_default_load` | Against the finest cells the class average misses the passenger load factor by 7.9 points (68th percentile), the DESNZ short-haul average by 9.3 points. Cargo per departure misses by 78 kg (68th percentile) when the median cell carries 6 kg. |
+| `MODELLED_LOAD` | Passenger and cargo numbers are priors from open statistics, never measurements of this flight. | `load_basis` = `PRIOR`, `load_grain`, `load_source`, `load_ref_period`, `load_sample_departures`, `pct_load_assumed`, `intensity_*_modelled` | Month-to-month spread inside a carrier, route and type cell is 6.2 points (68th percentile), a route's other carriers miss by 6.6, a carrier and type without the cell by 8.3 (T-100, October 2025 to September 2026, 20 or more departures per cell). |
 
 
 ## Quality grade and uncertainty band
@@ -39,3 +41,29 @@ Each leg carries `fuel_quality_grade` (A to D), `fuel_rel_uncertainty_pct`, `wtw
   which has not been checked against measured fuel, nor the shortfall of a partial track.
 - **Aggregates.** Envelope sums use full legs only and add linearly, because the same assumed load applies to all legs of a type (a shared error). The
   relative uncertainty is not aggregated, and grade shares are given instead. Never treat the leg bands as independent errors that shrink with the number of legs.
+
+## Rebuilding and the raw data
+
+The filtered copy of the flight data (Bronze) is a working input and is deleted after the runs that read it are verified. The adsb.lol archive is the
+raw record, and what AirLaneLog keeps of it is a fingerprint manifest. A published figure can therefore be recalculated only while adsb.lol still serves the
+same archive. If adsb.lol removes or changes it, that day cannot be rebuilt. The published Gold, its release record and its audit bundle remain.
+
+## Where a passenger or cargo number comes from
+
+Passenger load factor, seats per departure and cargo are resolved per leg in this order. The first layer with data wins and layers are never mixed
+for one measure. Each leg and each Gold record carries the layer (`load_grain`, `cargo_grain` in Silver), the source, the reference period and the number of departures behind it.
+
+| Layer | Source | Grain | Reference period | Disclosure |
+| --- | --- | --- | --- | --- |
+| 0 | A reviewed or observed prior supplied by the owner | type | as stated | `MODELLED_LOAD` (or observed) |
+| 1 | BTS T-100 | operator, airport pair (both directions) and type | October 2025 to September 2026 | `MODELLED_LOAD` |
+| 3 | Eurostat avia_par | airport pair, all carriers | calendar 2024 | `MODELLED_LOAD` |
+| 4 | BTS T-100 | operator and type | October 2025 to September 2026 | `MODELLED_LOAD` |
+| 5 | Statistics Canada | Canada domestic, national | October 2025 to September 2026 | `MODELLED_LOAD` |
+| 6 | BTS T-100 (pooled, all carriers) | type for seats and freighter payload, body class and distance band otherwise | October 2025 to September 2026 | `DEFAULT_LOAD` |
+| 7 | DESNZ Table 36 | domestic, short-haul, long-haul | CAA statistics 2023 | `DEFAULT_LOAD` |
+
+Japan MLIT domestic routes are not included yet (the file could not be fetched), nor Brazil ANAC, Colombia Aerocivil or UK CAA (see DATA_SOURCES).
+Seats come from T-100 where a layer has them and otherwise from OpenAP's maximum (`ASSUMED_SEATS`). Gate 3 passes when every leg has a prior at some layer.
+A Gold record from layer 6 or 7 is a default load, and the site must say so next to every per-passenger and per-tonne-kilometre figure.
+`intensity_pkm_rel_uncertainty_pct` and `intensity_tkm_rel_uncertainty_pct` add the load layer's measured error to the fuel band (independence assumed).

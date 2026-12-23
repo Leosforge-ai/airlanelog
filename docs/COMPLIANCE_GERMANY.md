@@ -19,7 +19,7 @@ accepts this residual linkage risk for airline aircraft.
 ### Layer retention and removal
 
 [Retention settings and sibling sources](ARCHITECTURE.md#retention-policy)
-define a Bronze period (30 days at most, a configuration value), a Silver position
+define a Bronze period (7 days by default, 30 days at most, a configuration value, released earlier once the readers of a day are verified), a Silver position
 period (7 days by default, 90 days at most, refused above) and no fixed end for Gold records and snapshots, subject to justified
 removal. Never retain raw archives. A future hot buffer would have a 48-hour
 threshold and require a successful flush. Monthly blocklist removal is

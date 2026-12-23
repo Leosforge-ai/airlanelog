@@ -1,0 +1,153 @@
+# Open reference files behind the layered load priors. Each file is downloaded once (python -m airlanelog.reference.loadfetch),
+# hash-pinned here and kept out of git (data/reference/loads). The loader refuses a file with another digest.
+version = "m8a-1"
+# Cells need this many departures in the window before they can win a leg (owner decision 2026-12-23).
+min_departures = 20
+# DESNZ methodology 2026 page 93 assigns flights under 3,700 km to short haul "at a crude level" (the current preferred rule is
+# region based and needs UK context we do not have). Domestic here means both airports in one country, DESNZ means the UK.
+desnz_boundary_km = 3700
+
+[sources.bts_t100]
+url = "https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FMG"
+licence = "US government work (public domain), usa.gov/government-works"
+attribution = "Source: U.S. Department of Transportation, Bureau of Transportation Statistics, T-100 Segment (All Carriers), October 2025 to September 2026."
+reference_period = "2025-10 to 2026-09"
+retrieved = "2026-12-23"
+window = ["2025-10", "2026-09"]
+note = "Whole years downloaded, the window is applied by the builder. Foreign carriers appear only on segments touching the US."
+[[sources.bts_t100.files]]
+name = "bts_t100_segment_2025.zip"
+sha256 = "9a6d43c1050647348ade88e751986eb24cf70dd72c1e091c80e91fed5fb1e77b"
+[[sources.bts_t100.files]]
+name = "bts_t100_segment_2026.zip"
+sha256 = "484a89ffe9c06e22fef6c6ac718f02203b0c070c91301f6a9d7eeab3c0315a6e"
+
+[sources.eurostat]
+url = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/avia_par_<cc>"
+licence = "CC BY 4.0 (Eurostat copyright notice)"
+attribution = "Source: Eurostat, avia_par_<country> tables (extracted 2026-12-23), modified by AirLaneLog (aggregated to load factors). Eurostat has no responsibility for this use."
+reference_period = "2024-01 to 2024-12 (latest complete year the tables offer)"
+retrieved = "2026-12-23"
+window = ["2024-01", "2024-12"]
+note = "avia_par_ba (candidate country, reuse exception) and avia_par_uk (ends 2019) are not used."
+[[sources.eurostat.files]]
+name = "avia_par_at.json"
+sha256 = "4a663e9cea4a2699c72c9a3ffeea8b79fb620a459535069936643ef5148b1f58"
+[[sources.eurostat.files]]
+name = "avia_par_be.json"
+sha256 = "05d198ee92d9c277b1f37d82a9e3ef75de22b90544667c2ae298e7a76f23670e"
+[[sources.eurostat.files]]
+name = "avia_par_bg.json"
+sha256 = "46684f0e5a9f1a3174c1e9bf6224b73819988a1bfee8a50fad89e38b44582bd8"
+[[sources.eurostat.files]]
+name = "avia_par_ch.json"
+sha256 = "37d9e0c51ba33f7db5c506c4f7e27290632e655466a2aff3074d029b72eb3f49"
+[[sources.eurostat.files]]
+name = "avia_par_cy.json"
+sha256 = "8e8220826a09b6c8b4f2bb9be6c8474e9c119642cd1d39efffd05dfb9bde2910"
+[[sources.eurostat.files]]
+name = "avia_par_de.json"
+sha256 = "696cd6d27a2ad42398172039bb7f2d9dcded191536615667a97759ab6a1db580"
+[[sources.eurostat.files]]
+name = "avia_par_dk.json"
+sha256 = "c1919e96cc781e9b2dc7e5ca612692d1d98bd9894121ecea797f4d4c70aa44f3"
+[[sources.eurostat.files]]
+name = "avia_par_ee.json"
+sha256 = "52c88f0f2ffa1e5193dfaf38743882e33ae495e206453e06dc1c8147d4d5e10c"
+[[sources.eurostat.files]]
+name = "avia_par_el.json"
+sha256 = "ab497d0e32296b26fab512e1581778b52d0c29d1584e8ebbc8b1de7247a03315"
+[[sources.eurostat.files]]
+name = "avia_par_es.json"
+sha256 = "aee528a9025523e31e821794e0b5a1f7b50113b4ccc7c5da11ecde3b26d58350"
+[[sources.eurostat.files]]
+name = "avia_par_fi.json"
+sha256 = "6d32350c97f0eaeb9d5e05c8bf628b2ee9f28c8aeb97d3249e050fe0cf77bfd6"
+[[sources.eurostat.files]]
+name = "avia_par_fr.json"
+sha256 = "0018a7bd0c284c4415d55ae4db40be4b16a9127c47326989534d7ecb9db22c46"
+[[sources.eurostat.files]]
+name = "avia_par_hr.json"
+sha256 = "5b6938fa148b2638763392827ae8ae530336393ab80483e71cc0b6be26a72e30"
+[[sources.eurostat.files]]
+name = "avia_par_hu.json"
+sha256 = "26b5a7ee40d7a83fc97e01f93ec89fbb69c35758bd94716ba126c15c50f21e06"
+[[sources.eurostat.files]]
+name = "avia_par_ie.json"
+sha256 = "a21f98f6ebc94f0945b5f72013b2fa64ebdbcd24705599192af474bdfa3c0e1a"
+[[sources.eurostat.files]]
+name = "avia_par_is.json"
+sha256 = "39ddf8a5204b78376bda83dd08d148efa138bb289c3144a75fc6b292e1734b4e"
+[[sources.eurostat.files]]
+name = "avia_par_it.json"
+sha256 = "edf1be4eaa964d7eceee0f435047ceaf470886a5dad80e561791b9c66a45a934"
+[[sources.eurostat.files]]
+name = "avia_par_lt.json"
+sha256 = "87cadb1e44c3a7f5b889b9439bd7389912598144aa72dfd7bc4d77da67d7e6e4"
+[[sources.eurostat.files]]
+name = "avia_par_lu.json"
+sha256 = "cc6bfc47173fc4ad9734a85d6f39b2a437accf24ddb6d9cdb2cec0fa937c2e3f"
+[[sources.eurostat.files]]
+name = "avia_par_lv.json"
+sha256 = "9154c53d6fd9e64af19d142cd6c226c83eb8be6be6e3975639fc6ae01a21880c"
+[[sources.eurostat.files]]
+name = "avia_par_me.json"
+sha256 = "7654607d5d1d63dcb30b12f64aba402ec66df9d5b78651924ad1367cd177e399"
+[[sources.eurostat.files]]
+name = "avia_par_mk.json"
+sha256 = "f2043b60cd19def6ab0d95fb97487b6e85b6def0a88f32d8d1791e6830e0e2cf"
+[[sources.eurostat.files]]
+name = "avia_par_mt.json"
+sha256 = "ce8f23cb6de84ac1be54714006723dc477c7caa89c808bd60ffd2cfac67e3047"
+[[sources.eurostat.files]]
+name = "avia_par_nl.json"
+sha256 = "6867539fcbc6653ee32941a82e60d6401a5a3c27ef484c4845e8c4af2ee0d4a3"
+[[sources.eurostat.files]]
+name = "avia_par_no.json"
+sha256 = "84e10d769a24d05a865be6c42f9ac485c24e1465068bdce9550dedbd83f049d0"
+[[sources.eurostat.files]]
+name = "avia_par_pl.json"
+sha256 = "2168223787ad82456bca2d0d4bd97e1877d07288638812a4b9ecc47c87dca348"
+[[sources.eurostat.files]]
+name = "avia_par_pt.json"
+sha256 = "8844c3afa8b301e27b5b1ad78e35e9ec858f7308b7c5342e9cd649a1e61b9d82"
+[[sources.eurostat.files]]
+name = "avia_par_ro.json"
+sha256 = "504c740e861128a40ebfe55b578abe5fbf8bd17e5989677039b716715ec370ed"
+[[sources.eurostat.files]]
+name = "avia_par_rs.json"
+sha256 = "68825d0a8a0475f4679ad952cd097884ac6b40cd42c2a989f1005a7bccf68ae4"
+[[sources.eurostat.files]]
+name = "avia_par_se.json"
+sha256 = "4496f7756d5434fb91b362dca0a770e18f042164c3f2adaa63d462a570d16dfc"
+[[sources.eurostat.files]]
+name = "avia_par_si.json"
+sha256 = "ee8827a94a96ce3473fccf8ed023a3decfa3b365e736a25d324a1f4e86cea623"
+[[sources.eurostat.files]]
+name = "avia_par_sk.json"
+sha256 = "3d947aa3ae5112b47fcc76e512ccec7bd5c9f0ba3a6aad533eeb069d2a97dbb5"
+[[sources.eurostat.files]]
+name = "avia_par_tr.json"
+sha256 = "f5f938ab0381b19653b7635886c28f203b8e23f7afed16b9abd147ab9dedb9a0"
+
+[sources.statcan]
+url = "https://www150.statcan.gc.ca/n1/tbl/csv/23100079-eng.zip"
+licence = "Statistics Canada Open Licence"
+attribution = "Adapted from Statistics Canada, Operating and financial statistics for major Canadian airlines, monthly (Table 23-10-0079-01), September 2026. This does not constitute an endorsement by Statistics Canada of this product."
+reference_period = "2025-10 to 2026-09"
+retrieved = "2026-12-23"
+window = ["2025-10", "2026-09"]
+[[sources.statcan.files]]
+name = "statcan_23100079.zip"
+sha256 = "30beb118ed35a1daeb31328ef143f3435b189c5ec95155851a0b71c3a08b6246"
+
+[sources.desnz_table_36]
+url = "https://assets.publishing.service.gov.uk/media/6a2940543b15d05a7ce3202e/2026-GHG-conversion-factors-methodology-report.pdf"
+licence = "OGL-UK-3.0"
+attribution = "Contains public sector information licensed under the Open Government Licence v3.0. DESNZ GHG Conversion Factors 2026 methodology paper, Table 36 (page 96)."
+reference_period = "CAA statistics for 2023"
+retrieved = "2026-12-23"
+note = "Passenger load factors 74.9 percent domestic, 83.3 percent short-haul, 81.3 percent long-haul."
+[[sources.desnz_table_36.files]]
+name = "desnz_methodology_2026.pdf"
+sha256 = "e15e575e3d54c75a723e32b7aebcbd4e294abe39267d585d6daa231fc5cbd7d7"

@@ -7,18 +7,20 @@ SELECT f.leg_key, f.fuel_model_code, f.fuel_kg_mid AS fuel_kg, f.is_fallback,
             WHEN f.openap_match_mode IN ('EXACT','SYNONYM','SURROGATE') THEN f.openap_match_mode
             ELSE 'FALLBACK' END AS fuel_model_class,
        l.dep_date_sk, l.flight_purpose, l.gcd_km, l.origin_airport_sk, l.dest_airport_sk,
-       coalesce(a.seats_installed, t.seat_prior) AS seats,
-       p.source_ref AS load_prior_ref, p.is_observed,
-       IF(l.flight_purpose = 'DEDICATED_FREIGHTER', p.freighter_cargo_kg, p.belly_cargo_kg) AS cargo_kg,
-       IF(l.flight_purpose <> 'DEDICATED_FREIGHTER' AND coalesce(a.seats_installed, t.seat_prior) IS NOT NULL,
-          round(p.pax_load_factor * coalesce(a.seats_installed, t.seat_prior))::INTEGER, NULL) AS pax_carried,
+       lp.seats AS seats, lp.load_source AS load_prior_ref, coalesce(lp.is_observed, FALSE) AS is_observed,
+       lp.load_grain, lp.load_source, lp.load_ref_period, lp.load_sample_departures,
+       IF(l.flight_purpose = 'DEDICATED_FREIGHTER', lp.freighter_grain, lp.belly_grain) AS cargo_grain,
+       coalesce(lp.is_default_load, FALSE) AS is_default_load, lp.seat_basis,
+       IF(l.flight_purpose = 'DEDICATED_FREIGHTER', lp.freighter_kg, lp.belly_kg) AS cargo_kg,
+       IF(l.flight_purpose <> 'DEDICATED_FREIGHTER' AND lp.seats IS NOT NULL AND lp.pax_lf IS NOT NULL,
+          round(lp.pax_lf * lp.seats)::INTEGER, NULL) AS pax_carried,
        oa.country_iso2 AS origin_country, da.country_iso2 AS dest_country
 FROM silver_star.fact_leg_fuel_estimate f
 JOIN silver_star.dim_run_manifest m ON m.run_id = f.calc_run_id
 JOIN silver_star.fact_flight_leg l ON l.leg_key = f.leg_key AND l.leg_build_run_id = m.leg_build_run_id
 JOIN silver_star.dim_aircraft_scd2 a USING (aircraft_version_sk)
 LEFT JOIN silver_star.dim_aircraft_type t ON t.doc8643_typecode = a.doc8643_typecode
-LEFT JOIN silver_star.dim_allocation_load_prior p ON p.doc8643_typecode = a.doc8643_typecode
+LEFT JOIN silver_star.fact_leg_load_prior lp ON lp.leg_key = f.leg_key AND lp.calc_run_id = f.calc_run_id
 LEFT JOIN silver_star.dim_airport oa ON oa.airport_sk = l.origin_airport_sk
 LEFT JOIN silver_star.dim_airport da ON da.airport_sk = l.dest_airport_sk
 WHERE f.calc_run_id = $run AND l.is_commercial AND NOT l.is_surface
@@ -65,6 +67,9 @@ SELECT leg_key, $run AS calc_run_id, factor_sk, alloc_rule_sk, dep_date_sk // 10
        IF(load_ok, IF(is_observed, 'OBSERVED', 'PRIOR'), 'MISSING') AS load_basis,
        IF(load_ok, load_prior_ref, NULL) AS load_prior_ref,
        IF(load_ok, cargo_kg, NULL) AS cargo_kg, gcd_km AS distance_km,
+       IF(load_ok, load_grain, NULL) AS load_grain, IF(load_ok, cargo_grain, NULL) AS cargo_grain, IF(load_ok, load_source, NULL) AS load_source,
+       IF(load_ok, load_ref_period, NULL) AS load_ref_period, IF(load_ok, load_sample_departures, NULL) AS load_sample_departures,
+       IF(load_ok, is_default_load, FALSE) AS is_default_load, IF(load_ok, seat_basis, NULL) AS seat_basis,
        IF(load_ok AND pax_carried > 0, pax_carried * gcd_km, NULL) AS pax_km,
        IF(load_ok AND pax_carried * gcd_km > 0 AND belly IS NOT NULL,
           (total - belly) * 1000 / (pax_carried * gcd_km), NULL) AS intensity_g_per_pkm
@@ -140,6 +145,7 @@ SELECT e.leg_key, $run AS calc_run_id, e.factor_sk, r.alloc_rule_sk, e.dep_date_
        IF(e.is_observed, 'OBSERVED', 'PRIOR') AS load_basis, e.load_prior_ref, e.cargo_kg,
        e.gcd_km AS distance_km, IF(e.is_freight, NULL, e.units) AS pax_km,
        IF(e.is_freight, NULL, (e.ttw_f + e.wtt_f) * 1000) AS intensity_g_per_pkm,
-       TRUE AS is_fallback_distance
+       TRUE AS is_fallback_distance,
+       e.load_grain, e.cargo_grain, e.load_source, e.load_ref_period, e.load_sample_departures, e.is_default_load, e.seat_basis
 FROM em_fallback e
 JOIN silver_star.dim_allocation_rule r ON r.rule_code = IF(e.is_freight, 'FREIGHTER_100', 'IATA_EQUAL_MASS');
