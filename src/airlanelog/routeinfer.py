@@ -13,7 +13,6 @@ from dataclasses import dataclass
 from itertools import pairwise
 
 R_KM = 6371.0
-SOURCE = "CALLSIGN_ROUTE_TABLE"
 MODES = ("ORIGIN_OBSERVED", "DEST_OBSERVED", "NEITHER_OBSERVED")
 
 
@@ -270,7 +269,14 @@ def apply(db, path, *, params=None, record=True):
 
 
 def calibrate(db, path, cross_track_km, bearing_deg, params=None):
-    """Hold-out precision for each mode over a grid of thresholds, on the temp table ``work``."""
+    """Hold-out precision for each mode over a grid of thresholds, on the temp table ``work``.
+
+    This is the only code that reproduces the choice of the thresholds in ``seeds/route_inference.toml``: every
+    cross-track distance (km) and bearing difference (degrees) of the grid is tried, each pair gives tested, accepted
+    and correct counts per mode, and each setting is the tightest grid point that keeps coverage within about one
+    point of the loosest one. Run it on a built day workspace (``python -m airlanelog.routeinfer calibrate``).
+    Returns (rows, base), rows being dicts of mode, xt, brg, tested, accepted, correct.
+    """
     from .reference.routes import load_params, load_routes
 
     params = params or load_params()
@@ -296,3 +302,57 @@ def calibrate(db, path, cross_track_km, bearing_deg, params=None):
             for mode, c in measured.items():
                 out.append({"mode": mode, "xt": xt, "brg": brg, **{k: c[k] for k in ("tested", "accepted", "correct")}})
     return out, base
+
+
+def main(argv=None) -> int:
+    """Build one ingested day in a scratch workspace, calibrate the thresholds on it and print the grid as JSON.
+
+    ``python -m airlanelog.routeinfer calibrate --data-dir DIR --day 2026-12-18 --routes routes.csv.gz``
+
+    The hold-out needs the callsign of every leg, which is never stored in Silver, so the day is rebuilt in a scratch
+    database that exists only for the run and is deleted afterwards (the pattern of ``airlanelog.uncertainty``). The
+    route table must be the one pinned in seeds/route_inference.toml. Needs the Bronze of the day and its two neighbours.
+    """
+    import argparse
+    import sys
+    from datetime import date
+    from pathlib import Path
+
+    import duckdb
+
+    from . import legs as legs_mod
+    from . import qa
+    from .reference import load
+
+    parser = argparse.ArgumentParser(prog="python -m airlanelog.routeinfer", description=main.__doc__)
+    parser.add_argument("command", choices=["calibrate"])
+    parser.add_argument("--data-dir", type=Path, default=Path("data"))
+    parser.add_argument("--day", type=date.fromisoformat, default=date(2026, 12, 18))
+    parser.add_argument("--airports", type=Path, default=Path("data/reference/airports.csv"))
+    parser.add_argument("--routes", type=Path, required=True)
+    parser.add_argument("--cross-track-km", nargs="+", type=float, default=[25, 50, 100, 200, 500])
+    parser.add_argument("--bearing-deg", nargs="+", type=float, default=[10, 20, 30, 45, 60])
+    args = parser.parse_args(argv)
+    scratch = args.data_dir / "routeinfer_scratch.duckdb"
+    for f in args.data_dir.glob("routeinfer_scratch.duckdb*"):
+        f.unlink()
+    try:
+        with duckdb.connect(str(scratch), config={"threads": 3, "memory_limit": "4GB", "temp_directory": str(args.data_dir / "spill")}) as db:
+            qa.apply_schema(db)
+            load.load_allocation_rules(db)
+            load.load_aircraft_types(db)
+            try:
+                legs_mod.build(db, args.data_dir, args.day, args.airports)  # no routes: the hold-out is measured here, not applied
+            except qa.BlockingQAError:
+                pass
+            rows, base = calibrate(db, args.routes, args.cross_track_km, args.bearing_deg)
+    finally:
+        for f in args.data_dir.glob("routeinfer_scratch.duckdb*"):
+            f.unlink()
+    json.dump({"day": str(args.day), "grid": rows, "base": base}, sys.stdout, indent=1, sort_keys=True)
+    sys.stdout.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -149,3 +149,62 @@ def test_apply_fills_inferred_columns_beside_observed_ones(tmp_path):
         assert evidence["route"] == "AAAA-BBBB" and evidence["rule"] == "ORIGIN_OBSERVED"
         ev = db.execute("SELECT mode, tested, accepted, correct FROM control.route_inference_eval").fetchall()
         assert ("DEST_OBSERVED", 1, 1, 1) in ev
+
+
+def test_calibrate_gives_hold_out_counts_for_every_threshold_pair(tmp_path):
+    path, digest = table(tmp_path, "Callsign,Code,Number,AirlineCode,AirportCodes\nT1,T,1,T,AAAA-BBBB\n")
+    p = params()
+    p["table"] = {"sha256": digest}
+    with duckdb.connect() as db:
+        apply_schema(db)
+        db.execute(
+            "INSERT INTO silver_star.dim_airport (airport_sk, icao_code, latitude_deg, longitude_deg)"
+            " VALUES (1,'AAAA',0,0),(2,'BBBB',0,10)"
+        )
+        db.execute("CREATE TEMP TABLE work(flight VARCHAR, x DOUBLE, y DOUBLE, u DOUBLE, v DOUBLE, origin_icao VARCHAR, dest_icao VARCHAR)")
+        # One leg along the route, one flown 5 degrees (about 550 km) north of it, both with both airports observed.
+        db.execute("INSERT INTO work VALUES ('T1',0,0.5,0,9.5,'AAAA','BBBB'),('T1',5,0.5,5,9.5,'AAAA','BBBB')")
+        rows, base = routeinfer.calibrate(db, path, [100.0, 1000.0], [20.0, 90.0], params=p)
+    assert base["both_observed_legs"] == 2 and base["exact_pair"] == 2
+    assert len(rows) == 2 * 2 * len(routeinfer.MODES)  # every cross-track and bearing pair, every mode
+    cell = {(r["mode"], r["xt"], r["brg"]): (r["tested"], r["accepted"], r["correct"]) for r in rows}
+    # The tight cross-track limit accepts only the leg on the route, the loose one accepts both and both are right.
+    assert cell[("DEST_OBSERVED", 100.0, 20.0)] == (2, 1, 1)
+    assert cell[("DEST_OBSERVED", 1000.0, 20.0)] == (2, 2, 2)
+
+
+def test_calibrate_command_builds_the_day_in_a_scratch_workspace_and_removes_it(tmp_path, monkeypatch, capsys):
+    from datetime import timedelta
+    from pathlib import Path
+
+    from test_ingest import DAY, pack, parts, trace
+
+    from airlanelog.ingest import ingest
+
+    root = tmp_path / "local"
+    start = trace()["timestamp"] - 1799
+    for offset in (-1, 0, 1):
+        entries = []
+        for i, typ in enumerate(("A320", "A339")):
+            rows = [
+                [n * 120, 50.026706 + (51.470748 - 50.026706) * n / 30, 8.55835 + (-0.459909 - 8.55835) * n / 30,
+                 30000, 380, 270, 0, 0, {"flight": "DLH123", "tas": 410}, "adsb_icao"]
+                for n in range(31)
+                if (n >= 15) == bool(offset)
+            ]
+            entries.append(trace(icao=f"{i + 1:06x}", t=typ, timestamp=start, trace=rows))
+        ingest(DAY + timedelta(days=offset), parts(tmp_path, pack(entries)), root)
+    path, digest = table(tmp_path, "Callsign,Code,Number,AirlineCode,AirportCodes\nDLH123,DLH,123,DLH,EDDF-EGLL\n")
+    real = routes_mod.load_params
+    monkeypatch.setattr(routes_mod, "load_params", lambda: {**real(), "table": {**real()["table"], "sha256": digest}})
+    airports = Path(__file__).parent / "fixtures/airports_excerpt.csv"
+    code = routeinfer.main(
+        ["calibrate", "--data-dir", str(root), "--day", DAY.isoformat(), "--airports", str(airports), "--routes", str(path),
+         "--cross-track-km", "50", "500", "--bearing-deg", "30"]
+    )
+    out = json.loads(capsys.readouterr().out)
+    assert code == 0 and out["day"] == DAY.isoformat()
+    assert out["base"]["both_observed_legs"] == 2 and out["base"]["exact_pair"] == 2
+    assert {(r["mode"], r["xt"], r["brg"]) for r in out["grid"]} == {(m, xt, 30.0) for m in routeinfer.MODES for xt in (50.0, 500.0)}
+    assert all(r["tested"] == 2 for r in out["grid"])
+    assert not list(root.glob("routeinfer_scratch.duckdb*"))  # callsigns lived only in the scratch workspace

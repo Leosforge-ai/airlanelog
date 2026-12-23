@@ -7,11 +7,13 @@ Mark a milestone done only after its checks pass and Claude approves the final b
 | M0 Foundation | Done | Locked uv package, licence and source register, import isolation test and Ruff pass. |
 | M1 Pre-Bronze filter and ingest | Done | Stream synthetic split archives without raw storage. Test every exclusion, missing fields, corrupt records, mixed ground altitude and reconciled drop counts. |
 | M2 Schema and 14 QA gates | Done | Exercise all [14 gates](docs/ARCHITECTURE.md) on valid and corrupted fixtures. Verify sentinels, blank disclosure and Gold identity boundaries. |
-| M3 Reference data loaders | Review pending | Verify source terms, versions, hashes, commercial type and designator lists, airport data and official factor references. |
-| M4 Legs and fuel | Review pending, real gate 2 blocked | Stitch across midnight without duplicates. Test airspeed, convergence, gap handling and separate taxi fuel. |
-| M5 Emissions and allocation | In progress on `m5/emissions`; moved from Codex to Claude Sonnet by the owner's decision on 2026-12-22 | Verify mass balance, isolated DESNZ comparison and fallback, and combustion-only RFI. |
-| M6 Three-day real run | Covered by the reviewed 18 December reruns (M4, M5, M5b) and the M7 command-line run. Real publishing still stops at gate 3 (no load priors). | Stream three consecutive days locally, verify the central departure day with both neighbours and pass blocking QA. |
-| M7 Outputs, CLI and audit bundle | Review pending on `m7/outputs-cli` | Reproduce an approved run from versioned inputs, manifests, code revision and credits. Test restatement without overwrites. |
+| M3 Reference data loaders | Done, merged | Verify source terms, versions, hashes, commercial type and designator lists, airport data and official factor references. |
+| M4 Legs and fuel | Done, merged | Stitch across midnight without duplicates. Test airspeed, convergence, gap handling and separate taxi fuel. |
+| M5 Emissions and allocation | Done, merged (moved from Codex to Claude Sonnet by the owner's decision on 2026-12-22) | Verify mass balance, isolated DESNZ comparison and fallback, and combustion-only RFI. |
+| M6 Three-day real run | Covered by the reviewed 18 December reruns (M4, M5, M5b) and the M7 command-line run. Since M8a gate 3 passes and a run stops at AWAITING_APPROVAL, waiting for the owner. | Stream three consecutive days locally, verify the central departure day with both neighbours and pass blocking QA. |
+| M7 Outputs, CLI and audit bundle | Done, merged (M7b disclosure and fuel uncertainty and M8a load priors followed) | Reproduce an approved run from versioned inputs, manifests, code revision and credits. Test restatement without overwrites. |
+| M7b Disclosure, retention and fuel uncertainty | Done, merged | Flag every filled-in value, measure the fuel uncertainty, keep positions 7 days, check adsb.lol archives. |
+| M8a Layered load priors and working-input Bronze | Done, merged | Resolve passenger and cargo loads in layers with provenance, drop Bronze after use, withhold intensities without a transport distance. |
 | M8 Cloud and public site | Planned | Validate R2 access isolation, publication rights, brand availability, privacy and legal review before launch. |
 
 M1 includes the local and HTTP reader, projected decoder, provisional
@@ -213,7 +215,7 @@ matches. 6,850 legs are distance fallbacks without a number and have no
 emissions (no passenger distance factors, no load priors). The 32,971
 legs with fuel total 1,331.5 kt WTW no-RF on 347.1 kt of fuel. Per-passenger-km and per-tonne-km
 intensities stay NULL until load priors exist. A GLEC-style WTW on the same fuel
-differs by 0.1%. See [the owner checklist](docs/OWNER_CHECKLIST_M5.md).
+differs by 0.1%. See [the owner checklist](docs/OWNER_CHECKLIST.md).
 
 ## M5b follow-ups, route inference and regional gate 2 (18 December window)
 

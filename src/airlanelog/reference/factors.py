@@ -26,25 +26,6 @@ from pathlib import Path
 
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 
-# The flat file's "Factors by Category" sheet header row. Columns A..J.
-COLUMNS = (
-    "id",
-    "scope",
-    "level1",
-    "level2",
-    "level3",
-    "level4",
-    "column_text",
-    "uom",
-    "ghg_unit",
-    "value",
-)
-
-AVIATION_LEVEL2 = {"liquid fuels"}
-AVIATION_LEVEL3 = {"aviation turbine fuel", "avtur (renewable)"}
-FREIGHT_FLIGHTS = "freight flights"
-
-
 @dataclass(frozen=True)
 class Factor:
     source_row_ref: str
@@ -156,22 +137,6 @@ def _iter_sheet(archive: zipfile.ZipFile, sheet: str):
     root = ET.fromstring(archive.read(sheet))
     for row in root.findall(f".//{_NS}sheetData/{_NS}row"):
         yield int(row.get("r")), row
-
-
-def aviation_factors(factors: list[Factor]) -> list[Factor]:
-    """Fuel-combustion and freight-flight factors relevant to AirLaneLog.
-
-    Fuel rows keep the fuel in ``level3`` (e.g. "Aviation turbine fuel");
-    the freight-flight rows have no level-4 value, so the fuel name sits in
-    ``level2``. Both shapes are matched explicitly.
-    """
-    out = []
-    for f in factors:
-        level2 = f.level2.lower()
-        level3 = f.level3.lower()
-        if level2 in AVIATION_LEVEL2 and level3 in AVIATION_LEVEL3 or level2 in AVIATION_LEVEL3 or FREIGHT_FLIGHTS in {level2, level3}:
-            out.append(f)
-    return out
 
 
 def reference_for(path: Path) -> dict:

@@ -2,12 +2,11 @@
 
 AirLaneLog aims to estimate fuel and emissions for commercial aviation from
 ADS-B tracks, with separate passenger, belly freight and freighter outputs.
-M1 ingests one day of commercial tracks with a commercial admission filter.
-M2 adds DuckDB schema contracts, Gold views and 14 SQL checks. M3 adds the
-reference loaders (OurAirports, OpenFlights designators, DESNZ factors,
-curated type list and a type-level registry). M4 adds Silver reconstruction and diagnostic fuel estimates.
-Emissions and publication remain planned. The complete QA suite
-currently runs on synthetic data.
+The pipeline (`airlanelog run --day D`) ingests a day with a commercial admission filter, rebuilds legs and fuel with OpenAP,
+infers missing airports from a callsign route table, resolves passenger and cargo loads in layers from open statistics,
+allocates emissions, runs 14 QA gates and, only after a human approval reference, publishes Gold Parquet, static website files and an audit bundle.
+Every filled-in value is flagged and disclosed (see [DISCLOSURES](docs/DISCLOSURES.md)). M0 to M8a are built and merged; the cloud
+mirror and the public site (M8) are planned, and no release has been approved yet. The test suite runs on synthetic data.
 
 ## Local checks
 
@@ -55,8 +54,6 @@ Use `apply_schema(db)` before calling `airlanelog.reference.load`.
 `load_aircraft_types(db)` stores unverified model priors outside the
 airframe dimension. `load_factor_set(db, factors.parse(path))` uses
 `airlanelog.reference.factors` to read the revised DESNZ workbook.
-Use a fresh database for the corrected M3 references. Earlier candidate
-databases may contain invalid factor or aircraft rows.
 
 ## Local build for legs and fuel
 
@@ -121,57 +118,39 @@ Approval and selection for Gold are separate steps. See
 ## Repository layout
 
 ```text
-README.md                     Overview and setup
-PROGRESS.md                   M0–M8 milestones
-AGENTS.md                     Engineering and privacy rules
-ROSTER.md                     Implementation and review roles
-LICENSE                       PolyForm Noncommercial 1.0.0
-NOTICE                        Separate ODbL-1.0 data notice
-.env.example                  Empty future R2 settings
-.gitignore                    Local files excluded from Git
-pyproject.toml                Package and development dependencies
-uv.lock                       Resolved Python dependencies
-Makefile                      Local checks
-sql/01_schema.sql             DuckDB tables, sentinels and retention settings
-sql/02_views.sql              Silver candidates and approved Gold projections
-sql/03_gates.sql              Parameterized run checks
-src/airlanelog/__init__.py    Package version
-src/airlanelog/archive.py     Split tar streaming and integrity checks
-src/airlanelog/traces.py      Projected decoder, seed loading and Polars filter
-src/airlanelog/ingest.py      One-day CLI, Silver mapping and Bronze writer
-src/airlanelog/seeds/         Commercial types, operators, exclusions and priors
-src/airlanelog/reference/     OurAirports, OpenFlights, DESNZ and GLEC loaders
-sql/04_legs.sql               Silver and fuel fact writes
-sql/05_emissions.sql          Emissions, allocation, DESNZ comparison and fallback rows
-src/airlanelog/_unique.c      Duplicate-key fast path
-src/airlanelog/tracks.py      Signal cleaning, resampling, splits and snapping
-src/airlanelog/regions.py     Diagnostic continent grouping for gate 2
-src/airlanelog/legs.py        Local window and diagnostic outputs
-src/airlanelog/fuel.py        Isolated OpenAP worker and interval integration
-src/airlanelog/emissions.py   Runs the M5 SQL for one staged calculation
-src/airlanelog/pipeline.py    One day end to end, resumable, with approval-gated publishing
-src/airlanelog/publish.py     Approval, Gold Parquet export, static JSON, audit bundle
-src/airlanelog/retention.py   Purge job for expired Bronze and Silver position partitions
-src/airlanelog/disclosure.py  Registry of filled-in values, Gold flag check, disclosure block
-src/airlanelog/uncertainty.py Fuel uncertainty measurements and the per-leg band and grade
-src/airlanelog/releases.py    adsb.lol release lookup and archive plausibility checks
-src/airlanelog/archive_check.py HEAD check of the recorded adsb.lol assets
-docs/DISCLOSURES.md           Every filled-in value, its flag and measured effect
-src/airlanelog/cli.py         `airlanelog run` and `airlanelog purge`
-tests/test_emissions.py       Allocation, RFI, fallback and Gold flag tests
-tests/test_legs.py            Geometry, midnight, gaps and numerical tests
-src/airlanelog/qa.py          Schema, manifest import and transactional QA
-tests/test_import.py          Import isolation test
-tests/test_ingest.py          Synthetic archives and ingest checks
-tests/test_qa.py              Gate mutations, run isolation and Gold checks
-tests/test_reference.py       Reference loaders on committed excerpts
-tests/fixtures/               Small public-domain/synthetic test excerpts
+README.md, PROGRESS.md        Overview, milestones and measured results
+AGENTS.md, ROSTER.md          Engineering and privacy rules, roles and review
+LICENSE, NOTICE               PolyForm Noncommercial 1.0.0, separate ODbL-1.0 data notice
+.env.example, .gitignore      Empty future R2 settings, files kept out of Git
+pyproject.toml, uv.lock       Package and locked dependencies
+Makefile                      `make test`: pytest and ruff
+setup.py                      Builds the duplicate-key C extension
+sql                           Link to src/airlanelog/sql
+src/airlanelog/
+  cli.py                      `airlanelog run`, `rebuild`, `purge`, `check-archives`, `build-priors`
+  pipeline.py                 One day end to end, resumable, approval-gated publishing
+  archive.py, releases.py, archive_check.py   adsb.lol split tar streaming, release lookup, archive checks
+  traces.py, _unique.c        Whole-trace admission (pre-Bronze filter), duplicate-key fast path
+  ingest.py                   Day ingestion, Silver identity map, Bronze writer
+  tracks.py, legs.py, regions.py   Cleaning, resampling, splits, snapping, legs, gate 2 regions
+  routeinfer.py               Airport inference from the callsign route table
+  fuel.py                     Isolated OpenAP worker
+  loadpriors.py               Layered passenger and cargo priors: build and resolve
+  emissions.py, qa.py         Emissions and allocation SQL, schema and the 14 gates
+  disclosure.py, uncertainty.py   Filled-in value registry, Gold flag check, fuel uncertainty band
+  publish.py, retention.py    Approval, Gold and static export, audit bundle, purge
+  footprint.py                Measurement harness for Silver position storage variants
+  reference/                  OurAirports, OpenFlights, DESNZ, GLEC, ISO 14083, routes and load file loaders
+  seeds/                      Reviewed lists, factors and rules as TOML (hash-recorded per run)
+  sql/                        01 schema, 02 views, 03 gates, 04 legs, 05 emissions, 06 load priors
+tests/                        One test module per source module, small synthetic fixtures in tests/fixtures/
 docs/
-  ARCHITECTURE.md             Storage, trace screening, schema and QA design
+  ARCHITECTURE.md             Storage, trace screening, schema, QA gates and pipeline design
+  METHODOLOGY.md              Physics, allocation, uncertainty and load priors
+  DISCLOSURES.md              Every filled-in value, its flag and measured effect
   DATA_SOURCES.md             Attribution and verification register
-  METHODOLOGY.md              Planned physics and allocation
   COMPLIANCE_GERMANY.md       Pre-launch review checklist
-  ORCA_HANDOFF.md             Local milestone workflow
+  OWNER_CHECKLIST.md          Open items for the owner
 ```
 
 ## Storage and privacy

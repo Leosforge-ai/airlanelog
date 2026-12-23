@@ -1,4 +1,6 @@
-# Owner checklist for M5 inputs
+# Owner checklist
+
+Open items for the owner, grouped by the milestone that raised them. Items the owner has decided are removed.
 
 No factor value appears here. Open the source, find the item, compare it with
 the local database row and confirm. Until you confirm, every row below stays
@@ -41,13 +43,6 @@ was found through an ICAO methodology snippet but the document was not opened.
 
 Also decide the DESNZ distance boundary between short-haul and long-haul. It
 is unverified, so UK short and long-haul freighter legs receive no fallback row.
-DESNZ passenger factors are not loaded yet.
-
-## Decisions and inputs still needed
-
-1. Load priors for passengers and cargo (see the source options in the M5 report). Without them every allocation row is `MISSING`, gate 3 blocks and Gold stays empty.
-2. Gate 2 (45.02% unknown on the 18 December window) still blocks globally. Europe 16.75% and North America 16.05% would also block at 15%. The callsign route table decision is pending.
-3. Owner review of body class assignment used in diagnostics (widebody types listed in the run script, not in the repository).
 
 ## M5b additions
 
@@ -57,9 +52,8 @@ DESNZ passenger factors are not loaded yet.
 4. **Regions**: confirm the continent-based regions and the INTERREGIONAL and UNKNOWN buckets.
 5. **Body class**: review `seeds/body_class.toml` (widebody, narrowbody, regional per type).
 6. **DESNZ passenger factors** (average passenger, Without RF, per passenger.km): compare `source_row_ref` of the four PKM rows `21_316_3161_11_1`, `21_316_3163_11_1`, `21_316_3169_11_1`, `21_316_3179_11_1` and their WTT rows `22_912_3161_11_1`, `22_912_3163_11_1`, `22_912_3169_11_1`, `22_912_3179_11_1` with the workbook.
-7. **Load priors** are still the gate 3 blocker.
-8. **Partial-track fuel**: Gold now shows `fuel_track_coverage`. Confirm that legs with an inferred or missing end belong in Gold at all (they are flagged and kept out of full-leg totals and intensities), or exclude them.
-9. **NEITHER_OBSERVED mode**: `seeds/regions.toml` has `neither_counts_toward_gate`. Set it to `false` to judge regions without legs whose airport came from route and geometry alone. The report shows both.
+7. **Partial-track fuel**: Gold now shows `fuel_track_coverage`. Confirm that legs with an inferred or missing end belong in Gold at all (they are flagged and kept out of full-leg totals and intensities), or exclude them.
+8. **NEITHER_OBSERVED mode**: `seeds/regions.toml` has `neither_counts_toward_gate`. Set it to `false` to judge regions without legs whose airport came from route and geometry alone. The report shows both.
 
 ## M7 additions
 
@@ -74,24 +68,21 @@ DESNZ passenger factors are not loaded yet.
 
 ## M7b additions
 
-1. **Silver position period**: default 7 days (a day needs D-1, D and D+1 and a run starts about two days after D, five days of margin). Confirm or change. 90 stays the refused-above limit.
-2. **Rebuilding an old day** now means re-ingest from Bronze (30 days) or a fresh adsb.lol download, then everything again. Confirm this is acceptable, and whether Bronze should be kept for days behind a published run, given adsb.lol promises no availability.
-3. **Disclosure texts**: review the plain-language text per kind in `airlanelog.disclosure` and `docs/DISCLOSURES.md`, to be shown by the site next to each value.
-4. **Fuel uncertainty**: confirm the band definition (envelope, root-sum-square of four components, independence assumed), the grade rules, and the load-factor sigma of 10 points (an assumption).
-5. **Model error**: the OpenAP model's own error is unknown. A validation needs measured fuel of known flights from an operator or a regulator. Decide whether to pursue it.
-6. **Wind**: ground speed is used for about 81% of points. Wind data (for example ERA5, terms not yet read) would remove this error source.
-7. **Thin measurements**: the airspeed effect rests on 44 legs and the model swap on 14 pairs of one day (regional on a single pair). Repeat on more days before relying on the numbers.
+1. **Disclosure texts**: review the plain-language text per kind in `airlanelog.disclosure` and `docs/DISCLOSURES.md`, to be shown by the site next to each value.
+2. **Fuel uncertainty**: confirm the band definition (envelope, root-sum-square of four components, independence assumed), the grade rules, and the load-factor sigma of 10 points (an assumption).
+3. **Model error**: the OpenAP model's own error is unknown. A validation needs measured fuel of known flights from an operator or a regulator. Decide whether to pursue it.
+4. **Wind**: ground speed is used for about 81% of points. Wind data (for example ERA5, terms not yet read) would remove this error source.
+5. **Thin measurements**: the airspeed effect rests on 44 legs and the model swap on 14 pairs of one day (regional on a single pair). Repeat on more days before relying on the numbers.
 
 ## M8a additions
 
-1. **Bronze is gone after use**: the filtered copy of a day is deleted when the runs of the day before, the day and the day after passed their gates (7 days at the latest, 30 the cap). If adsb.lol removes an archive, that day cannot be rebuilt. Published Gold and its audit bundle stay.
-2. **Load layers**: confirm the layer order (the research table order: carrier x route x type, route, carrier x type, country, type or class default, DESNZ). The owner message listed carrier x type second, the research table puts route before it.
-3. **Defaults**: legs on a class, national or DESNZ average are labelled default loads. Decide whether the site may show per-passenger and per-tonne-km figures for them, or only totals.
-4. **Seats**: OpenAP's maximum overstates seats by about 19% against T-100, so passenger counts without a reported seat figure are high. Decide whether to correct by the measured bias instead of only flagging it.
-5. **Japan MLIT**: the file could not be fetched (the e-Stat id from the research no longer resolves, the listing is JavaScript, the API needs an application id). Supply the Table 3 workbook or an application id to add it. Brazil ANAC licence, Colombia (CC BY-SA), UK CAA (no resale) and ICAO/IATA stay out.
-6. **Crosswalk review**: `seeds/bts_aircraft_types.toml` (60 BTS codes) and the rule that an IATA carrier code needs exactly one allowlisted operator.
-7. **Eurostat window**: 2024 is the latest complete year the tables offer, 12 to 24 months old. T-100 is about 3 months old.
-8. **Fuel mass**: the fuel solver still assumes 80% load. Feeding the resolved load factor back into the fuel mass is possible but not done.
+1. **Load layers**: confirm the layer order (the research table order: carrier x route x type, route, carrier x type, country, type or class default, DESNZ). The owner message listed carrier x type second, the research table puts route before it.
+2. **Defaults**: legs on a class, national or DESNZ average are labelled default loads. Decide whether the site may show per-passenger and per-tonne-km figures for them, or only totals.
+3. **Seats**: OpenAP's maximum overstates seats by about 19% against T-100, so passenger counts without a reported seat figure are high. Decide whether to correct by the measured bias instead of only flagging it.
+4. **Japan MLIT**: the file could not be fetched (the e-Stat id from the research no longer resolves, the listing is JavaScript, the API needs an application id). Supply the Table 3 workbook or an application id to add it. Brazil ANAC licence, Colombia (CC BY-SA), UK CAA (no resale) and ICAO/IATA stay out.
+5. **Crosswalk review**: `seeds/bts_aircraft_types.toml` (60 BTS codes) and the rule that an IATA carrier code needs exactly one allowlisted operator.
+6. **Eurostat window**: 2024 is the latest complete year the tables offer, 12 to 24 months old. T-100 is about 3 months old.
+7. **Fuel mass**: the fuel solver still assumes 80% load. Feeding the resolved load factor back into the fuel mass is possible but not done.
 
 ## M8a review fixes
 
