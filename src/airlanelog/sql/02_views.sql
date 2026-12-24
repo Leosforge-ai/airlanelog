@@ -22,7 +22,7 @@ SELECT a.*, m.leg_build_run_id, m.primary_factor_sk, m.approved_disclosure_sk,
        fe.fuel_kg_low AS fe_fuel_kg_low, coalesce(fl.fuel_kg_mid, fe.fuel_kg_mid) AS fe_fuel_kg_mid, fe.fuel_kg_high AS fe_fuel_kg_high,
        fl.load_fraction AS fuel_load_fraction, coalesce(fl.load_source, 'DEFAULT_LOAD_FRACTION') AS fuel_load_source,
        d.disclosure_sk IS NOT NULL AS disclosure_found, d.disclosure_value,
-       -- A leg whose primary default-rule intensity is above a plausibility limit (seeds/intensity.toml) is withheld whole:
+       -- A leg whose primary intensity is above a plausibility limit (seeds/intensity.toml) under either allocation method in Gold is withheld whole:
        -- every row of it carries the reason and v_publishable leaves it out, so the totals and the intensities cover the same legs.
        IF(ol.leg_key IS NOT NULL, 'INTENSITY_OVER_LIMIT', NULL) AS withheld_reason
 FROM silver_star.fact_leg_emissions_allocation a
@@ -44,7 +44,7 @@ LEFT JOIN (
     JOIN silver_star.fact_flight_leg xl ON xl.leg_key = x.leg_key AND xl.leg_build_run_id = xm.leg_build_run_id
     JOIN silver_star.dim_allocation_rule xr ON xr.alloc_rule_sk = x.alloc_rule_sk
     WHERE x.factor_sk = xm.primary_factor_sk AND x.is_normative
-      AND xr.rule_code = CASE WHEN xl.flight_purpose = 'DEDICATED_FREIGHTER' THEN 'FREIGHTER_100' ELSE 'IATA_EQUAL_MASS' END
+      AND xr.rule_code IN (CASE WHEN xl.flight_purpose = 'DEDICATED_FREIGHTER' THEN 'FREIGHTER_100' ELSE 'IATA_EQUAL_MASS' END, 'ICAO_PLUS_50KG_SEAT')
       AND (x.intensity_g_per_tkm > __LIMIT_TKM__ OR x.intensity_g_per_pkm > __LIMIT_PKM__)
     GROUP BY x.leg_key, x.calc_run_id
 ) ol ON ol.leg_key = a.leg_key AND ol.calc_run_id = a.calc_run_id;

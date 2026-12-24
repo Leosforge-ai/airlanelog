@@ -18,7 +18,8 @@ def intensity_rules() -> dict:
     raw = files("airlanelog").joinpath("seeds", "intensity.toml").read_bytes()
     data = tomllib.loads(raw.decode())
     lo, hi = data["band_g_per_tkm"]
-    if not (0 < data["min_distance_km"] and data["max_track_to_gcd_ratio"] > 1 and 0 < lo < hi < data["limit_g_per_tkm"] and data["limit_g_per_pkm"] > 0 and 0 < data["max_withheld_share_pct"] < 100):
+    if not (0 < data["min_distance_km"] and data["max_track_to_gcd_ratio"] > 1 and 0 < lo < hi < data["limit_g_per_tkm"] and data["limit_g_per_pkm"] > 0 and 0 < data["max_withheld_share_pct"] < 100
+            and isinstance(data["min_withheld_legs_region"], int) and data["min_withheld_legs_region"] >= 1):
         raise ValueError("invalid intensity rules")
     return data
 

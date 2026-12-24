@@ -161,8 +161,9 @@ def intensity_text() -> list[str]:
             "The number withheld is given under withheld."
         ),
         (
-            f"If more than {r['max_withheld_share_pct']:g} percent of the flights that would otherwise be published (1 in 1,000), overall or in any one open region, "
-            "are withheld in this way, the day is not published."
+            f"If more than {r['max_withheld_share_pct']:g} percent of the flights that would otherwise be published (1 in 1,000) are withheld in this way, "
+            f"the day is not published. The same share applies to each open region alone once at least {r['min_withheld_legs_region']} of its flights are withheld, "
+            "so that a group of such flights cannot hide in a small region while one or two flights do not stop a day."
         ),
     ]
 
@@ -195,6 +196,7 @@ def withheld(db, run_id) -> dict:
         "limit_g_per_tkm": r["limit_g_per_tkm"],
         "limit_g_per_pkm": r["limit_g_per_pkm"],
         "max_share_pct": r["max_withheld_share_pct"],
+        "min_legs_region": r["min_withheld_legs_region"],
         "legs_considered": overall[1],
         "legs_withheld": overall[2],
         "regions": [{"region": x[0], "legs_considered": x[1], "legs_withheld": x[2]} for x in rows if x[0] is not None],

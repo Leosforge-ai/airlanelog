@@ -380,7 +380,7 @@ A leg intensity needs a transport distance. Legs with the same origin and destin
 and the first three also have no tonne-km or passenger-km, so no route total divides by their near-zero distance. Their fuel and kilograms stay in all totals. The numbers behind 50 km and 2.0 are in `seeds/intensity.toml`.
 A leg whose primary intensity exceeds 25,000 g/tkm or 2,500 g/pkm is **withheld whole** (all its figures, in Gold, static files and totals) and counted: the intensity of a leg is fuel over a load and a distance, and when the ratio is implausible
 at least one of the three is wrong, so no figure derived from them is shown, and withholding the whole leg keeps every total and every intensity over the same legs. The limits are unchanged. Gate 8 blocks the day only when more than 0.1 percent (1 in 1,000)
-of the legs that would otherwise publish are withheld, overall or in any open region (`max_withheld_share_pct` in `seeds/intensity.toml`). Export is also refused if any shown intensity exceeds a limit or a withheld leg is in a Gold view (`verify_gold`).
+of the legs that would otherwise publish are withheld, overall or in any open region with at least 3 withheld legs (`max_withheld_share_pct` and `min_withheld_legs_region` in `seeds/intensity.toml`); one or two legs in a small region do not block a day. A leg is over a limit if its intensity is, under either allocation method shown in Gold. Export is also refused if any shown intensity exceeds a limit or a withheld leg is in a Gold view (`verify_gold`).
 The withheld legs are listed by count, overall and per region, in the disclosure block and the audit bundle (`withheld`).
 
 ### Leg boundaries and ground-flag flicker

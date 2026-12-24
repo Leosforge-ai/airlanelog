@@ -22,6 +22,11 @@ band_g_per_tkm = [250.0, 2500.0]
 limit_g_per_tkm = 25000.0
 limit_g_per_pkm = 2500.0
 
-# Gate 8 turns BLOCKING when the legs withheld for being above a limit exceed this share of the legs that would otherwise publish,
-# overall or in any one open region (1 in 1,000), so a small region cannot hide a cluster. In percent.
+# Gate 8 turns BLOCKING when the legs withheld for being above a limit exceed this share of the legs that would otherwise publish
+# (1 in 1,000, the owner decision of 2026-12-24). In percent. It applies to all open regions together, and to each open region alone
+# so that a small region cannot hide a cluster.
 max_withheld_share_pct = 0.1
+# A single open region blocks the day only with at least this many withheld legs as well as the share above: in a region of a few
+# hundred legs a day (Oceania has 400 to 900) one or two legs would otherwise exceed 0.1% and block the whole day. Three or more legs
+# above the share in one region are treated as a cluster. The overall share has no minimum.
+min_withheld_legs_region = 3

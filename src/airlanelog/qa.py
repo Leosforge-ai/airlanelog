@@ -81,6 +81,7 @@ def gates_sql() -> str:
         .replace("__LIMIT_PKM__", repr(float(rules["limit_g_per_pkm"])))
         .replace("__MAX_WITHHELD_MILLI_PCT__", str(round(float(rules["max_withheld_share_pct"]) * 1000)))
         .replace("__MAX_WITHHELD_PCT__", repr(float(rules["max_withheld_share_pct"])))
+        .replace("__MIN_WITHHELD_REGION__", str(int(rules["min_withheld_legs_region"])))
     )
 
 

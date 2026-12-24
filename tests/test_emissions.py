@@ -1237,15 +1237,41 @@ def test_more_than_one_in_a_thousand_blocks_the_day(db, world, n_over, blocked):
         assert gate8(db, run)[:2] == ("WARNING", True)
 
 
-def test_a_cluster_in_a_small_open_region_blocks_the_day_although_the_total_share_is_small(db, world):
+@pytest.mark.parametrize("n_over, blocked", [(1, False), (2, False), (3, True)])
+def test_a_cluster_in_a_small_open_region_blocks_the_day_but_one_or_two_legs_do_not(db, world, n_over, blocked):
+    # 1 to 3 in 5,100 overall (below 1 in 1,000); 1 to 3 in 100 in North America, above the share, so only the regional minimum
+    # of three withheld legs (seeds/intensity.toml, min_withheld_legs_region) decides.
+    assert emissions.intensity_rules()["min_withheld_legs_region"] == 3
     run, _build, keys = fleet(db, world, 5000, na=100)
-    push_over(db, keys["NA"][:1])  # 1 in 5,100 overall, 1 in 100 in North America
-    with pytest.raises(BlockingQAError, match="INTENSITY_BAND"):
+    push_over(db, keys["NA"][:n_over])
+    if blocked:
+        with pytest.raises(BlockingQAError, match="INTENSITY_BAND"):
+            run_qa(db, run)
+        severity, passed, value, _op, _limit = gate8(db, run)
+        assert (severity, passed) == ("BLOCKING", False) and abs(value - 3.0) < 1e-9
+    else:
         run_qa(db, run)
+        assert gate8(db, run)[:2] == ("WARNING", True)
     assert db.execute("SELECT region, legs, withheld_legs FROM control.withheld_summary WHERE calc_run_id = ? ORDER BY region NULLS FIRST", [run]).fetchall() == [
-        (None, 5100, 1), ("EU", 5000, 0), ("NA", 100, 1)]
-    severity, passed, value, _op, _limit = gate8(db, run)
-    assert (severity, passed) == ("BLOCKING", False) and abs(value - 1.0) < 1e-9
+        (None, 5100, n_over), ("EU", 5000, 0), ("NA", 100, n_over)]
+
+
+def test_a_leg_over_a_limit_under_the_comparison_allocation_only_is_withheld_too(db, world):
+    from airlanelog import disclosure, publish
+
+    run, _build, keys = fleet(db, world, 3000)
+    over = keys["EU"][0]
+    db.execute(
+        """UPDATE silver_star.fact_leg_emissions_allocation SET intensity_g_per_pkm = 2600.0 WHERE leg_key = ? AND alloc_rule_sk =
+           (SELECT alloc_rule_sk FROM silver_star.dim_allocation_rule WHERE rule_code = 'ICAO_PLUS_50KG_SEAT')""",
+        [over],
+    )
+    run_qa(db, run)
+    publish.approve(db, run, "TICKET-1")
+    # the ICAO comparison view is in Gold too: without withholding, verify_gold would stop the export after approval
+    assert db.execute("SELECT count(*) FROM gold.v_agent_icao_cmp WHERE leg_key = ?", [over]).fetchone() == (0,)
+    assert db.execute("SELECT count(*) FROM gold.v_agent_iata_current WHERE leg_key = ?", [over]).fetchone() == (0,)
+    assert disclosure.verify_gold(db) == []
 
 
 def test_a_closed_region_does_not_count_and_does_not_publish(db, world):

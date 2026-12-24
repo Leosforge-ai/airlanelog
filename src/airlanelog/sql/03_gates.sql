@@ -71,7 +71,8 @@ WITH run AS (
     UNION ALL
     -- A leg above a plausibility limit is withheld from Gold whole (candidates.withheld_reason) and counted. The gate is BLOCKING when
     -- the withheld legs are more than 1 in 1,000 (seeds/intensity.toml, max_withheld_share_pct) of the legs that would otherwise publish,
-    -- overall or in any one open region; the integer test withheld * 100000 > legs * milli-percent avoids a float boundary.
+    -- of all open regions together, or of one open region that also has at least min_withheld_legs_region withheld legs (one or two
+    -- legs never block a day through a small region); the integer test withheld * 100000 > legs * milli-percent avoids a float boundary.
     -- Otherwise the gate only warns, and counts the legs outside the band (withheld legs and legs without an intensity are not counted).
     SELECT 8, 'INTENSITY_BAND',
            IF(w.blocked, 'BLOCKING', 'WARNING'),
@@ -80,7 +81,8 @@ WITH run AS (
            IF(w.blocked, __MAX_WITHHELD_PCT__, 0)
     FROM (SELECT coalesce(bool_or(withheld_legs * 100000 > legs * __MAX_WITHHELD_MILLI_PCT__), FALSE) AS blocked,
                  coalesce(max(100.0 * withheld_legs / nullif(legs, 0)), 0) AS worst_pct
-          FROM control.withheld_summary WHERE calc_run_id = $run_id) w,
+          FROM control.withheld_summary WHERE calc_run_id = $run_id
+            AND (region IS NULL OR withheld_legs >= __MIN_WITHHELD_REGION__)) w,
          (SELECT count(DISTINCT leg_key) FILTER (WHERE withheld_reason IS NULL AND intensity_g_per_tkm IS NOT NULL
                                                   AND intensity_g_per_tkm NOT BETWEEN __BAND_LO__ AND __BAND_HI__) AS band_legs
           FROM candidates WHERE is_primary AND is_default_rule) b
