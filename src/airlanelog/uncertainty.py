@@ -347,7 +347,7 @@ def band_columns(seed: dict | None = None) -> str:
     end = interp_sql("dest_missing_km", [0.0, *m["missing_km"]], [0.0, *m["shortfall_end_median_pct"]])
     grade = seed["grade"]
     return f"""
-       sqrt(coalesce({mass}, 0.0) ^ 2 + {syn} ^ 2 + {gs} ^ 2 + {gap} ^ 2) AS fuel_rel_uncertainty_pct,
+       sqrt(coalesce({mass}, 0.0) ^ 2 + {syn} ^ 2 + {gs} ^ 2 + {gap} ^ 2 + coalesce(fe_model_unc_pct, 0.0) ^ 2) AS fuel_rel_uncertainty_pct,
        CASE WHEN list_has_any(fill_kinds, {sql_list(grade['d'])}) THEN 'D'
             WHEN list_has_any(fill_kinds, {sql_list(grade['c'])}) OR coalesce(fe_gap_interpolated_pct, 0) > {grade['gap_c_over_pct']!r} THEN 'C'
             WHEN list_has_any(fill_kinds, {sql_list(grade['b'])}) THEN 'B'

@@ -1,7 +1,8 @@
 # Uncertainty of the per-leg fuel estimate. Numbers are measurements on the 2026-12-18 window
 # (python -m airlanelog.uncertainty, 39,821 legs, tests in tests/test_uncertainty.py) or labelled assumptions.
-# They quantify only what could be varied. The OpenAP model's own error is NOT in them: it has no
-# published number for our aircraft and no measured operator fuel exists to validate against.
+# They quantify only what could be varied. The OpenAP model's own error is NOT in them, except for the types that seeds/fuel_models.toml compares
+# with US Form 41 fuel statistics (R0b): there the spread of that comparison is added per type (fe_model_unc_pct). For every other type the model's
+# own error is still unmeasured; the yardstick shows it is within +-8% for the 737 and A320 families and 16 to 38 percent off for other types (METHODOLOGY).
 version = "m7b-1"
 
 [assumptions]
@@ -41,4 +42,4 @@ d = ["DISTANCE_FALLBACK", "UNCONVERGED_OR_CAPPED"]
 c = ["PARTIAL_TRACK", "INFERRED_AIRPORT"]
 gap_c_over_pct = 20.0
 # Ground speed as airspeed is flagged on almost every leg (about 80 percent of points), so it does not set the grade.
-b = ["SYNONYM_MODEL", "SURROGATE_MODEL", "INTERPOLATED_GAP", "REPAIRED_POINTS"]
+b = ["SYNONYM_MODEL", "SURROGATE_MODEL", "INTERPOLATED_GAP", "REPAIRED_POINTS", "FUEL_CALIBRATED", "NOT_COMPARABLE"]

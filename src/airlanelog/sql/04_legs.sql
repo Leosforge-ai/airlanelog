@@ -53,14 +53,20 @@ SELECT leg_key,$run AS calc_run_id,strftime($date,'%Y%m%d')::INT AS dep_date_sk,
        w.openap_match_mode,w.openap_typecode,w.openap_aircraft,w.openap_drag,w.openap_wrap,
        r.review_ref AS surrogate_review_ref,
        IF(w.fuel_model_code='DISTANCE',NULL,coalesce(p.source_ref,'OPENAP_DIAGNOSTIC')) AS load_prior_ref,
-       coalesce(s.trip_p50,w.trip_fuel_airborne_kg) AS trip_fuel_airborne_kg,
-       coalesce(s.taxi_kg,w.taxi_lto_fuel_kg) AS taxi_lto_fuel_kg,
-       coalesce(s.trip_p10+s.taxi_kg,w.fuel_kg_low) AS fuel_kg_low,
-       coalesce(s.trip_p50+s.taxi_kg,w.fuel_kg_mid) AS fuel_kg_mid,
-       coalesce(s.trip_p90+s.taxi_kg,w.fuel_kg_high) AS fuel_kg_high,
+       -- The scale corrects the airborne fuel. The taxi fuel is the engine's ICAO idle fuel flow times the taxi time and stays as it is,
+       -- except on a sibling model, where it is the sibling's engine and the cited neo ratio applies to it as well.
+       coalesce(s.trip_p50,w.trip_fuel_airborne_kg*coalesce(fc.scale,1.0)) AS trip_fuel_airborne_kg,
+       coalesce(s.taxi_kg,w.taxi_lto_fuel_kg*IF(fc.sibling_model IS NULL,1.0,coalesce(fc.scale,1.0))) AS taxi_lto_fuel_kg,
+       coalesce(s.trip_p10+s.taxi_kg,(w.fuel_kg_low-w.taxi_lto_fuel_kg)*coalesce(fc.scale,1.0)+w.taxi_lto_fuel_kg*IF(fc.sibling_model IS NULL,1.0,coalesce(fc.scale,1.0))) AS fuel_kg_low,
+       coalesce(s.trip_p50+s.taxi_kg,(w.fuel_kg_mid-w.taxi_lto_fuel_kg)*coalesce(fc.scale,1.0)+w.taxi_lto_fuel_kg*IF(fc.sibling_model IS NULL,1.0,coalesce(fc.scale,1.0))) AS fuel_kg_mid,
+       coalesce(s.trip_p90+s.taxi_kg,(w.fuel_kg_high-w.taxi_lto_fuel_kg)*coalesce(fc.scale,1.0)+w.taxi_lto_fuel_kg*IF(fc.sibling_model IS NULL,1.0,coalesce(fc.scale,1.0))) AS fuel_kg_high,
+       IF(w.fuel_model_code='OPENAP' AND fc.scale<>1.0,fc.scale,NULL) AS fuel_scale,
+       IF(fc.doc8643_typecode IS NULL,NULL,fc.comparable) AS fuel_comparable,
+       fc.unc_pct AS fuel_model_unc_pct,
        mass0_converged,is_payload_capped,gap_interpolated_pct,bad_point_pct,tas_source
 FROM work w LEFT JOIN silver_star.dim_load_prior p ON p.doc8643_typecode=w.type
 LEFT JOIN silver_star.openap_surrogate r ON r.doc8643_typecode=w.type AND w.openap_match_mode='SURROGATE'
+LEFT JOIN silver_star.dim_fuel_calibration fc ON fc.doc8643_typecode=w.type
 LEFT JOIN silver_star.fuel_surrogate s
   ON w.fuel_model_code='DISTANCE'  AND w.origin_icao=s.origin_icao AND w.dest_icao=s.dest_icao
   AND w.type=s.doc8643_typecode

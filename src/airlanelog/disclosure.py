@@ -49,7 +49,7 @@ KINDS = (
     Kind(
         "SURROGATE_MODEL",
         "Fuel from a reviewed substitute model",
-        "No model exists for this aircraft type, so a substitute type that the project reviewed was used.",
+        "No sound model exists for this aircraft type, so the model of a reviewed sibling type was used (with a cited ratio where the type is a newer version of it).",
         "fuel_model_class = 'SURROGATE'",
     ),
     Kind(
@@ -121,6 +121,20 @@ KINDS = (
         "scheduled service, so the next broader average was used instead. The flight's load source says which cell was skipped and why.",
         "load_cell_skipped IS TRUE",
     ),
+    Kind(
+        "FUEL_CALIBRATED",
+        "Fuel scaled to published fuel statistics",
+        "The fuel model of this aircraft type was compared with the fuel that US airlines report per flight hour, found too high or too low, and the "
+        "estimate is multiplied by the ratio found (shown in the data of the type). The ratio comes from US operations and is assumed to hold elsewhere.",
+        "fe_fuel_scale IS NOT NULL",
+    ),
+    Kind(
+        "NOT_COMPARABLE",
+        "Fuel model not validated: keep out of comparisons",
+        "The fuel model of this aircraft type could not be validated against published fuel statistics, or is the model of another aircraft. "
+        "The flight counts in totals with a wider uncertainty, and must not be ranked or compared with other types.",
+        "fe_fuel_comparable IS FALSE",
+    ),
 )
 CODES = tuple(k.code for k in KINDS)
 GENERAL_TEXT = (
@@ -187,6 +201,24 @@ def pct_columns(alias: str) -> str:
         f"100.0 * count(*) FILTER (WHERE list_contains({alias}.fill_kinds, '{k.code}')) / count(*) AS pct_fill_{k.code.lower()}"
         for k in KINDS
     )
+
+
+def fuel_models(db, run_id) -> dict:
+    """The type-level corrections of seeds/fuel_models.toml and how many published legs each touched."""
+    rows = db.execute(
+        """SELECT c.doc8643_typecode, c.scale, c.comparable, c.unc_pct, c.sibling_model, c.evidence, count(p.leg_key) AS legs
+           FROM silver_star.dim_fuel_calibration c
+           LEFT JOIN silver_star.v_publishable p ON p.doc8643_typecode = c.doc8643_typecode AND p.calc_run_id = ? AND p.is_default_rule
+           GROUP BY ALL HAVING count(p.leg_key) > 0 ORDER BY 1""",
+        [run_id],
+    ).fetchall()
+    return {
+        "source": "seeds/fuel_models.toml",
+        "types": [
+            {"type": t, "scale": s, "comparable": bool(c), "uncertainty_pct": u, "sibling_model": m, "evidence": e, "legs": n}
+            for t, s, c, u, m, e, n in rows
+        ],
+    }
 
 
 def withheld(db, run_id) -> dict:
@@ -273,6 +305,7 @@ def block(db, run_id) -> dict:
         "legs": legs,
         "withheld": withheld(db, run_id),
         "load_cell_rule": load_cell_rule(db, run_id),
+        "fuel_models": fuel_models(db, run_id),
         "general": list(GENERAL_TEXT),
         "intensity_rules": intensity_text(),
         "uncertainty": {
