@@ -1,7 +1,7 @@
 # Rules for per-leg intensities (grams per tonne-km and per passenger-km) and the plausibility limits that guard export.
 # A leg whose distance is not a transport distance gets no intensity, because the ratio explodes: total fuel includes a
 # fixed take-off, landing and taxi share, and the denominator goes to zero. Totals in kilograms are not affected.
-version = "m8b-1"
+version = "m8b-2"
 
 # Great-circle distance between the first and last airborne position, below which no intensity is shown.
 # Measured on 18 December: from 50 km upward, legs with two observed distinct airports have a median of 1,000 to 2,400 g/tkm, and 53% to 99%
@@ -16,7 +16,12 @@ max_track_to_gcd_ratio = 2.0
 # The gate 8 band, in g per tonne-km. Legs outside it are counted as a warning.
 band_g_per_tkm = [250.0, 2500.0]
 
-# Plausibility limits for export, ten times the top of the gate 8 band for tkm and ten times a short-haul value of about 250 g/pkm for pkm.
-# One leg above a limit blocks the run (gate 8 turns BLOCKING) and the export.
+# Plausibility limits, ten times the top of the gate 8 band for tkm and ten times a short-haul value of about 250 g/pkm for pkm.
+# A leg above a limit is withheld whole from Gold and the static files (every figure of it, because the fuel, the load or the
+# distance behind the implausible ratio cannot be trusted) and is counted in the disclosure block and the audit bundle.
 limit_g_per_tkm = 25000.0
 limit_g_per_pkm = 2500.0
+
+# Gate 8 turns BLOCKING when the legs withheld for being above a limit exceed this share of the legs that would otherwise publish,
+# overall or in any one open region (1 in 1,000), so a small region cannot hide a cluster. In percent.
+max_withheld_share_pct = 0.1

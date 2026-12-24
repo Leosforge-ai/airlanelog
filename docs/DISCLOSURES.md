@@ -65,8 +65,15 @@ when it has no transport distance (rules and numbers in `seeds/intensity.toml`, 
 
 For the first three the transport work (tonne-km, passenger-km) is also empty, so no route or operator total divides by such a flight. For `OBSERVED_SEGMENT_ONLY` the work is kept,
 since the route aggregates already keep partial flights apart from fully observed ones. **The fuel and the kilograms of CO2e of these flights stay in every kilogram total**: they are real fuel
-(or, for a flicker of seconds, a few kilograms of modelled taxi fuel). Gate 8 (`INTENSITY_BAND`) counts only flights that have an intensity: outside 250 to 2,500 g per tonne-km is a warning,
-and a value above 25,000 g per tonne-km or 2,500 g per passenger-km turns the gate BLOCKING. The Gold check (`verify_gold`) refuses to export a view that shows such a value, or an intensity without `intensity_null_reason`.
+(or, for a flicker of seconds, a few kilograms of modelled taxi fuel). Gate 8 (`INTENSITY_BAND`) counts only flights that have an intensity: outside 250 to 2,500 g per tonne-km is a warning.
+
+**Flights withheld for an implausible intensity.** A flight whose per-tonne-km intensity is above 25,000 g or whose per-passenger-km intensity is above 2,500 g (the plausibility limits of `seeds/intensity.toml`, unchanged)
+has a wrong fuel estimate, load or distance, and nobody can say which. It is **withheld whole**: no row of it is in any Gold view, static file or total (not its kilograms either, because a total that contains a flight whose
+intensity is left out would not match the intensities beside it). In Silver every row of the flight carries `withheld_reason = INTENSITY_OVER_LIMIT`, so it can be audited. The disclosure block of every static file has
+`withheld` (`legs_considered`, `legs_withheld`, per region), the audit bundle has the same under `withheld`, and the intensity text says so. These flights are not an `intensity_null_reason`: they are absent, not shown without an intensity.
+The day is **not published** (gate 8 BLOCKING) when the withheld flights are more than 1 in 1,000 (0.1 percent, `max_withheld_share_pct`) of the flights that would otherwise be published, counted overall and in each open region
+separately (the flights in a closed region are not published and not counted), so a small region cannot hide a cluster. Exactly 1 in 1,000 passes. The Gold check (`verify_gold`) refuses to export a view that shows an intensity above a limit,
+an intensity without `intensity_null_reason`, or any flight that was withheld.
 Flickers of the ground flag no longer create same-airport legs, see [METHODOLOGY](METHODOLOGY.md#leg-boundaries-and-ground-flag-flicker). A same-airport leg that remains is a flight (training, air return, diversion back) and carries the quality flag `SAME_AIRPORT` in Silver.
 
 ## Rebuilding and the raw data

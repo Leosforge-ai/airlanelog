@@ -1118,3 +1118,154 @@ def test_the_default_load_fraction_stays_where_no_load_factor_or_payload_prior_e
     assert got[reviewed] == "DEFAULT_LOAD_FRACTION:10000.0" and got[no_lf] == "DEFAULT_LOAD_FRACTION:10000.0"
     kinds = dict(db.execute("SELECT leg_key, list_contains(fill_kinds, 'DEFAULT_MASS') FROM silver_star.v_candidate WHERE factor_sk=? AND alloc_rule_sk=1", [PRIMARY]).fetchall())
     assert kinds[no_lf] is True
+
+
+# --- Legs above a plausibility limit are withheld whole, and the day is blocked above 1 in 1,000 ---
+
+
+def clones(db, build, template, n, region):
+    """n copies of a template leg (legs, fuel rows and region stitching), returned as their keys."""
+    db.execute("CREATE OR REPLACE TEMP TABLE clone_keys AS SELECT uuid() AS k FROM range(?)", [n])
+    db.execute(
+        "INSERT INTO silver_star.fact_flight_leg BY NAME SELECT l.* REPLACE (m.k AS leg_key) FROM silver_star.fact_flight_leg l, clone_keys m WHERE l.leg_key = ?",
+        [template],
+    )
+    db.execute(
+        "INSERT INTO silver_star.fact_leg_fuel_estimate BY NAME SELECT f.* REPLACE (m.k AS leg_key) FROM silver_star.fact_leg_fuel_estimate f, clone_keys m WHERE f.leg_key = ?",
+        [template],
+    )
+    db.execute(
+        "INSERT INTO silver_stg.flight_legs_stitched (leg_key, leg_build_run_id, aircraft_sk, dep_date_utc, dep_ts_utc, flight_purpose, origin_region, dest_region)"
+        " SELECT m.k, ?, 11, '2000-01-01', '2000-01-01 01:00:00+00', 'SCHEDULED_PAX_BELLY', ?, ? FROM clone_keys m",
+        [build, region, region],
+    )
+    return [r[0] for r in db.execute("SELECT k FROM clone_keys").fetchall()]
+
+
+def fleet(db, world, eu, na=0):
+    """A passenger fleet of eu legs in Europe and na in North America, every one with the same normal intensity."""
+    run, build = intensity_world(db, world)
+    keys = {}
+    for region, n, origin, dest in (("EU", eu, 1, 2), ("NA", na, 2, 1)):
+        if n:
+            template = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, gcd=1000.0, origin=origin, dest=dest)
+            db.execute("UPDATE silver_star.fact_flight_leg SET track_dist_km = gcd_km * 1.1 WHERE leg_key = ?", [template])
+            keys[region] = clones(db, build, template, n, region)
+            db.execute("DELETE FROM silver_star.fact_leg_fuel_estimate WHERE leg_key = ?", [template])
+            db.execute("DELETE FROM silver_star.fact_flight_leg WHERE leg_key = ?", [template])
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    return run, build, keys
+
+
+def push_over(db, keys, column="intensity_g_per_pkm", value=2600.0):
+    """Make the given legs implausible: an intensity above a hard limit of seeds/intensity.toml."""
+    db.execute("CREATE OR REPLACE TEMP TABLE over_keys AS SELECT unnest(?::UUID[]) AS k", [keys])
+    db.execute(f"UPDATE silver_star.fact_leg_emissions_allocation SET {column} = ? WHERE leg_key IN (SELECT k FROM over_keys)", [value])
+
+
+def gate8(db, run):
+    return db.execute(
+        "SELECT severity, passed, measured_value, comparison, threshold FROM silver_star.fact_pipeline_qa WHERE calc_run_id = ? AND gate_id = 8", [run]
+    ).fetchone()
+
+
+def test_no_leg_over_a_limit_withholds_nothing(db, world):
+    run, _build, _keys = fleet(db, world, 500)
+    run_qa(db, run)
+    assert gate8(db, run)[:2] == ("WARNING", True)
+    assert db.execute("SELECT count(*) FROM silver_star.v_candidate WHERE withheld_reason IS NOT NULL").fetchone() == (0,)
+    assert db.execute("SELECT region, legs, withheld_legs FROM control.withheld_summary WHERE calc_run_id = ? ORDER BY region NULLS FIRST", [run]).fetchall() == [
+        (None, 500, 0), ("EU", 500, 0)]
+
+
+def test_one_leg_in_thirty_thousand_passes_the_gate_and_is_counted(db, world):
+    run, _build, keys = fleet(db, world, 30_000)
+    push_over(db, [keys["EU"][0]], "intensity_g_per_tkm", 30000.0)
+    run_qa(db, run)  # one in 30,000 is below 1 in 1,000: no BLOCKING gate
+    assert gate8(db, run)[:2] == ("WARNING", True)
+    assert db.execute("SELECT legs, withheld_legs FROM control.withheld_summary WHERE calc_run_id = ? AND region IS NULL", [run]).fetchone() == (30_000, 1)
+
+
+def test_a_withheld_leg_is_absent_from_every_gold_figure_and_counted_in_the_disclosure(db, world, tmp_path):
+    import json as js
+
+    from airlanelog import disclosure, publish
+
+    run, _build, keys = fleet(db, world, 3000)
+    over = keys["EU"][0]
+    push_over(db, [over], "intensity_g_per_tkm", 30000.0)
+    run_qa(db, run)
+    publish.approve(db, run, "TICKET-1")
+    # Every row of the leg carries the reason, the leg is in no Gold view and no Gold figure sums it.
+    assert db.execute("SELECT DISTINCT withheld_reason FROM silver_star.v_candidate WHERE leg_key = ?", [over]).fetchall() == [("INTENSITY_OVER_LIMIT",)]
+    for view in ("mart_leg_emissions_current", "mart_leg_flags_current", "mart_iso14083_disclosure", "mart_audit_lineage_export", "v_agent_iata_current", "v_agent_icao_cmp"):
+        assert db.execute(f"SELECT count(*) FROM gold.{view} WHERE leg_key = ?", [over]).fetchone() == (0,), view
+    assert db.execute("SELECT count(*) FROM gold.mart_leg_emissions_current").fetchone() == (2999,)
+    (per_leg,) = db.execute(
+        "SELECT wtw_no_rf_kg FROM silver_star.v_candidate WHERE is_primary AND is_default_rule AND leg_key = ?", [keys["EU"][1]]
+    ).fetchone()
+    (route_total,) = db.execute("SELECT sum(coalesce(wtw_full_leg_kg, 0) + coalesce(wtw_observed_segment_only_kg, 0)) FROM gold.mart_emissions_by_route_day").fetchone()
+    assert abs(float(route_total) - 2999 * float(per_leg)) < 1e-3 * 2999
+    assert disclosure.verify_gold(db) == []
+    # The disclosure block, the static files and the audit bundle give the count.
+    block = disclosure.block(db, run)
+    assert block["withheld"]["legs_withheld"] == 1 and block["withheld"]["legs_considered"] == 3000
+    assert block["withheld"]["regions"] == [{"region": "EU", "legs_considered": 3000, "legs_withheld": 1}]
+    assert any("withheld" in line for line in block["intensity_rules"])
+    exported = publish.export_gold(db, tmp_path, run)
+    publish.build_static(db, tmp_path, run)
+    publish.build_audit(db, tmp_path, run, exported)
+    bundle = js.loads((tmp_path / "audit" / str(run) / "audit_bundle.json").read_text())
+    assert bundle["withheld"]["legs_withheld"] == 1 and bundle["withheld"]["reason"] == "INTENSITY_OVER_LIMIT"
+    summary = js.loads(next((tmp_path / "static").glob("*/run-*/summary.json")).read_text())
+    assert summary["disclosure"]["withheld"]["legs_withheld"] == 1
+
+
+@pytest.mark.parametrize("n_over, blocked", [(1, False), (2, True)])
+def test_more_than_one_in_a_thousand_blocks_the_day(db, world, n_over, blocked):
+    # Exactly 1 in 1,000 passes; 2 in 1,000 is more than that.
+    run, _build, keys = fleet(db, world, 1000)
+    push_over(db, keys["EU"][:n_over])
+    if blocked:
+        with pytest.raises(BlockingQAError, match="INTENSITY_BAND"):
+            run_qa(db, run)
+        severity, passed, value, op, limit = gate8(db, run)
+        assert (severity, passed, op, limit) == ("BLOCKING", False, "<=", 0.1) and abs(value - 0.2) < 1e-9
+        assert db.execute("SELECT run_status FROM silver_star.dim_run_manifest WHERE run_id = ?", [run]).fetchone() == ("QA_FAILED",)
+    else:
+        run_qa(db, run)
+        assert gate8(db, run)[:2] == ("WARNING", True)
+
+
+def test_a_cluster_in_a_small_open_region_blocks_the_day_although_the_total_share_is_small(db, world):
+    run, _build, keys = fleet(db, world, 5000, na=100)
+    push_over(db, keys["NA"][:1])  # 1 in 5,100 overall, 1 in 100 in North America
+    with pytest.raises(BlockingQAError, match="INTENSITY_BAND"):
+        run_qa(db, run)
+    assert db.execute("SELECT region, legs, withheld_legs FROM control.withheld_summary WHERE calc_run_id = ? ORDER BY region NULLS FIRST", [run]).fetchall() == [
+        (None, 5100, 1), ("EU", 5000, 0), ("NA", 100, 1)]
+    severity, passed, value, _op, _limit = gate8(db, run)
+    assert (severity, passed) == ("BLOCKING", False) and abs(value - 1.0) < 1e-9
+
+
+def test_a_closed_region_does_not_count_and_does_not_publish(db, world):
+    run, _build, keys = fleet(db, world, 1000, na=20)
+    # Make every North American leg unknown (no origin airport), so that the region closes at the 15 percent line.
+    db.execute("UPDATE silver_star.fact_flight_leg SET origin_airport_sk = -1, origin_source = NULL, origin_airport_inferred_sk = NULL WHERE leg_key IN (SELECT unnest(?::UUID[]))", [keys["NA"]])
+    push_over(db, keys["NA"][:5])
+    run_qa(db, run)  # the five legs are in a closed region and not in the pool
+    assert db.execute("SELECT legs, withheld_legs FROM control.withheld_summary WHERE calc_run_id = ? AND region IS NULL", [run]).fetchone() == (1000, 0)
+
+
+def test_verify_gold_catches_a_withheld_leg_that_reaches_a_gold_view(db, world, tmp_path):
+    from airlanelog import disclosure, publish
+
+    run, _build, keys = fleet(db, world, 3000)
+    push_over(db, keys["EU"][:1])
+    run_qa(db, run)
+    publish.approve(db, run, "TICKET-1")
+    assert disclosure.verify_gold(db) == []
+    db.execute("CREATE VIEW gold.mart_leak AS SELECT leg_key, calc_run_id FROM silver_star.v_candidate WHERE withheld_reason IS NOT NULL AND is_default_rule AND is_primary")
+    assert any("mart_leak: 1 legs withheld for an intensity above a plausibility limit" in p for p in disclosure.verify_gold(db))
+    with pytest.raises(Exception, match="mart_leak"):
+        disclosure.assert_gold_flags(db)

@@ -69,14 +69,21 @@ WITH run AS (
            100.0 * count(*) FILTER (WHERE mass0_converged IS NOT TRUE OR is_payload_capped IS NOT FALSE)
            / nullif(count(*), 0), '<', 5 FROM fuel WHERE fuel_model_code = 'OPENAP'
     UNION ALL
-    -- Legs without an intensity (see intensity_null_reason) are not counted. A value outside the band is a warning;
-    -- a value above the plausibility limits makes the gate BLOCKING and the measured value counts those legs.
+    -- A leg above a plausibility limit is withheld from Gold whole (candidates.withheld_reason) and counted. The gate is BLOCKING when
+    -- the withheld legs are more than 1 in 1,000 (seeds/intensity.toml, max_withheld_share_pct) of the legs that would otherwise publish,
+    -- overall or in any one open region; the integer test withheld * 100000 > legs * milli-percent avoids a float boundary.
+    -- Otherwise the gate only warns, and counts the legs outside the band (withheld legs and legs without an intensity are not counted).
     SELECT 8, 'INTENSITY_BAND',
-           IF(count(DISTINCT leg_key) FILTER (WHERE intensity_g_per_tkm > __LIMIT_TKM__ OR intensity_g_per_pkm > __LIMIT_PKM__) > 0, 'BLOCKING', 'WARNING'),
-           IF(count(DISTINCT leg_key) FILTER (WHERE intensity_g_per_tkm > __LIMIT_TKM__ OR intensity_g_per_pkm > __LIMIT_PKM__) > 0,
-              count(DISTINCT leg_key) FILTER (WHERE intensity_g_per_tkm > __LIMIT_TKM__ OR intensity_g_per_pkm > __LIMIT_PKM__),
-              count(DISTINCT leg_key) FILTER (WHERE intensity_g_per_tkm IS NOT NULL AND intensity_g_per_tkm NOT BETWEEN __BAND_LO__ AND __BAND_HI__)),
-           '=', 0 FROM candidates WHERE is_primary AND is_default_rule
+           IF(w.blocked, 'BLOCKING', 'WARNING'),
+           IF(w.blocked, w.worst_pct, b.band_legs),
+           IF(w.blocked, '<=', '='),
+           IF(w.blocked, __MAX_WITHHELD_PCT__, 0)
+    FROM (SELECT coalesce(bool_or(withheld_legs * 100000 > legs * __MAX_WITHHELD_MILLI_PCT__), FALSE) AS blocked,
+                 coalesce(max(100.0 * withheld_legs / nullif(legs, 0)), 0) AS worst_pct
+          FROM control.withheld_summary WHERE calc_run_id = $run_id) w,
+         (SELECT count(DISTINCT leg_key) FILTER (WHERE withheld_reason IS NULL AND intensity_g_per_tkm IS NOT NULL
+                                                  AND intensity_g_per_tkm NOT BETWEEN __BAND_LO__ AND __BAND_HI__) AS band_legs
+          FROM candidates WHERE is_primary AND is_default_rule) b
     UNION ALL
     SELECT 9, 'DAY_COVERAGE_HOURS', 'WARNING', coverage_hours_present, '=', 24 FROM source
     UNION ALL

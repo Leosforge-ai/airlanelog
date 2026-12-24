@@ -21,7 +21,13 @@ def apply_schema(db: duckdb.DuckDBPyConnection) -> None:
     from . import disclosure, uncertainty
 
     views = (SQL / "02_views.sql").read_text()
-    views = views.replace("__FILL_KINDS__", disclosure.fill_kinds_sql()).replace("__PCT_FILL_p__", disclosure.pct_columns("p")).replace("__BAND_COLUMNS__", uncertainty.band_columns())
+    from .emissions import intensity_rules
+
+    rules = intensity_rules()
+    views = (
+        views.replace("__FILL_KINDS__", disclosure.fill_kinds_sql()).replace("__PCT_FILL_p__", disclosure.pct_columns("p")).replace("__BAND_COLUMNS__", uncertainty.band_columns())
+        .replace("__LIMIT_TKM__", repr(float(rules["limit_g_per_tkm"]))).replace("__LIMIT_PKM__", repr(float(rules["limit_g_per_pkm"])))
+    )
     db.execute(views)
 
 
@@ -73,6 +79,8 @@ def gates_sql() -> str:
         .replace("__BAND_HI__", repr(float(hi)))
         .replace("__LIMIT_TKM__", repr(float(rules["limit_g_per_tkm"])))
         .replace("__LIMIT_PKM__", repr(float(rules["limit_g_per_pkm"])))
+        .replace("__MAX_WITHHELD_MILLI_PCT__", str(round(float(rules["max_withheld_share_pct"]) * 1000)))
+        .replace("__MAX_WITHHELD_PCT__", repr(float(rules["max_withheld_share_pct"])))
     )
 
 
