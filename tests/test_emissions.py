@@ -1386,6 +1386,22 @@ def test_seats_and_the_country_average_are_not_skipped_for_being_thin(db, world)
     assert cell_row(db, domestic)[:2] == (0.82, "COUNTRY") and cell_row(db, domestic)[3] is None
 
 
+def test_a_reviewed_prior_and_the_class_default_are_never_set_aside(db, world):
+    from airlanelog import loadpriors
+
+    run, _build, key = cell_world(db, world)
+    # a reviewed per-type prior counts one "departure" and a low load factor, and still wins: an owner reviewed it
+    db.execute("INSERT INTO silver_star.dim_allocation_load_prior VALUES ('PAX1', 0.25, 0, NULL, 'REVIEWED-TEST', FALSE)")
+    loadpriors.resolve(db, run)
+    assert cell_row(db, key)[:2] == (0.25, "REVIEWED_TYPE") and cell_row(db, key)[3] is None
+    # without it and without the carrier and type, the class default with 10 departures is used, not skipped for being thin
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior_v2 WHERE grain = 'CARRIER_TYPE'")
+    db.execute("DELETE FROM silver_star.fact_leg_load_prior")
+    loadpriors.resolve(db, run)
+    assert cell_row(db, key)[:2] == (0.71, "CLASS_DISTANCE_DEFAULT") and cell_row(db, key)[3] is None
+
+
 def test_the_skipped_cell_reaches_the_allocation_the_disclosure_and_gold(db, world, tmp_path):
     from airlanelog import disclosure, publish
 

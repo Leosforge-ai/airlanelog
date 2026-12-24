@@ -54,9 +54,9 @@ FROM lp_leg g JOIN lp_prior p ON p.measure = 'SEATS' AND p.grain = 'CLASS_DISTAN
 CREATE TEMP TABLE lp_cand AS
 SELECT g.leg_key, p.measure, p.grain, p.value, p.n_departures, p.source_code, p.is_observed, p.rank,
        coalesce(strftime(p.ref_period_start, '%Y-%m') || '..' || strftime(p.ref_period_end, '%Y-%m'), 'reviewed') AS period,
-       CASE WHEN p.measure IN ('PAX_LF', 'BELLY_KG', 'FREIGHTER_KG') AND p.rank BETWEEN 10 AND 40
+       CASE WHEN p.measure IN ('PAX_LF', 'BELLY_KG', 'FREIGHTER_KG') AND p.grain IN ('CARRIER_ROUTE_TYPE', 'ROUTE', 'CARRIER_TYPE')
                  AND p.n_departures < __THIN_DEPARTURES__ THEN 'THIN'
-            WHEN p.measure = 'PAX_LF' AND p.rank BETWEEN 10 AND 40 AND p.value < __IMPLAUSIBLE_PAX_LF__
+            WHEN p.measure = 'PAX_LF' AND p.grain IN ('CARRIER_ROUTE_TYPE', 'ROUTE', 'CARRIER_TYPE') AND p.value < __IMPLAUSIBLE_PAX_LF__
                  AND p.n_departures < __LOW_LF_MIN_DEPARTURES__ THEN 'IMPLAUSIBLE_LOW'
        END AS skip_reason
 FROM lp_leg g JOIN lp_prior p ON

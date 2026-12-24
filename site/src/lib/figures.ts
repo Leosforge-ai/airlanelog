@@ -10,8 +10,8 @@ export const FUEL_KINDS = [
   'INFERRED_AIRPORT', 'PARTIAL_TRACK', 'SYNONYM_MODEL', 'SURROGATE_MODEL', 'DISTANCE_FALLBACK', 'INTERPOLATED_GAP',
   'REPAIRED_POINTS', 'GROUND_SPEED_AS_AIRSPEED', 'DEFAULT_MASS', 'UNCONVERGED_OR_CAPPED', 'MODELLED_LOAD',
 ] as const
-/** Per-passenger and per-tonne figures also depend on seats and the loads that are averages. */
-export const INTENSITY_KINDS = [...FUEL_KINDS, 'ASSUMED_SEATS', 'DEFAULT_LOAD'] as const
+/** Per-passenger and per-tonne figures also depend on seats, the loads that are averages and the load cells set aside for a broader one. */
+export const INTENSITY_KINDS = [...FUEL_KINDS, 'ASSUMED_SEATS', 'DEFAULT_LOAD', 'LOAD_CELL_SKIPPED'] as const
 
 export interface FigureSpec {
   title: string
