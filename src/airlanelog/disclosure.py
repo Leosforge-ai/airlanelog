@@ -114,6 +114,13 @@ KINDS = (
         "Where a passenger load factor exists for the flight, the fuel estimate also uses it as the payload, so the fuel depends on this assumption.",
         "load_basis = 'PRIOR'",
     ),
+    Kind(
+        "LOAD_CELL_SKIPPED",
+        "A narrower load figure was set aside",
+        "The load figure for this operator and route came from too few flights, or its passenger load factor was implausibly low for "
+        "scheduled service, so the next broader average was used instead. The flight's load source says which cell was skipped and why.",
+        "load_cell_skipped IS TRUE",
+    ),
 )
 CODES = tuple(k.code for k in KINDS)
 GENERAL_TEXT = (
@@ -203,6 +210,20 @@ def withheld(db, run_id) -> dict:
     }
 
 
+def load_cell_rule(db, run_id) -> dict:
+    """The rule that sets aside thin or implausible load cells, and how many legs of the run it moved to a broader layer."""
+    from .loadpriors import cell_rule
+
+    rows = db.execute(
+        """SELECT lp.cell_skipped_reason, count(*) FROM silver_star.fact_leg_load_prior lp
+           WHERE lp.calc_run_id = ? AND lp.cell_skipped_reason IS NOT NULL
+             AND lp.leg_key IN (SELECT leg_key FROM silver_star.v_publishable WHERE calc_run_id = ? AND is_default_rule)
+           GROUP BY 1 ORDER BY 1""",
+        [run_id, run_id],
+    ).fetchall()
+    return {**cell_rule(), "legs_with_skipped_cell": sum(n for _, n in rows), "by_reason": {r: n for r, n in rows}}
+
+
 def block(db, run_id) -> dict:
     """The disclosure block of a run: plain text and the share of published legs per kind."""
     rows = dict(
@@ -251,6 +272,7 @@ def block(db, run_id) -> dict:
         "source_notes": notes,
         "legs": legs,
         "withheld": withheld(db, run_id),
+        "load_cell_rule": load_cell_rule(db, run_id),
         "general": list(GENERAL_TEXT),
         "intensity_rules": intensity_text(),
         "uncertainty": {

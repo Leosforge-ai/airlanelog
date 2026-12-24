@@ -46,26 +46,49 @@ SELECT g.leg_key, p.value AS class_seats, p.n_departures AS class_seats_n,
 FROM lp_leg g JOIN lp_prior p ON p.measure = 'SEATS' AND p.grain = 'CLASS_DISTANCE_DEFAULT'
  AND p.body_class = g.body_class AND p.distance_band = g.band AND NOT g.is_freighter;
 
--- One best prior per leg and measure. A leg's own measure applies: passengers and belly only to passenger legs.
+-- Every matching prior per leg and measure, narrowest layer first, with the reason a cell must not be used. The load cells of the sampled
+-- layers (carrier x route x type, route, carrier x type; the national country average counts no departures) are skipped when they are too thin (fewer departures than
+-- __THIN_DEPARTURES__) or, for the passenger load factor, implausibly low (under __IMPLAUSIBLE_PAX_LF__ unless the cell has at least
+-- __LOW_LF_MIN_DEPARTURES__ departures behind it). Reviewed per-type priors, the country average, the class defaults and the DESNZ haul average are never
+-- skipped, so a leg always ends on a prior. Seats are physical figures and are not skipped (seeds/load_sources.toml, [cell_rule]).
+CREATE TEMP TABLE lp_cand AS
+SELECT g.leg_key, p.measure, p.grain, p.value, p.n_departures, p.source_code, p.is_observed, p.rank,
+       coalesce(strftime(p.ref_period_start, '%Y-%m') || '..' || strftime(p.ref_period_end, '%Y-%m'), 'reviewed') AS period,
+       CASE WHEN p.measure IN ('PAX_LF', 'BELLY_KG', 'FREIGHTER_KG') AND p.rank BETWEEN 10 AND 40
+                 AND p.n_departures < __THIN_DEPARTURES__ THEN 'THIN'
+            WHEN p.measure = 'PAX_LF' AND p.rank BETWEEN 10 AND 40 AND p.value < __IMPLAUSIBLE_PAX_LF__
+                 AND p.n_departures < __LOW_LF_MIN_DEPARTURES__ THEN 'IMPLAUSIBLE_LOW'
+       END AS skip_reason
+FROM lp_leg g JOIN lp_prior p ON
+     (p.measure IN ('PAX_LF', 'SEATS', 'BELLY_KG') AND NOT g.is_freighter OR p.measure = 'FREIGHTER_KG' AND g.is_freighter)
+ AND NOT (p.measure = 'SEATS' AND p.grain = 'CLASS_DISTANCE_DEFAULT')
+ AND CASE p.grain
+       WHEN 'REVIEWED_TYPE' THEN p.doc8643_typecode = g.type
+       WHEN 'CARRIER_ROUTE_TYPE' THEN p.operator_icao = g.operator_icao AND p.airport_a = g.apt_lo
+            AND p.airport_b = g.apt_hi AND p.doc8643_typecode = g.type
+       WHEN 'ROUTE' THEN p.airport_a = g.apt_lo AND p.airport_b = g.apt_hi
+       WHEN 'CARRIER_TYPE' THEN p.operator_icao = g.operator_icao AND p.doc8643_typecode = g.type
+       WHEN 'COUNTRY' THEN p.country_iso2 = g.domestic_country
+       WHEN 'TYPE_ALL_CARRIERS' THEN p.doc8643_typecode = g.type
+       WHEN 'CLASS_DISTANCE_DEFAULT' THEN p.body_class = g.body_class AND p.distance_band = g.band
+       WHEN 'DESNZ_HAUL' THEN p.distance_band = g.haul END;
+
+-- One best usable prior per leg and measure (first match in layer order, then the larger sample), and every narrower cell that was
+-- skipped on the way to it, with the reason.
 CREATE TEMP TABLE lp_best AS
 SELECT * EXCLUDE (rn) FROM (
-    SELECT g.leg_key, p.measure, p.grain, p.value, p.n_departures, p.source_code, p.is_observed,
-           coalesce(strftime(p.ref_period_start, '%Y-%m') || '..' || strftime(p.ref_period_end, '%Y-%m'), 'reviewed') AS period,
-           row_number() OVER (PARTITION BY g.leg_key, p.measure ORDER BY p.rank, p.n_departures DESC, p.source_code) AS rn
-    FROM lp_leg g JOIN lp_prior p ON
-         (p.measure IN ('PAX_LF', 'SEATS', 'BELLY_KG') AND NOT g.is_freighter OR p.measure = 'FREIGHTER_KG' AND g.is_freighter)
-     AND NOT (p.measure = 'SEATS' AND p.grain = 'CLASS_DISTANCE_DEFAULT')
-     AND CASE p.grain
-           WHEN 'REVIEWED_TYPE' THEN p.doc8643_typecode = g.type
-           WHEN 'CARRIER_ROUTE_TYPE' THEN p.operator_icao = g.operator_icao AND p.airport_a = g.apt_lo
-                AND p.airport_b = g.apt_hi AND p.doc8643_typecode = g.type
-           WHEN 'ROUTE' THEN p.airport_a = g.apt_lo AND p.airport_b = g.apt_hi
-           WHEN 'CARRIER_TYPE' THEN p.operator_icao = g.operator_icao AND p.doc8643_typecode = g.type
-           WHEN 'COUNTRY' THEN p.country_iso2 = g.domestic_country
-           WHEN 'TYPE_ALL_CARRIERS' THEN p.doc8643_typecode = g.type
-           WHEN 'CLASS_DISTANCE_DEFAULT' THEN p.body_class = g.body_class AND p.distance_band = g.band
-           WHEN 'DESNZ_HAUL' THEN p.distance_band = g.haul END
+    SELECT leg_key, measure, grain, value, n_departures, source_code, is_observed, period, rank,
+           row_number() OVER (PARTITION BY leg_key, measure ORDER BY rank, n_departures DESC, source_code) AS rn
+    FROM lp_cand WHERE skip_reason IS NULL
 ) WHERE rn = 1;
+
+CREATE TEMP TABLE lp_skipped AS
+SELECT c.leg_key, array_to_string(list_sort(list_distinct(list(c.skip_reason))), '+') AS reason,
+       array_to_string(list(c.measure || ' ' || c.grain || ' ' || c.skip_reason || ' (' || round(c.n_departures)::BIGINT::VARCHAR || ' departures, '
+                       || round(c.value, 3)::VARCHAR || ')' ORDER BY c.measure, c.rank), '; ') AS note
+FROM lp_cand c LEFT JOIN lp_best b ON b.leg_key = c.leg_key AND b.measure = c.measure
+WHERE c.skip_reason IS NOT NULL AND c.rank < coalesce(b.rank, 1000)
+GROUP BY c.leg_key;
 
 INSERT INTO silver_star.fact_leg_load_prior BY NAME
 WITH pivoted AS (
@@ -108,5 +131,6 @@ SELECT p.leg_key, $run AS calc_run_id, p.pax_lf, p.pax_lf_grain, p.pax_lf_source
            [p.pax_lf_source, p.belly_source, p.freighter_source, p.seats_source], lambda s: s IS NOT NULL))), '+') AS load_source,
        array_to_string(list_sort(list_distinct(list_filter(
            [p.pax_lf_period, p.belly_period, p.freighter_period], lambda s: s IS NOT NULL AND s <> 'reviewed'))), '; ') AS load_ref_period,
-       coalesce(least(p.pax_lf_n, p.belly_n), p.pax_lf_n, p.freighter_n) AS load_sample_departures
-FROM pivoted p JOIN lp_leg g USING (leg_key) LEFT JOIN lp_seat_class sc USING (leg_key);
+       coalesce(least(p.pax_lf_n, p.belly_n), p.pax_lf_n, p.freighter_n) AS load_sample_departures,
+       sk.reason AS cell_skipped_reason, sk.note AS cell_skipped_note
+FROM pivoted p JOIN lp_leg g USING (leg_key) LEFT JOIN lp_seat_class sc USING (leg_key) LEFT JOIN lp_skipped sk USING (leg_key);

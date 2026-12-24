@@ -358,6 +358,10 @@ CREATE TABLE IF NOT EXISTS silver_star.fact_leg_load_prior (
     seat_basis VARCHAR, load_grain VARCHAR, load_source VARCHAR, load_ref_period VARCHAR, load_sample_departures DOUBLE,
     PRIMARY KEY (leg_key, calc_run_id)
 );
+-- A narrower load cell skipped because it was too thin or implausibly low (seeds/load_sources.toml, [cell_rule]): why, and which cell.
+ALTER TABLE silver_star.fact_leg_load_prior ADD COLUMN IF NOT EXISTS cell_skipped_reason VARCHAR;
+ALTER TABLE silver_star.fact_leg_load_prior ADD COLUMN IF NOT EXISTS cell_skipped_note VARCHAR;
+ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS load_cell_skipped BOOLEAN DEFAULT FALSE;
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS load_grain VARCHAR;
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS load_source VARCHAR;
 ALTER TABLE silver_star.fact_leg_emissions_allocation ADD COLUMN IF NOT EXISTS load_ref_period VARCHAR;

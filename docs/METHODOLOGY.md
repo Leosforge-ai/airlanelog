@@ -374,6 +374,53 @@ SHA-256 in the run manifest and the audit bundle, resolves one prior per leg and
   measured on T-100 itself (leave-the-cell-out, month-to-month spread inside a cell as a proxy for flight-to-flight variation). The errors are 68th percentiles of absolute differences and independence is an assumption.
 - **What this does not do.** It does not validate the priors against the flights themselves. A cell is an average over a carrier's flights on a route in 12 months, and any single flight can differ by far more than the percentile shown.
 
+### Load cells set aside (thin or implausible)
+
+A T-100 or Eurostat cell is an average over a carrier's (or route's) departures in a window. With few departures the average is noisy, and a cell that is mostly ferry or positioning flights is not what a scheduled
+flight carries. On 19 December one E175 (SkyWest, Minneapolis to Detroit, 845 km) took a carrier, route and type cell with 22 departures and a load factor of 5.8% (4 of 75 passengers) and came out at 2,544 g per passenger-km, over the limit.
+The resolver now sets such a cell aside and uses the next broader layer, and the leg records the skipped cell: `fact_leg_load_prior.cell_skipped_reason` and `cell_skipped_note` (Silver), the flag `LOAD_CELL_SKIPPED`
+and a note in `load_source` (Gold), the thresholds and the count in the disclosure block and the audit bundle (`load_cell_rule`).
+
+**The rule** (`seeds/load_sources.toml`, `[cell_rule]`; layers carrier x route x type, route and carrier x type; reviewed priors, the national average, the class defaults and the DESNZ average are never set aside):
+a cell is **thin** if it has fewer than **50** departures (passenger load factor, belly cargo and freighter payload), and **implausible** if its passenger load factor is under **30%** and it has fewer than **200** departures behind it.
+
+**Evidence** (T-100 October 2025 to September 2026, 22,219 raw carrier x route x aircraft-code cells with 20 or more departures and a load factor from 5% to 100% (16,471 of them have a mapped carrier and type and are in the priors file); halves = odd and even months):
+
+| Departures in the cell | Cells | Median difference of the two halves (load factor) | Cells whose halves differ by more than 0.2 |
+| --- | ---: | ---: | ---: |
+| 20 to 29 | 1,656 | 0.061 | 8.7% |
+| 30 to 49 | 2,238 | 0.049 | 4.4% |
+| 50 to 99 | 3,146 | 0.039 | 1.7% |
+| 100 to 199 | 3,571 | 0.028 | 0.4% |
+| 200 and more | 11,608 | 0.016 | 0.1% |
+
+The noise falls steadily, with no cliff. From 50 departures fewer than 2% of cells swing by more than 0.2, and going to 100 would move twice as many flights for a gain from 1.7% to 0.4%. For belly cargo even 200 departures leave a median
+difference of 17% between the halves and the cell stays noisy at every size (cargo is a small share of the mass split), so only thinness is judged. Freighter payload halves differ by 10% to 13% below 50 departures and 4% to 7% from 50.
+Of 713 cells under 30% load factor, 617 are stable (both halves under 30%): these are not noise. On average 24% of the departures of the low cells with 50 or more departures are non-scheduled service (51% for the thin ones, against 1.2% over all cells). Among them are small-market routes
+such as Alaska Airlines from Adak to Anchorage (PADK to PANC) and from Cordova to Yakutat (PACV to PAYA, 593 departures at 23%). Cells with 200 or more departures are therefore kept whatever their load factor. The Eurostat route layer has no cell under 50 flights and only nine under 40% (the lowest 12.5% on 1,453 flights), so the rule
+does not touch it in practice. The Canadian national average has no departure count and is not judged.
+
+**Effect on 19 to 22 December** (scratch copies of the workspaces, the same fuel and allocation code, the open regions EU, NA and OC, flights with both airports observed for the medians):
+
+| Rule (thin / low load factor) | Flights moved to a broader layer, 19 / 20 / 21 / 22 Dec | Flights over a hard limit | Flights over 1,000 g/pkm | Highest g/pkm |
+| --- | --- | --- | --- | --- |
+| None | 0 / 0 / 0 / 0 | 1 / 0 / 0 / 0 | 6 / 2 / 5 / 8 | 2,544 / 1,788 / 1,273 / 1,621 |
+| Under 50 or under 30% (the reviewer's suggestion) | 547 / 411 / 406 / 400 | 0 | 1 / 0 / 0 / 1 | 1,062 / 589 / 610 / 1,041 |
+| **Under 50, or under 30% with under 200 (chosen)** | **542 / 407 / 403 / 396** | **0** | **1 / 0 / 0 / 1** | **1,062 / 589 / 610 / 1,041** |
+| Under 50 only | 540 / 404 / 399 / 395 | 0 | 1 / 0 / 0 / 2 | 1,062 / 968 / 896 / 1,074 |
+| Under 30% only | 11 / 9 / 10 / 9 | 0 | 3 / 1 / 3 / 3 | 1,222 / 1,039 / 1,258 / 1,069 |
+| Under 100, or under 30% with under 200 | 1,200 / 1,032 / 978 / 946 | 0 | 1 / 0 / 0 / 0 | 1,062 / 589 / 610 / 954 |
+| Under 30, or under 20% with under 100 | 216 / 130 / 146 / 131 | 0 | 3 / 1 / 2 / 2 | 1,222 / 1,039 / 1,241 / 1,069 |
+
+The chosen rule moves 1.4% to 1.8% of the flights of the open regions (mostly thin cells) and keeps the three to five flights a day that the reviewer's rule would also move although their cells have 200 or more departures behind a low figure. It removes the 19 December outlier (the flight now takes the
+SkyWest E175 carrier and type load factor of 77.7%, 58 passengers, about 175 g per passenger-km, where its 658 peers of the same type on 700 to 1,000 km have a median of 180). **Totals barely move**: well-to-wake changes on 19 December by +17 t of 490,692 t on fully observed legs
+(0.004%) and +29 t of 99,924 t on partial legs (0.03%), the medians by 0.1 g per passenger-km at most, because the fuel is nearly independent of the load factor and the load only splits it between passengers and cargo. What changes is the per-passenger figure of the flights moved. The 99th percentile
+of g per passenger-km is unchanged (about 310 to 320).
+
+**Why the build still drops cells under 5%.** The builder (`loadpriors.build_t100`, `min_departures` and `min_pax_lf` in the seed) leaves out cells with fewer than 20 departures or under 5% load factor when it writes the priors file: that is "not passenger service" (cargo carriers with a cabin, ferry and charter legs),
+decided once for the file, and those cells cannot be shown on a leg. The rule above works per leg at resolution and shows what it skipped. The two do not overlap (the 5% floor removed 22 cells, every cell the rule judges is in the file); folding the 5% floor into the rule would change the pinned file
+and its digest (recorded in every published run), so it stays a separate build-time floor until the file is rebuilt for another reason.
+
 ### Intensity of a single leg (M8a review)
 
 A leg intensity needs a transport distance. Legs with the same origin and destination, under 50 km, with a track over twice the straight line, or with an unobserved airport have none (`intensity_null_reason`),
