@@ -165,6 +165,7 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32, rout
             "UPDATE silver_star.dim_run_manifest SET route_table_sha256=? WHERE run_id=?",
             [route_digest, run],
         )
+    fuel.load_calibration(db)
     params = {
         "run": run,
         "build": build_id,

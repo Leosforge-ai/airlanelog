@@ -1,0 +1,286 @@
+# Type-level corrections of the OpenAP fuel model, from a comparison with US Form 41 fuel statistics (R0b, 2026-12-24).
+# Measured in docs/METHODOLOGY.md ("Fuel model against published fuel statistics"). A correction is a SCALE on the whole fuel estimate
+# of the type (trip, taxi, low, mid and high) and, where a type's own OpenAP model is the problem, a SIBLING model that replaces it.
+# Nothing here is tuned until a figure looks right: every number is a documented ratio against the yardstick below, and every type that
+# could not be validated or corrected is flagged not comparable (kept out of comparisons and rankings, still in the totals, wider uncertainty).
+version = "r0b-1"
+
+# Yardstick. U.S. DOT, Bureau of Transportation Statistics, Form 41 Schedule P-5.2 (large certificated carriers, TranStats table FMK,
+# https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FMK) and Schedule P-5.1 (large and medium regional carriers, table FMJ,
+# gnoyr_VQ=FMJ), fields AIR_FUELS_ISSUED (Z9210, fuel issued in gallons, revenue and non-revenue flights) and TOTAL_AIR_HOURS (Z6500, hours from wheels
+# up to wheels down), per carrier and aircraft type, 2025 quarter 4 to 2026 quarter 3, downloaded 2026-12-24 (US government work, public domain).
+# The model's fuel per airborne hour of the same carriers' flights on 18 to 22 December 2026 was compared type by type. Fuel issued also contains
+# ground fuel, positioning and training flights and tankering, so it is larger than fuel burned in flight. That share is taken from the
+# reference types below, per carrier, and cancels out of every type factor (a factor is the type's ratio relative to the carrier's reference types;
+# "the model against the yardstick" in the notes is the inverse of the factor).
+[yardstick]
+source = "BTS Form 41 Schedule P-5.2 and P-5.1, TranStats tables FMK and FMJ, 2025Q4-2026Q3"
+window = "2025Q4-2026Q3"
+fuel_density_lb_per_gal = 6.7
+# Reference types: their OpenAP models have their own fitted fuel-flow curve and drag polar and were found within +-8% of the
+# yardstick, carrier by carrier (A321 0.92 to 0.95, A319 1.02 to 1.08, A320 0.94 to 1.05, B737 0.98 to 1.07, B738 0.99 to 1.03, B739 0.98 to 1.01), after the common share of non-flight fuel (median BTS / model over the reference types of eight carriers).
+reference_types = ["A319", "A320", "A321", "B737", "B738", "B739"]
+reference_ratio = 1.07
+# A type is only judged when two or more carriers fly it; a single carrier cannot separate type from carrier. Tolerance of the test per type, percent.
+test_tolerance_pct = 12.0
+
+# --- Types with a sibling model and a cited ratio -------------------------------------------------------------------------------------------
+# The A320 family neos: OpenAP's own A21N model uses its generic fuel-flow curve scaled by the take-off fuel flow of the engine and the A20N drag
+# polar, which credits the geared turbofan with a static advantage far above its cruise advantage and makes an A321neo burn 40% less than an A321.
+# The sibling's own fitted model is used instead, times the neo to ceo ratio that the yardstick gives for the same carrier (A21N against A321
+# fuel per airborne hour: American 0.845, Delta 0.818, JetBlue 0.862; Airbus quotes 15 to 20 percent, a marketing figure not used as evidence).
+[[type]]
+code = "A21N"
+model = "A321"
+scale = 0.84
+comparable = true
+unc_pct = 12.0
+evidence = "A21N 1,300,190 h, 6 carriers (AAL, ASA, DAL, FFT, JBU, UAL); relative bias of the unmodified model 1.27 (carriers 1.10 to 1.34, leave-one-carrier-out 0.035); same-carrier A21N/A321 fuel per hour 0.82 to 0.86"
+
+# A320neo and A319neo: same engine technology and the same flaw, but no carrier gives a clean yardstick (F9 files its A320 family lines inconsistently:
+# A320neo 4,667 kg/h and A321ceo 1,507 kg/h; its fleet total of 2,654 kg/h against 1,940 kg/h modelled confirms the shortfall). The A21N ratio is borrowed: not validated.
+[[type]]
+code = "A20N"
+model = "A320"
+scale = 0.84
+comparable = false
+unc_pct = 15.0
+evidence = "no clean yardstick; ratio borrowed from A21N; F9 fleet total 2,654 kg/h (BTS) against 1,940 kg/h (model before the correction)"
+
+[[type]]
+code = "A19N"
+model = "A319"
+scale = 0.84
+comparable = false
+unc_pct = 15.0
+evidence = "no yardstick; ratio borrowed from A21N"
+
+# --- Types whose own model is too high, scaled by the measured ratio ------------------------------------------------------------------------------
+# The same generic curve scaled by the take-off fuel flow overstates large old engines. Two or more carriers, factors agree within +-15 percent.
+[[type]]
+code = "B772"
+scale = 0.68
+comparable = true
+unc_pct = 8.0
+evidence = "B772 536,330 h, 3 carriers (AAL, GTI, UAL); model before the correction 1.46 times the yardstick (relative bias 0.68, carriers 0.64 to 0.71, leave-one-out 0.039)"
+
+[[type]]
+code = "B77W"
+scale = 0.72
+comparable = true
+unc_pct = 8.0
+evidence = "B77W 183,470 h, 2 carriers (AAL, UAL); relative bias 0.72, carriers 0.68 to 0.77, leave-one-out 0.048"
+
+[[type]]
+code = "B77L"
+scale = 0.72
+comparable = false
+unc_pct = 15.0
+evidence = "uses the B77W model; the B77W ratio is applied, no yardstick for the freighter"
+
+[[type]]
+code = "B752"
+scale = 0.80
+comparable = true
+unc_pct = 8.0
+evidence = "B752 346,490 h, 2 carriers (DAL, UAL); relative bias 0.80, carriers 0.78 to 0.84, leave-one-out 0.036"
+
+[[type]]
+code = "B763"
+scale = 0.85
+comparable = true
+unc_pct = 9.0
+evidence = "B763 312,470 h, 3 carriers (DAL, GTI, UAL); relative bias 0.85, carriers 0.78 to 0.90, leave-one-out 0.042"
+
+[[type]]
+code = "B789"
+scale = 0.84
+comparable = true
+unc_pct = 11.0
+evidence = "B789 418,720 h, 3 carriers (AAL, ASA, UAL); relative bias 0.84, carriers 0.76 to 0.88, leave-one-out 0.073"
+
+# --- Types that could not be validated or corrected soundly: not comparable, no scaling, wider uncertainty -----------------------------------------
+# One carrier only (type cannot be told from carrier), or the model is another aircraft's.
+[[type]]
+code = "B744"
+comparable = false
+unc_pct = 30.0
+evidence = "one carrier (GTI, 163,460 h): model 1.38 times the yardstick; not corrected, a single carrier cannot separate type from carrier"
+
+[[type]]
+code = "B748"
+comparable = false
+unc_pct = 30.0
+evidence = "one carrier (GTI, 78,850 h): model 1.36 times the yardstick; not corrected"
+
+[[type]]
+code = "A359"
+comparable = false
+unc_pct = 30.0
+evidence = "one carrier (DAL, 189,040 h): model 1.33 times the yardstick; not corrected"
+
+[[type]]
+code = "A333"
+comparable = false
+unc_pct = 20.0
+evidence = "one usable carrier (DAL; ASA's line of 1,518 kg/h is a quarter of DAL's and implausible, probably a part-period filing): model 0.90 of the yardstick after the reference share; not corrected"
+
+[[type]]
+code = "CRJ9"
+comparable = false
+unc_pct = 30.0
+evidence = "one carrier (SKW): model 0.80 of the yardstick; the model uses the E75L drag polar; not corrected"
+
+[[type]]
+code = "CRJ2"
+comparable = false
+unc_pct = 50.0
+evidence = "one carrier (SKW): model 0.65 of the yardstick; the model is an E145 airframe with the E75L drag polar; not corrected"
+
+[[type]]
+code = "E290"
+comparable = false
+unc_pct = 30.0
+evidence = "an E190-E2 (geared turbofan) on the E190 model (CF34-10E5): the same flaw as the A320 family neos, no yardstick"
+
+[[type]]
+code = "AT72"
+comparable = false
+unc_pct = 50.0
+evidence = "a turboprop on an E145 jet model"
+
+[[type]]
+code = "AT75"
+comparable = false
+unc_pct = 50.0
+evidence = "a turboprop on an E145 jet model"
+
+[[type]]
+code = "AT76"
+comparable = false
+unc_pct = 50.0
+evidence = "a turboprop on an E145 jet model"
+
+[[type]]
+code = "MD11"
+comparable = false
+unc_pct = 40.0
+evidence = "a three-engine freighter on the B773 model"
+
+[[type]]
+code = "SU95"
+comparable = false
+unc_pct = 40.0
+evidence = "a Superjet on the E170 model"
+
+[[type]]
+code = "A306"
+comparable = false
+unc_pct = 30.0
+evidence = "an A300-600 on the A332 model"
+
+[[type]]
+code = "A310"
+comparable = false
+unc_pct = 30.0
+evidence = "an A310 on the A319 model"
+
+[[type]]
+code = "B762"
+comparable = false
+unc_pct = 30.0
+evidence = "a 767-200 on the B763 model with the B752 drag polar"
+
+[[type]]
+code = "B733"
+comparable = false
+unc_pct = 30.0
+evidence = "a 737-300 on the B734 model"
+
+[[type]]
+code = "B735"
+comparable = false
+unc_pct = 30.0
+evidence = "a 737-500 on the B734 model"
+
+# --- The yardstick per type for the tests -----------------------------------------------------------------------------------------------------
+# Fuel per airborne hour that US carriers report for the type (all carriers with at least 3,000 hours, hours-weighted), the median stage length of the
+# type's flights on 18 to 22 December, and whether the type is corrected here. tests/test_fuel_models.py runs the production fuel solver on a standard
+# flight of that length, applies the seed's scale and requires the model divided by the reference ratio to agree with the yardstick within the tolerance;
+# for a corrected type it also requires that the unscaled OpenAP model does NOT (the defect this seed removes).
+[[check]]
+code = "A21N"
+yardstick_kg_per_hour = 2568
+stage_km = 1725
+carriers = "AAL, ASA, DAL, FFT, JBU, UAL"
+corrected = true
+
+[[check]]
+code = "B772"
+yardstick_kg_per_hour = 6986
+stage_km = 6410
+carriers = "AAL, GTI, UAL"
+corrected = true
+
+[[check]]
+code = "B77W"
+yardstick_kg_per_hour = 8168
+stage_km = 6035
+carriers = "AAL, UAL"
+corrected = true
+
+[[check]]
+code = "B752"
+yardstick_kg_per_hour = 3573
+stage_km = 1129
+carriers = "DAL, UAL"
+corrected = true
+
+[[check]]
+code = "B763"
+yardstick_kg_per_hour = 4888
+stage_km = 1515
+carriers = "DAL, GTI, UAL"
+corrected = true
+
+[[check]]
+code = "B789"
+yardstick_kg_per_hour = 5501
+stage_km = 6678
+carriers = "AAL, ASA, UAL"
+corrected = true
+
+[[check]]
+code = "B738"
+yardstick_kg_per_hour = 2773
+stage_km = 1330
+carriers = "AAL, ASA, DAL, SCX, SWA, UAL"
+corrected = false
+
+[[check]]
+code = "B739"
+yardstick_kg_per_hour = 2794
+stage_km = 1552
+carriers = "ASA, DAL, UAL"
+corrected = false
+
+[[check]]
+code = "A321"
+yardstick_kg_per_hour = 3277
+stage_km = 1581
+carriers = "AAL, DAL, JBU"
+corrected = false
+
+[[check]]
+code = "B38M"
+yardstick_kg_per_hour = 2325
+stage_km = 1453
+carriers = "AAL, AAY, ASA, SWA, UAL"
+corrected = false
+
+[[check]]
+code = "B39M"
+yardstick_kg_per_hour = 2266
+stage_km = 2060
+carriers = "ASA, UAL"
+corrected = false

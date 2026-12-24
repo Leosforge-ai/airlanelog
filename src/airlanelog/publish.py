@@ -171,7 +171,7 @@ def attribution(db, run: UUID) -> list[dict]:
     route, glec, priors = db.execute(
         "SELECT route_table_sha256, glec_source_sha256, load_priors_sha256 FROM silver_star.dim_run_manifest WHERE run_id=?", [run]
     ).fetchone()
-    used = {"route_table": route is not None, "glec": glec is not None, "load_priors": priors is not None}
+    used = {"route_table": route is not None, "glec": glec is not None, "load_priors": priors is not None, "fuel_models": True}
     return [
         {k: s[k] for k in ("id", "licence", "text")}
         for s in data["sources"]
@@ -320,6 +320,7 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
         "warnings": list(warnings or []),
         "withheld": disclosure.withheld(db, run),
         "load_cell_rule": disclosure.load_cell_rule(db, run),
+        "fuel_models": disclosure.fuel_models(db, run),
         "row_counts": counts,
         "exports": exported["files"],
         "attribution": attribution(db, run),

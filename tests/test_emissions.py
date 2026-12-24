@@ -747,7 +747,7 @@ def test_static_files_and_gold_sidecars_carry_the_disclosure_block(db, world, tm
 def test_the_sql_conditions_and_the_registry_cover_the_same_kinds():
     from airlanelog import disclosure
 
-    assert len(set(disclosure.CODES)) == len(disclosure.CODES) == 14
+    assert len(set(disclosure.CODES)) == len(disclosure.CODES) == 16
     sql = disclosure.fill_kinds_sql()
     assert all(f"'{c}'" in sql for c in disclosure.CODES)
 
@@ -1429,3 +1429,39 @@ def test_the_cell_rule_is_validated(db, world):
     for bad in ({"thin_departures": 0}, {"implausible_pax_lf": 1.5}, {"low_lf_min_departures": 1}):
         with pytest.raises(ValueError, match="invalid load cell rule"):
             loadpriors.cell_rule(bad)
+
+
+# --- R0b: calibrated and not comparable fuel models reach the flags, the uncertainty and the disclosure ---
+
+
+def test_a_scaled_type_and_a_not_comparable_type_are_flagged_widened_and_listed(db, world, tmp_path):
+    from airlanelog import disclosure, publish
+
+    run, build = world
+    plain = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
+    scaled = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
+    unsure = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
+    for key in (plain, scaled, unsure):
+        stitch(db, build, key, "EU", "EU")
+    db.execute("INSERT INTO silver_star.dim_fuel_calibration VALUES ('PAX1', 0.68, TRUE, 8.0, NULL, 'test evidence')")
+    db.execute("UPDATE silver_star.fact_leg_fuel_estimate SET fuel_scale = 0.68, fuel_comparable = TRUE, fuel_model_unc_pct = 8.0 WHERE leg_key = ?", [scaled])
+    db.execute("UPDATE silver_star.fact_leg_fuel_estimate SET fuel_comparable = FALSE, fuel_model_unc_pct = 30.0 WHERE leg_key = ?", [unsure])
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    run_qa(db, run)
+    publish.approve(db, run, "TICKET-1")
+    got = {
+        k: db.execute("SELECT fill_kinds, fuel_rel_uncertainty_pct, fuel_quality_grade FROM gold.mart_leg_emissions_current WHERE leg_key = ?", [k]).fetchone()
+        for k in (plain, scaled, unsure)
+    }
+    assert "FUEL_CALIBRATED" in got[scaled][0] and "NOT_COMPARABLE" not in got[scaled][0]
+    assert "NOT_COMPARABLE" in got[unsure][0] and "FUEL_CALIBRATED" not in got[unsure][0]
+    assert "FUEL_CALIBRATED" not in got[plain][0] and "NOT_COMPARABLE" not in got[plain][0]
+    # The yardstick spread is added to the band as an independent error, honestly wider, never narrower.
+    assert got[unsure][1] > got[scaled][1] > got[plain][1]
+    assert got[unsure][1] >= 30.0
+    assert all(g[2] in ("B", "C", "D") for g in (got[scaled], got[unsure]))
+    block = disclosure.block(db, run)
+    assert {k["code"]: k["legs"] for k in block["kinds"]}["FUEL_CALIBRATED"] == 1
+    assert {k["code"]: k["legs"] for k in block["kinds"]}["NOT_COMPARABLE"] == 1
+    assert block["fuel_models"]["types"][0]["type"] == "PAX1" and block["fuel_models"]["types"][0]["legs"] == 3
+    assert disclosure.verify_gold(db) == []

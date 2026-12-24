@@ -57,6 +57,12 @@ licence = "US government work (public domain)"
 text = "Source: U.S. Department of Transportation, Bureau of Transportation Statistics, T-100 Segment (All Carriers), October 2025 to September 2026. Passenger load factors, seats and cargo per departure are derived from it."
 
 [[sources]]
+id = "BTS_FORM41"
+when = "fuel_models"
+licence = "US government work (public domain)"
+text = "Source: U.S. Department of Transportation, Bureau of Transportation Statistics, Form 41 Schedules P-5.1 and P-5.2 (aircraft fuel issued and airborne hours by carrier and aircraft type), 2025 quarter 4 to 2026 quarter 3. Compared with the fuel model to find and scale types it gets wrong (seeds/fuel_models.toml)."
+
+[[sources]]
 id = "Eurostat"
 when = "load_priors"
 licence = "CC BY 4.0"

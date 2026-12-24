@@ -304,7 +304,7 @@ def test_airborne_continuity(typ, flight, alt, hours, degrees, expected):
 
 def test_component_lineage_and_reviewed_substitute(tmp_path):
     root = tmp_path / "local"
-    codes = ["A320", "A20N", "A21N", "B38M", "A359", "E75L", "AT72", "A339", "A35K"]
+    codes = ["A320", "A20N", "A21N", "B38M", "A359", "E75L", "AT72", "A339", "A35K", "A321", "B772"]
     start = trace()["timestamp"] - 7200
     rows = [
         [
@@ -336,25 +336,26 @@ def test_component_lineage_and_reviewed_substitute(tmp_path):
             code: cols
             for code, *cols in db.execute("""SELECT a.doc8643_typecode,
             f.openap_match_mode,f.openap_typecode,f.openap_aircraft,f.openap_drag,f.openap_wrap,
-            f.fuel_kg_mid,f.is_fallback,f.surrogate_review_ref
+            f.fuel_kg_mid,f.is_fallback,f.surrogate_review_ref,f.fuel_scale,f.fuel_comparable,f.fuel_model_unc_pct
             FROM silver_star.fact_leg_fuel_estimate f
             JOIN silver_star.fact_flight_leg USING(leg_key)
             JOIN silver_star.dim_aircraft_scd2 a USING(aircraft_version_sk)""").fetchall()
         }
         assert result["A320"][:5] == ["EXACT", "A320", "A320", "A320", "A320"]
-        for code in codes[1:7]:
-            mode, selected, *_, kg, fallback, ref = result[code]
-            assert (
-                mode == "SYNONYM"
-                and selected == code
-                and kg > 0
-                and not fallback
-                and ref is None
-            )
-        assert result["A21N"][2:5] == ["A21N", "A20N", "A320"]
+        for code in ("B38M", "A359", "E75L", "AT72"):
+            mode, selected, *_, kg, fallback, ref, scale, _comparable, unc = result[code]
+            assert mode == "SYNONYM" and selected == code and kg > 0 and not fallback and ref is None and scale is None
+        # R0b: a type whose own OpenAP model was found unsound runs on its reviewed sibling's model times the cited scale (seeds/fuel_models.toml).
+        for code, sibling in (("A21N", "A321"), ("A20N", "A320")):
+            mode, selected, properties, *_, kg, fallback, ref, scale, _comparable, unc = result[code]
+            assert (mode, selected, properties) == ("SURROGATE", sibling, sibling) and not fallback and scale == 0.84 and unc > 0
+        assert result["A21N"][-3:] == [0.84, True, 12.0] and result["A20N"][-3:] == [0.84, False, 15.0]
+        assert result["A21N"][5] == pytest.approx(0.84 * result["A321"][5], rel=1e-9)  # the same flight on the same model, scaled
+        assert result["A320"][5] > 0 and result["A320"][-3:] == [None, None, None]
+        assert result["B772"][-3] == 0.68 and result["B772"][-2:] == [True, 8.0] and result["A359"][-2:] == [False, 30.0]
         assert result["AT72"][2:5] == ["E145", "E75L", "E190"]
         assert result["A339"][:2] == ["SURROGATE", "A333"]
-        assert result["A339"][-2:] == [True, "SYNTHETIC"]
+        assert result["A339"][6:8] == [True, "SYNTHETIC"]
         assert (
             db.execute("""SELECT count(*) FROM silver_star.fact_leg_fuel_estimate f
             JOIN silver_star.dim_fuel_model m USING(model_sk,fuel_model_code)

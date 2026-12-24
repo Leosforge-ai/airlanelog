@@ -13,6 +13,37 @@ DEFAULT_LOAD_FRACTION = 0.8
 
 
 @lru_cache
+def fuel_rules() -> dict:
+    """The type-level corrections of seeds/fuel_models.toml by type code (a sibling model, a scale, the comparable flag, the uncertainty)."""
+    import tomllib
+    from importlib.resources import files
+
+    data = tomllib.loads(files("airlanelog").joinpath("seeds", "fuel_models.toml").read_text())
+    rules = {}
+    for row in data["type"]:
+        scale = float(row.get("scale", 1.0))
+        if row["code"] in rules or not (0.3 <= scale <= 1.5) or not row.get("evidence") or float(row["unc_pct"]) <= 0:
+            raise ValueError(f"invalid fuel model rule for {row['code']}")
+        if row.get("model") and not row.get("scale"):
+            raise ValueError(f"a sibling model needs its cited scale: {row['code']}")
+        rules[row["code"]] = {**row, "scale": scale}
+    return rules
+
+
+def load_calibration(db) -> int:
+    """Install seeds/fuel_models.toml as silver_star.dim_fuel_calibration of this workspace. Returns the number of types."""
+    db.execute("DELETE FROM silver_star.dim_fuel_calibration")
+    db.executemany(
+        "INSERT INTO silver_star.dim_fuel_calibration VALUES (?, ?, ?, ?, ?, ?)",
+        [
+            (code, r["scale"], bool(r["comparable"]), float(r["unc_pct"]), r.get("model"), r["evidence"])
+            for code, r in sorted(fuel_rules().items())
+        ],
+    )
+    return len(fuel_rules())
+
+
+@lru_cache
 def model(code):
     """Resolve the actual components in the pinned OpenAP 2.6.2 API.
 
@@ -42,11 +73,14 @@ def model(code):
     return flow, target["Aircraft"], target["Drag polar"], flow.wrap.ac.upper()
 
 
-def solve_with_lineage(code, substitute, values, taxi, payload, reserve):
-    """Use a reviewed substitute only after OpenAP's own resolution fails."""
+def solve_with_lineage(code, substitute, values, taxi, payload, reserve, force=False):
+    """Use a reviewed substitute only after OpenAP's own resolution fails, or instead of OpenAP's own model when ``force`` is set.
+
+    ``force`` is the sibling model of seeds/fuel_models.toml for a type whose own OpenAP model was found unsound against published fuel statistics.
+    """
     selected = code
     resolved = model(code)
-    if resolved is None and substitute:
+    if substitute and (resolved is None or force):
         selected = substitute
         resolved = model(selected)
         if resolved is None:
@@ -294,11 +328,12 @@ def estimate(frame, legs, pool, priors, substitutes):
         lineage, solved = pool.submit(
             solve_with_lineage,
             code,
-            substitutes.get(code),
+            fuel_rules().get(code, {}).get("model") or substitutes.get(code),
             values[:, valid],
             meta["taxi_s"].to_numpy()[~bad],
             payload,
             reserve,
+            bool(fuel_rules().get(code, {}).get("model")),
         ).result()
         if solved is not None:
             result = np.full((6, len(groups)), np.nan)
@@ -336,7 +371,7 @@ def estimate(frame, legs, pool, priors, substitutes):
                     (
                         g,
                         "OPENAP",
-                        lineage[0] == "SURROGATE",
+                        lineage[0] == "SURROGATE" and not fuel_rules().get(code, {}).get("model"),
                         None,
                         mid,
                         taxi,
