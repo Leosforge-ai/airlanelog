@@ -154,7 +154,17 @@ def intensity_text() -> list[str]:
             "and OBSERVED_SEGMENT_ONLY (an airport of the flight was not observed)."
         ),
         "Such a flight keeps its fuel and emissions in every total in kilograms. It adds nothing to a per-passenger-km or per-tonne-km total.",
-        f"A value above {r['limit_g_per_tkm']:g} g per tonne-km or {r['limit_g_per_pkm']:g} g per passenger-km stops the release.",
+        (
+            f"A flight whose per-passenger or per-tonne figure is above {r['limit_g_per_pkm']:g} g per passenger-km or {r['limit_g_per_tkm']:g} g per tonne-km "
+            "is not plausible: its fuel, its load or its distance is wrong. It is withheld whole (intensity_null_reason does not apply, the flight is "
+            "simply absent), so no figure of it is published and every total and intensity covers the same flights. "
+            "The number withheld is given under withheld."
+        ),
+        (
+            f"If more than {r['max_withheld_share_pct']:g} percent of the flights that would otherwise be published (1 in 1,000) are withheld in this way, "
+            f"the day is not published. The same share applies to each open region alone once at least {r['min_withheld_legs_region']} of its flights are withheld, "
+            "so that a group of such flights cannot hide in a small region while one or two flights do not stop a day."
+        ),
     ]
 
 
@@ -170,6 +180,27 @@ def pct_columns(alias: str) -> str:
         f"100.0 * count(*) FILTER (WHERE list_contains({alias}.fill_kinds, '{k.code}')) / count(*) AS pct_fill_{k.code.lower()}"
         for k in KINDS
     )
+
+
+def withheld(db, run_id) -> dict:
+    """Legs left out of Gold for an intensity above a plausibility limit: overall and per region, as counted by gate 8."""
+    from .emissions import intensity_rules
+
+    r = intensity_rules()
+    rows = db.execute(
+        "SELECT region, legs, withheld_legs FROM control.withheld_summary WHERE calc_run_id = ? ORDER BY region NULLS FIRST", [run_id]
+    ).fetchall()
+    overall = next((x for x in rows if x[0] is None), (None, 0, 0))
+    return {
+        "reason": "INTENSITY_OVER_LIMIT",
+        "limit_g_per_tkm": r["limit_g_per_tkm"],
+        "limit_g_per_pkm": r["limit_g_per_pkm"],
+        "max_share_pct": r["max_withheld_share_pct"],
+        "min_legs_region": r["min_withheld_legs_region"],
+        "legs_considered": overall[1],
+        "legs_withheld": overall[2],
+        "regions": [{"region": x[0], "legs_considered": x[1], "legs_withheld": x[2]} for x in rows if x[0] is not None],
+    }
 
 
 def block(db, run_id) -> dict:
@@ -219,6 +250,7 @@ def block(db, run_id) -> dict:
         "sources": sources,
         "source_notes": notes,
         "legs": legs,
+        "withheld": withheld(db, run_id),
         "general": list(GENERAL_TEXT),
         "intensity_rules": intensity_text(),
         "uncertainty": {
@@ -288,6 +320,8 @@ def verify_gold(db) -> list[str]:
         if any(c.startswith("intensity_") for c in cols):
             need("intensity shown", ("load_basis", "intensity_null_reason") if leg_level else ("pct_fill_modelled_load",))
             problems.extend(_extreme_intensities(db, view, cols))
+        if leg_level and "calc_run_id" in cols:
+            problems.extend(_withheld_legs(db, view))
         if cols & {"wtw_low_kg", "wtw_high_kg", "wtw_full_leg_low_kg", "wtw_full_leg_high_kg", "fuel_rel_uncertainty_pct"}:
             need("uncertainty shown", ("fuel_quality_grade",) if leg_level else ("pct_grade_a", "pct_grade_b", "pct_grade_c", "pct_grade_d"))
     return problems
@@ -305,6 +339,15 @@ def _extreme_intensities(db, view: str, cols: set[str]) -> list[str]:
         if n:
             problems.append(f"gold.{view}: {n} rows with {col} above {limit:g} or negative")
     return problems
+
+
+def _withheld_legs(db, view: str) -> list[str]:
+    """No Gold view may carry a leg that was withheld for an intensity above a plausibility limit, with or without a figure."""
+    (n,) = db.execute(
+        f"SELECT count(*) FROM gold.{view} g WHERE EXISTS (SELECT 1 FROM silver_star.v_candidate c"
+        " WHERE c.calc_run_id = g.calc_run_id AND c.leg_key = g.leg_key AND c.withheld_reason IS NOT NULL)"
+    ).fetchone()
+    return [f"gold.{view}: {n} legs withheld for an intensity above a plausibility limit"] if n else []
 
 
 def assert_gold_flags(db) -> None:

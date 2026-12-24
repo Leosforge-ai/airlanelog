@@ -21,7 +21,10 @@ SELECT a.*, m.leg_build_run_id, m.primary_factor_sk, m.approved_disclosure_sk,
        fe.is_payload_capped AS fe_is_payload_capped, fe.load_prior_ref AS fe_payload_prior_ref,
        fe.fuel_kg_low AS fe_fuel_kg_low, coalesce(fl.fuel_kg_mid, fe.fuel_kg_mid) AS fe_fuel_kg_mid, fe.fuel_kg_high AS fe_fuel_kg_high,
        fl.load_fraction AS fuel_load_fraction, coalesce(fl.load_source, 'DEFAULT_LOAD_FRACTION') AS fuel_load_source,
-       d.disclosure_sk IS NOT NULL AS disclosure_found, d.disclosure_value
+       d.disclosure_sk IS NOT NULL AS disclosure_found, d.disclosure_value,
+       -- A leg whose primary intensity is above a plausibility limit (seeds/intensity.toml) under either allocation method in Gold is withheld whole:
+       -- every row of it carries the reason and v_publishable leaves it out, so the totals and the intensities cover the same legs.
+       IF(ol.leg_key IS NOT NULL, 'INTENSITY_OVER_LIMIT', NULL) AS withheld_reason
 FROM silver_star.fact_leg_emissions_allocation a
 LEFT JOIN silver_star.dim_run_manifest m ON m.run_id = a.calc_run_id
 LEFT JOIN silver_star.fact_flight_leg l
@@ -33,7 +36,18 @@ LEFT JOIN silver_star.dim_factor_set f USING (factor_sk)
 LEFT JOIN silver_star.dim_disclosure d USING (disclosure_sk)
 LEFT JOIN silver_star.fact_leg_fuel_estimate fe
   ON fe.leg_key = a.leg_key AND fe.calc_run_id = a.calc_run_id AND fe.fuel_model_code = a.fuel_model_code
-LEFT JOIN silver_star.fact_leg_fuel_load fl ON fl.leg_key = a.leg_key AND fl.calc_run_id = a.calc_run_id;
+LEFT JOIN silver_star.fact_leg_fuel_load fl ON fl.leg_key = a.leg_key AND fl.calc_run_id = a.calc_run_id
+LEFT JOIN (
+    SELECT x.leg_key, x.calc_run_id
+    FROM silver_star.fact_leg_emissions_allocation x
+    JOIN silver_star.dim_run_manifest xm ON xm.run_id = x.calc_run_id
+    JOIN silver_star.fact_flight_leg xl ON xl.leg_key = x.leg_key AND xl.leg_build_run_id = xm.leg_build_run_id
+    JOIN silver_star.dim_allocation_rule xr ON xr.alloc_rule_sk = x.alloc_rule_sk
+    WHERE x.factor_sk = xm.primary_factor_sk AND x.is_normative
+      AND xr.rule_code IN (CASE WHEN xl.flight_purpose = 'DEDICATED_FREIGHTER' THEN 'FREIGHTER_100' ELSE 'IATA_EQUAL_MASS' END, 'ICAO_PLUS_50KG_SEAT')
+      AND (x.intensity_g_per_tkm > __LIMIT_TKM__ OR x.intensity_g_per_pkm > __LIMIT_PKM__)
+    GROUP BY x.leg_key, x.calc_run_id
+) ol ON ol.leg_key = a.leg_key AND ol.calc_run_id = a.calc_run_id;
 
 -- Each kind of filled-in value as a flag (see airlanelog.disclosure, the only list).
 CREATE OR REPLACE VIEW silver_star.v_candidate_flagged AS
@@ -113,6 +127,22 @@ SELECT g.*, 100.0 * unknown_observed / legs AS pct_observed,
              / legs <= p.threshold_pct AS passed
 FROM g CROSS JOIN policy p;
 
+-- Legs withheld for an intensity above a plausibility limit, against the legs that would otherwise publish (eligible, primary,
+-- default rule, in an open region, or in any region when none is open, as for gate 2). One row per region and one overall row (region NULL).
+CREATE OR REPLACE VIEW control.withheld_summary AS
+WITH legs AS (
+    SELECT c.calc_run_id, c.leg_key, lr.region, c.withheld_reason IS NOT NULL AS withheld, coalesce(g.passed, FALSE) AS region_open
+    FROM silver_star.v_candidate c
+    JOIN control.leg_region lr ON lr.calc_run_id = c.calc_run_id AND lr.leg_key = c.leg_key
+    LEFT JOIN control.region_gate_calc g ON g.calc_run_id = c.calc_run_id AND g.region = lr.region
+    WHERE c.eligible AND c.is_primary AND c.is_default_rule
+), scoped AS (
+    SELECT *, bool_or(region_open) OVER (PARTITION BY calc_run_id) AS any_open FROM legs
+)
+SELECT calc_run_id, region, count(DISTINCT leg_key) AS legs, count(DISTINCT leg_key) FILTER (WHERE withheld) AS withheld_legs
+FROM scoped WHERE region_open OR NOT any_open
+GROUP BY GROUPING SETS ((calc_run_id, region), (calc_run_id));
+
 CREATE OR REPLACE VIEW silver_star.v_publishable AS
 SELECT c.leg_key, c.aircraft_sk, c.calc_run_id, c.dep_ts_utc,
        c.origin_airport_sk, c.dest_airport_sk, c.wtw_no_rf_kg,
@@ -134,7 +164,7 @@ JOIN (
     GROUP BY calc_run_id
     HAVING count(*) = 14 AND bool_and(passed OR severity = 'WARNING')
 ) checked USING (calc_run_id)
-WHERE c.run_status = 'APPROVED' AND c.eligible AND c.is_primary AND c.fuel_scenario = 'mid'
+WHERE c.run_status = 'APPROVED' AND c.eligible AND c.is_primary AND c.fuel_scenario = 'mid' AND c.withheld_reason IS NULL
   AND c.is_disaggregation_verified IS TRUE
   AND EXISTS (SELECT 1 FROM control.leg_region lr
               JOIN silver_star.fact_region_gate g ON g.calc_run_id = lr.calc_run_id AND g.region = lr.region AND g.passed

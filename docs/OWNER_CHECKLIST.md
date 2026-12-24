@@ -79,7 +79,7 @@ is unverified, so UK short and long-haul freighter legs receive no fallback row.
 
 1. **Crosswalk evidence**: the 60 BTS rows now carry the traffic behind them. Confirm the two evidence-based mappings: code 699 to A321 (BTS label says A321neo XLR, the traffic is the ceo) and code 748 to E295 (only Porter, 132 seats, so the E195-E2). The first-generation E195 and the MD83 and MD88 have no T-100 cell.
 2. **Same-airport legs**: confirm the leg-builder rules that replaced the 541 same-airport legs of 18 December (ground-flag debounce of 60 s, a flight must climb 1,000 ft over its airport, a same-airport flight needs 60 s in the air; `tracks.py`, METHODOLOGY). What remains of 233 are real flights of 1 to 5 minutes or longer.
-3. **Intensity rules and limits**: confirm 50 km, a track of twice the straight line, and the export limits of 25,000 g/tkm and 2,500 g/pkm (`seeds/intensity.toml`). Gate 8 now blocks above the limits.
+3. **Intensity rules and limits**: confirm 50 km, a track of twice the straight line, and the export limits of 25,000 g/tkm and 2,500 g/pkm (`seeds/intensity.toml`). A leg above a limit is withheld whole and counted; the day is blocked only above 1 in 1,000 (owner decision of 2026-12-24, branch feat/gate8-outlier-withhold, see below).
 4. **Seat uncertainty outside the US**: the type average is measured against foreign operators that fly to the US only (14.7%). European short-haul cabins are not measured.
 
 ## The public site (feat/site)
@@ -116,3 +116,7 @@ WantedBy=timers.target
 
 Run `make purge` by hand first and check the list. A published run needs no positions or Bronze, but a day that is still waiting for approval keeps both until its neighbours are verified or the limit passes.
 
+## Withheld legs and the outlier rule (feat/gate8-outlier-withhold, 2026-12-24)
+
+1. **The rule as built**: a leg above 25,000 g/tkm or 2,500 g/pkm is withheld whole (no figure of it anywhere in Gold or the static files, kilograms included, so totals and intensities cover the same legs) and counted in the disclosure block and the audit bundle. The day is blocked when more than 0.1 percent (1 in 1,000) of the legs that would otherwise publish are withheld, overall or in any open region. A single open region counts only once it has at least 3 withheld legs (`min_withheld_legs_region` in `seeds/intensity.toml`): one or two legs in a small region (Oceania has 400 to 900 a day) never block a day, three or more above 0.1 percent of one region do, so a cluster cannot hide there. The regional part and the minimum of 3 were added in review and are not in your wording. A leg is withheld when its intensity is above a limit under either allocation method shown in Gold. Confirm.
+2. **Low-count load cells**: the 845 km leg of 19 December (SkyWest E175, Minneapolis to Detroit) got 4 passengers of 75 from a T-100 route cell with 22 departures and a load factor of 5.8 percent, against 77.7 percent for the same carrier and type overall; the fuel (2,241 kg, peers 2,369 kg) is normal. 31 of 16,471 passenger cells with 20 or more departures are under 20 percent. Decide whether such cells should be skipped for the layer behind them (not changed here).

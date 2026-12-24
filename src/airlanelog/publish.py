@@ -318,6 +318,7 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
             [run],
         ),
         "warnings": list(warnings or []),
+        "withheld": disclosure.withheld(db, run),
         "row_counts": counts,
         "exports": exported["files"],
         "attribution": attribution(db, run),
