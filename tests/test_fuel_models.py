@@ -50,9 +50,11 @@ def fuel_per_hour(pool, code, distance_km, corrected):
     _, solved = pool.submit(
         fuel.solve_with_lineage, code, rule.get("model") if rule else None, values, np.array([1200.0]), None, 0.0, bool(rule and rule.get("model"))
     ).result()
-    _, mid, _, taxi, converged, _ = solved[:, 0]
+    _, mid, _, _taxi, converged, _ = solved[:, 0]
     assert converged
-    return (mid + taxi) * (rule["scale"] if rule else 1.0) / (values[1].sum() / 3600)
+    # Airborne fuel per airborne hour, as the factors were derived (the non-flight share of fuel issued, taxi included, is in the reference ratio);
+    # as in 04_legs.sql the scale corrects the airborne fuel. The solver's mid estimate includes no taxi.
+    return mid * (rule["scale"] if rule else 1.0) / (values[1].sum() / 3600)
 
 
 def test_the_seed_is_complete_and_every_correction_is_cited():
@@ -100,3 +102,23 @@ def test_the_sibling_model_is_the_aircraft_the_seed_names(pool):
         rule = fuel.fuel_rules()[code]
         lineage, _ = pool.submit(fuel.solve_with_lineage, code, rule["model"], values, np.array([1200.0]), None, 0.0, True).result()
         assert lineage[:2] == ("SURROGATE", rule["model"])
+
+
+# Independent checks (review of R0b). The per-type test above compares a factor with the very number it was derived from, so it only shows
+# that the arithmetic is consistent. The checks below use BTS lines of carriers that were not used to derive any factor.
+
+
+@pytest.mark.parametrize("check", SEED["holdout_check"], ids=lambda c: c["code"])
+def test_a_corrected_type_agrees_with_carriers_held_out_of_its_factor(pool, check):
+    ref, tol = SEED["yardstick"]["reference_ratio"], SEED["holdout"]["holdout_tolerance_pct"] / 100
+    got = fuel_per_hour(pool, check["code"], check["stage_km"], True) / (check["yardstick_kg_per_hour"] / ref)
+    assert abs(got - 1) <= tol, f"{check['code']} corrected model is {got:.3f} of the held-out carriers ({check['carriers']})"
+    unscaled = fuel_per_hour(pool, check["code"], check["stage_km"], False) / (check["yardstick_kg_per_hour"] / ref)
+    assert unscaled - 1 > abs(got - 1), f"{check['code']} unscaled model is {unscaled:.3f}, no farther than the corrected {got:.3f}: the held-out carriers do not support the factor"
+
+
+@pytest.mark.parametrize("check", SEED["ratio_check"], ids=lambda c: c["code"])
+def test_a_borrowed_neo_ratio_agrees_with_a_same_carrier_ratio_not_used_for_it(pool, check):
+    for km in (1000, 2000):
+        got = fuel_per_hour(pool, check["code"], km, True) / fuel_per_hour(pool, check["sibling"], km, True)
+        assert abs(got / check["ratio"] - 1) <= 0.05, (check["code"], km, got)

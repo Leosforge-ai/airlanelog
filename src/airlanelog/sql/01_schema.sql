@@ -207,8 +207,9 @@ CREATE TABLE IF NOT EXISTS silver_star.fuel_surrogate (
 );
 ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS calibration_ref VARCHAR;
 
--- R0b: the type-level corrections of seeds/fuel_models.toml for this workspace, and what each leg got from them. The scale multiplies every fuel
--- number of the leg (trip, taxi, low, mid, high); a type that is not comparable has no scale but a wider uncertainty and the flag.
+-- R0b: the type-level corrections of seeds/fuel_models.toml for this workspace, and what each leg got from them. The scale multiplies the airborne
+-- fuel of the leg (trip, and the airborne part of low, mid and high), and the taxi fuel too on a sibling model; a type that is not comparable has no scale
+-- but a wider uncertainty and the flag.
 CREATE TABLE IF NOT EXISTS silver_star.dim_fuel_calibration (
     doc8643_typecode VARCHAR PRIMARY KEY, scale DOUBLE NOT NULL CHECK (scale > 0 AND isfinite(scale)), comparable BOOLEAN NOT NULL,
     unc_pct DOUBLE NOT NULL CHECK (unc_pct > 0 AND isfinite(unc_pct)), sibling_model VARCHAR, evidence VARCHAR NOT NULL

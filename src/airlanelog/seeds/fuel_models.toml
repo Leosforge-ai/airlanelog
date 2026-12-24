@@ -1,6 +1,6 @@
 # Type-level corrections of the OpenAP fuel model, from a comparison with US Form 41 fuel statistics (R0b, 2026-12-24).
-# Measured in docs/METHODOLOGY.md ("Fuel model against published fuel statistics"). A correction is a SCALE on the whole fuel estimate
-# of the type (trip, taxi, low, mid and high) and, where a type's own OpenAP model is the problem, a SIBLING model that replaces it.
+# Measured in docs/METHODOLOGY.md ("Fuel model against published fuel statistics"). A correction is a SCALE on the airborne fuel
+# of the type (trip and the airborne part of low, mid and high; the taxi fuel, ICAO idle fuel flow, only on a sibling model) and, where a type's own OpenAP model is the problem, a SIBLING model that replaces it.
 # Nothing here is tuned until a figure looks right: every number is a documented ratio against the yardstick below, and every type that
 # could not be validated or corrected is flagged not comparable (kept out of comparisons and rankings, still in the totals, wider uncertainty).
 version = "r0b-1"
@@ -45,7 +45,7 @@ model = "A320"
 scale = 0.84
 comparable = false
 unc_pct = 15.0
-evidence = "no clean yardstick; ratio borrowed from A21N; F9 fleet total 2,654 kg/h (BTS) against 1,940 kg/h (model before the correction)"
+evidence = "no clean yardstick in our legs; ratio borrowed from A21N; NKS (BTS only, no December legs) reports A20N/A320 fuel per hour 0.86 and A21N/A321 0.84; F9 fleet total 2,654 kg/h (BTS) against 1,940 kg/h (model before the correction)"
 
 [[type]]
 code = "A19N"
@@ -76,7 +76,7 @@ code = "B77L"
 scale = 0.72
 comparable = false
 unc_pct = 15.0
-evidence = "uses the B77W model; the B77W ratio is applied, no yardstick for the freighter"
+evidence = "uses the B77W model; the B77W ratio is applied. Freighter carriers FDX and CKS (no reference types of their own, judged against the median reference ratio of the passenger carriers) give 0.63 and 0.67: the 0.72 may leave the 777F up to about 12% high"
 
 [[type]]
 code = "B752"
@@ -104,20 +104,20 @@ evidence = "B789 418,720 h, 3 carriers (AAL, ASA, UAL); relative bias 0.84, carr
 [[type]]
 code = "B744"
 comparable = false
-unc_pct = 30.0
-evidence = "one carrier (GTI, 163,460 h): model 1.38 times the yardstick; not corrected, a single carrier cannot separate type from carrier"
+unc_pct = 40.0
+evidence = "freighter carriers only (GTI, CKS, UPS; none flies a reference type, so carrier and type cannot be separated): model 1.27 to 1.41 times the yardstick against the passenger carriers' median reference ratio; not corrected"
 
 [[type]]
 code = "B748"
 comparable = false
 unc_pct = 30.0
-evidence = "one carrier (GTI, 78,850 h): model 1.36 times the yardstick; not corrected"
+evidence = "freighter carriers only (UPS, GTI; no reference types): model 1.23 to 1.39 times the yardstick against the median reference ratio; not corrected"
 
 [[type]]
 code = "A359"
 comparable = false
-unc_pct = 30.0
-evidence = "one carrier (DAL, 189,040 h): model 1.33 times the yardstick; not corrected"
+unc_pct = 40.0
+evidence = "one carrier (DAL, 189,040 h): model 1.33 to 1.37 times the yardstick; not corrected (one carrier); the band covers the offset"
 
 [[type]]
 code = "A333"
@@ -129,7 +129,7 @@ evidence = "one usable carrier (DAL; ASA's line of 1,518 kg/h is a quarter of DA
 code = "CRJ9"
 comparable = false
 unc_pct = 30.0
-evidence = "one carrier (SKW): model 0.80 of the yardstick; the model uses the E75L drag polar; not corrected"
+evidence = "one carrier with legs (SKW; BTS has EDV, JIA and SKW within 1% of each other): model 0.80 of the yardstick; the model uses the E75L drag polar; not corrected"
 
 [[type]]
 code = "CRJ2"
@@ -176,8 +176,8 @@ evidence = "a Superjet on the E170 model"
 [[type]]
 code = "A306"
 comparable = false
-unc_pct = 30.0
-evidence = "an A300-600 on the A332 model"
+unc_pct = 50.0
+evidence = "an A300-600 on the A332 model; freighter carriers UPS and FDX (no reference types) put the model about 1.45 times their fuel per hour"
 
 [[type]]
 code = "A310"
@@ -284,3 +284,34 @@ yardstick_kg_per_hour = 2266
 stage_km = 2060
 carriers = "ASA, UAL"
 corrected = false
+
+# --- Held-out checks: carriers and ratios NOT used to derive any factor above (review of R0b) ---------------------------------------------------
+# Freighter carriers fly no reference type, so they are judged against the median reference ratio of the passenger carriers (reference_ratio).
+# tests/test_fuel_models.py requires the corrected model to agree with them within holdout_tolerance_pct on a standard flight of stage_km.
+[holdout]
+holdout_tolerance_pct = 15.0
+
+[[holdout_check]]
+code = "B763"
+yardstick_kg_per_hour = 4997
+stage_km = 1515
+carriers = "UPS, FDX (freighters, BTS P-5.2 2025Q4-2026Q3)"
+
+[[holdout_check]]
+code = "B752"
+yardstick_kg_per_hour = 3684
+stage_km = 1129
+carriers = "UPS (freighter, BTS P-5.2 2025Q4-2026Q3)"
+
+[[holdout_check]]
+code = "B77L"
+yardstick_kg_per_hour = 7444
+stage_km = 5087
+carriers = "FDX, CKS (freighters, BTS P-5.2 2025Q4-2026Q3); the B77W ratio, not fitted on them"
+
+# A same-carrier ratio from a carrier not used anywhere above: Spirit (NKS) A20N against A320 fuel per airborne hour (BTS only).
+[[ratio_check]]
+code = "A20N"
+sibling = "A320"
+ratio = 0.859
+carriers = "NKS (BTS P-5.2 2025Q4-2026Q3)"
