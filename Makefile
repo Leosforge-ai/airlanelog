@@ -3,7 +3,7 @@ DATA_DIR ?= data
 PURGE_TODAY ?=
 PURGE = uv run --locked airlanelog purge --data-dir $(DATA_DIR) $(if $(PURGE_TODAY),--today $(PURGE_TODAY))
 
-.PHONY: test purge purge-execute site-test site-data site-build site-preview
+.PHONY: test purge purge-execute site-test site-data site-build site-preview site-wall-check site-deploy-preview site-deploy
 test: site-test
 	uv run --locked pytest
 	uv run --locked ruff check
@@ -35,3 +35,13 @@ purge:
 # (docs/OWNER_CHECKLIST.md says how it could be).
 purge-execute:
 	$(PURGE) --execute
+
+# Upload the built site to Cloudflare Pages (project airlanelog, behind the Access wall) and check the wall on every address.
+# Build first for real: `make site-build SITE_DATA_DIR=... VITE_ALLOW_PLACEHOLDER_OPERATOR=` (set but empty: no placeholders).
+# Always run site-deploy-preview (branch wall-check) and see it pass before site-deploy (production, branch main).
+site-wall-check:
+	scripts/site_wall_check.sh $(HOSTS)
+site-deploy-preview:
+	scripts/site_deploy.sh wall-check
+site-deploy:
+	scripts/site_deploy.sh main
