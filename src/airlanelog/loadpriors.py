@@ -39,13 +39,34 @@ def load_params() -> dict:
     return data
 
 
-def resolve(db: duckdb.DuckDBPyConnection, run_id) -> int:
-    """Write one ``fact_leg_load_prior`` row per eligible leg of the run. Returns the number of rows."""
+def cell_rule(override: dict | None = None) -> dict:
+    """The thresholds that make a sampled load cell too thin or implausible (seeds/load_sources.toml, [cell_rule])."""
+    rule = {**load_params()["cell_rule"], **(override or {})}
+    if not (rule["thin_departures"] >= 1 and 0 < rule["implausible_pax_lf"] < 1 and rule["low_lf_min_departures"] >= rule["thin_departures"]):
+        raise ValueError("invalid load cell rule")
+    return rule
+
+
+def resolve(db: duckdb.DuckDBPyConnection, run_id, rule: dict | None = None) -> int:
+    """Write one ``fact_leg_load_prior`` row per eligible leg of the run. Returns the number of rows.
+
+    ``rule`` replaces the seed's cell rule and exists only for the measurements behind the thresholds (docs/METHODOLOGY.md).
+    """
     run = UUID(str(run_id))
-    sql = (SQL / "06_load_priors.sql").read_text().replace("__DESNZ_BOUNDARY_KM__", repr(float(load_params()["desnz_boundary_km"])))
+    r = cell_rule(rule)
+    sql = (
+        (SQL / "06_load_priors.sql").read_text()
+        .replace("__DESNZ_BOUNDARY_KM__", repr(float(load_params()["desnz_boundary_km"])))
+        .replace("__THIN_DEPARTURES__", repr(float(r["thin_departures"])))
+        .replace("__IMPLAUSIBLE_PAX_LF__", repr(float(r["implausible_pax_lf"])))
+        .replace("__LOW_LF_MIN_DEPARTURES__", repr(float(r["low_lf_min_departures"])))
+    )
     for statement in db.extract_statements(sql):
         db.execute(statement, {k: {"run": run}[k] for k in statement.named_parameters})
-    db.execute("DROP TABLE IF EXISTS lp_leg; DROP TABLE IF EXISTS lp_prior; DROP TABLE IF EXISTS lp_best; DROP TABLE IF EXISTS lp_seat_class")
+    db.execute(
+        "DROP TABLE IF EXISTS lp_leg; DROP TABLE IF EXISTS lp_prior; DROP TABLE IF EXISTS lp_cand; DROP TABLE IF EXISTS lp_best;"
+        " DROP TABLE IF EXISTS lp_skipped; DROP TABLE IF EXISTS lp_seat_class"
+    )
     return db.execute("SELECT count(*) FROM silver_star.fact_leg_load_prior WHERE calc_run_id = ?", [run]).fetchone()[0]
 
 

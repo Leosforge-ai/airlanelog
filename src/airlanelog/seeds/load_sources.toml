@@ -1,6 +1,6 @@
 # Open reference files behind the layered load priors. Each file is downloaded once (python -m airlanelog.reference.loadfetch),
 # hash-pinned here and kept out of git (data/reference/loads). The loader refuses a file with another digest.
-version = "m8a-1"
+version = "m8a-2"
 # Cells need this many departures in the window before they can win a leg (owner decision 2026-12-23).
 min_departures = 20
 # A yearly average load factor below this is not passenger service (cargo carriers with a cabin, positioning, ferry and charter legs), so such a
@@ -9,6 +9,17 @@ min_pax_lf = 0.05
 # DESNZ methodology 2026 page 93 assigns flights under 3,700 km to short haul "at a crude level" (the current preferred rule is
 # region based and needs UK context we do not have). Domestic here means both airports in one country, DESNZ means the UK.
 desnz_boundary_km = 3700
+
+# When a sampled load cell is not used (layers carrier x route x type, route and carrier x type; the load measures only, never seats; the national country average has no departure count and is never skipped).
+# The next broader layer applies and the leg says which cell it skipped and why. Chosen on the T-100 window 2025-10..2026-09 and the legs of
+# 19 to 22 December (METHODOLOGY, load cells set aside): cells under 50 departures swing by more than 0.2 in load factor between odd and even months
+# in 4% (30 to 49) to 9% (20 to 29) of cases against 1.7% from 50 and 0.4% from 100; a load factor under 30% is set aside only below 200 departures,
+# because stable low cells with more behind them (essential air service, positioning programmes) are real service.
+[cell_rule]
+thin_departures = 50
+implausible_pax_lf = 0.30
+low_lf_min_departures = 200
+
 
 [sources.bts_t100]
 url = "https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FMG"

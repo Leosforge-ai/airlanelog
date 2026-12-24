@@ -747,7 +747,7 @@ def test_static_files_and_gold_sidecars_carry_the_disclosure_block(db, world, tm
 def test_the_sql_conditions_and_the_registry_cover_the_same_kinds():
     from airlanelog import disclosure
 
-    assert len(set(disclosure.CODES)) == len(disclosure.CODES) == 13
+    assert len(set(disclosure.CODES)) == len(disclosure.CODES) == 14
     sql = disclosure.fill_kinds_sql()
     assert all(f"'{c}'" in sql for c in disclosure.CODES)
 
@@ -1295,3 +1295,137 @@ def test_verify_gold_catches_a_withheld_leg_that_reaches_a_gold_view(db, world, 
     assert any("mart_leak: 1 legs withheld for an intensity above a plausibility limit" in p for p in disclosure.verify_gold(db))
     with pytest.raises(Exception, match="mart_leak"):
         disclosure.assert_gold_flags(db)
+
+
+# --- A thin or implausible load cell falls back to the next broader layer, and the leg says so ---
+
+
+def cell_world(db, world):
+    """One German-to-US passenger leg and the broad layers behind it: carrier and type 77 percent (5,000 departures), class default 71 percent."""
+    run, build = world
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    db.execute("UPDATE silver_star.dim_aircraft_type SET body_class='NARROWBODY'")
+    key = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, gcd=1000.0)
+    v2(db, "PAX_LF", "CARRIER_TYPE", 0.77, n=5000, operator_icao="TST", doc8643_typecode="PAX1")
+    v2(db, "PAX_LF", "CLASS_DISTANCE_DEFAULT", 0.71, n=10, body_class="NARROWBODY", distance_band="500-1500")
+    v2(db, "BELLY_KG", "CLASS_DISTANCE_DEFAULT", 1500.0, n=10, body_class="NARROWBODY", distance_band="500-1500")
+    return run, build, key
+
+
+def cell_row(db, key):
+    return db.execute(
+        "SELECT pax_lf, pax_lf_grain, pax_lf_n, cell_skipped_reason, cell_skipped_note FROM silver_star.fact_leg_load_prior WHERE leg_key = ?", [key]
+    ).fetchone()
+
+
+def test_a_thin_cell_falls_back_to_the_next_layer_and_says_why(db, world):
+    from airlanelog import loadpriors
+
+    run, _build, key = cell_world(db, world)
+    v2(db, "PAX_LF", "CARRIER_ROUTE_TYPE", 0.60, n=22, operator_icao="TST", airport_a="XXAA", airport_b="XXBB", doc8643_typecode="PAX1")
+    loadpriors.resolve(db, run)
+    got = cell_row(db, key)
+    assert got[:4] == (0.77, "CARRIER_TYPE", 5000.0, "THIN")
+    assert "PAX_LF CARRIER_ROUTE_TYPE THIN (22 departures, 0.6)" in got[4]
+
+
+def test_an_implausibly_low_cell_falls_back_unless_it_is_well_sampled(db, world):
+    from airlanelog import loadpriors
+
+    run, _build, key = cell_world(db, world)
+    v2(db, "PAX_LF", "CARRIER_ROUTE_TYPE", 0.058, n=120, operator_icao="TST", airport_a="XXAA", airport_b="XXBB", doc8643_typecode="PAX1")
+    loadpriors.resolve(db, run)
+    got = cell_row(db, key)
+    assert got[:4] == (0.77, "CARRIER_TYPE", 5000.0, "IMPLAUSIBLE_LOW") and "0.058" in got[4]
+    # The same low figure from a cell with 500 departures is real service (essential air service, positioning programmes) and stays.
+    db.execute("DELETE FROM silver_star.fact_leg_load_prior")
+    db.execute("UPDATE silver_star.dim_allocation_load_prior_v2 SET n_departures = 500 WHERE grain = 'CARRIER_ROUTE_TYPE'")
+    loadpriors.resolve(db, run)
+    assert cell_row(db, key) == (0.058, "CARRIER_ROUTE_TYPE", 500.0, None, None)
+
+
+def test_a_good_cell_is_used_and_nothing_is_flagged(db, world):
+    from airlanelog import loadpriors
+
+    run, _build, key = cell_world(db, world)
+    v2(db, "PAX_LF", "CARRIER_ROUTE_TYPE", 0.64, n=120, operator_icao="TST", airport_a="XXAA", airport_b="XXBB", doc8643_typecode="PAX1")
+    loadpriors.resolve(db, run)
+    assert cell_row(db, key) == (0.64, "CARRIER_ROUTE_TYPE", 120.0, None, None)
+
+
+def test_a_chain_of_skipped_cells_ends_on_a_layer_that_is_never_skipped(db, world):
+    from airlanelog import loadpriors
+
+    run, _build, key = cell_world(db, world)
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior_v2 WHERE grain = 'CARRIER_TYPE'")
+    v2(db, "PAX_LF", "CARRIER_ROUTE_TYPE", 0.60, n=22, operator_icao="TST", airport_a="XXAA", airport_b="XXBB", doc8643_typecode="PAX1")
+    v2(db, "PAX_LF", "ROUTE", 0.55, n=40, airport_a="XXAA", airport_b="XXBB")
+    v2(db, "PAX_LF", "CARRIER_TYPE", 0.20, n=100, operator_icao="TST", doc8643_typecode="PAX1")
+    loadpriors.resolve(db, run)
+    got = cell_row(db, key)
+    # The class default has only 10 departures and is used all the same: the last resort is never skipped.
+    assert got[:3] == (0.71, "CLASS_DISTANCE_DEFAULT", 10.0)
+    assert got[3] == "IMPLAUSIBLE_LOW+THIN"
+    assert got[4].split("; ") == [
+        "PAX_LF CARRIER_ROUTE_TYPE THIN (22 departures, 0.6)",
+        "PAX_LF ROUTE THIN (40 departures, 0.55)",
+        "PAX_LF CARRIER_TYPE IMPLAUSIBLE_LOW (100 departures, 0.2)",
+    ]
+
+
+def test_seats_and_the_country_average_are_not_skipped_for_being_thin(db, world):
+    from airlanelog import loadpriors
+
+    run, build, key = cell_world(db, world)
+    v2(db, "SEATS", "CARRIER_ROUTE_TYPE", 150.0, n=22, operator_icao="TST", airport_a="XXAA", airport_b="XXBB", doc8643_typecode="PAX1")
+    domestic = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, gcd=800.0, origin=1, dest=1)
+    v2(db, "PAX_LF", "COUNTRY", 0.82, n=0, country_iso2="DE")  # a national average counts no departures
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior_v2 WHERE grain = 'CARRIER_TYPE'")
+    loadpriors.resolve(db, run)
+    assert db.execute("SELECT seats, seats_grain FROM silver_star.fact_leg_load_prior WHERE leg_key = ?", [key]).fetchone() == (150.0, "CARRIER_ROUTE_TYPE")
+    assert cell_row(db, domestic)[:2] == (0.82, "COUNTRY") and cell_row(db, domestic)[3] is None
+
+
+def test_a_reviewed_prior_and_the_class_default_are_never_set_aside(db, world):
+    from airlanelog import loadpriors
+
+    run, _build, key = cell_world(db, world)
+    # a reviewed per-type prior counts one "departure" and a low load factor, and still wins: an owner reviewed it
+    db.execute("INSERT INTO silver_star.dim_allocation_load_prior VALUES ('PAX1', 0.25, 0, NULL, 'REVIEWED-TEST', FALSE)")
+    loadpriors.resolve(db, run)
+    assert cell_row(db, key)[:2] == (0.25, "REVIEWED_TYPE") and cell_row(db, key)[3] is None
+    # without it and without the carrier and type, the class default with 10 departures is used, not skipped for being thin
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior_v2 WHERE grain = 'CARRIER_TYPE'")
+    db.execute("DELETE FROM silver_star.fact_leg_load_prior")
+    loadpriors.resolve(db, run)
+    assert cell_row(db, key)[:2] == (0.71, "CLASS_DISTANCE_DEFAULT") and cell_row(db, key)[3] is None
+
+
+def test_the_skipped_cell_reaches_the_allocation_the_disclosure_and_gold(db, world, tmp_path):
+    from airlanelog import disclosure, publish
+
+    run, build, key = cell_world(db, world)
+    v2(db, "PAX_LF", "CARRIER_ROUTE_TYPE", 0.058, n=22, operator_icao="TST", airport_a="XXAA", airport_b="XXBB", doc8643_typecode="PAX1")
+    stitch(db, build, key, "EU", "EU")
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    run_qa(db, run)
+    publish.approve(db, run, "TICKET-1")
+    kinds, source, grain = db.execute(
+        "SELECT fill_kinds, load_source, load_grain FROM gold.mart_leg_flags_current WHERE leg_key = ?", [key]
+    ).fetchone()
+    assert "LOAD_CELL_SKIPPED" in kinds and grain == "CARRIER_TYPE"
+    assert "narrower cell skipped: PAX_LF CARRIER_ROUTE_TYPE THIN (22 departures, 0.058)" in source
+    block = disclosure.block(db, run)
+    assert {k["code"]: k["legs"] for k in block["kinds"]}["LOAD_CELL_SKIPPED"] == 1
+    assert block["load_cell_rule"]["legs_with_skipped_cell"] == 1 and block["load_cell_rule"]["thin_departures"] == 50
+    assert disclosure.verify_gold(db) == []
+
+
+def test_the_cell_rule_is_validated(db, world):
+    from airlanelog import loadpriors
+
+    assert loadpriors.cell_rule()["thin_departures"] >= 1
+    for bad in ({"thin_departures": 0}, {"implausible_pax_lf": 1.5}, {"low_lf_min_departures": 1}):
+        with pytest.raises(ValueError, match="invalid load cell rule"):
+            loadpriors.cell_rule(bad)

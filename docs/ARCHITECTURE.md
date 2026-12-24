@@ -375,7 +375,7 @@ release stops the re-ingest). Published Gold, its release record and its audit b
 ### M8a: layered load priors
 
 `airlanelog build-priors` turns the pinned open files (`data/reference/loads`, listed with digests in `seeds/load_sources.toml`) into one ZSTD Parquet file of
-priors, `dim_allocation_load_prior_v2` (one row per measure, grain and key, with source, licence, reference period, sample size and file digest). `airlanelog run --load-priors`
+priors, `dim_allocation_load_prior_v2` (one row per measure, grain and key, with source, licence, reference period, sample size and file digest). A sampled load cell that is too thin (under 50 departures) or implausibly low (passenger load factor under 30% with under 200 departures) is skipped in `06_load_priors.sql` (`lp_cand`, `lp_best`, `lp_skipped`; `[cell_rule]` in `seeds/load_sources.toml`) and the next layer applies; `fact_leg_load_prior.cell_skipped_reason` and `cell_skipped_note` say what was skipped, `LOAD_CELL_SKIPPED` is the fill kind, and the note is appended to the allocation row's `load_source`. `airlanelog run --load-priors`
 loads it into the day workspace and the run manifest records its SHA-256. `loadpriors.resolve` (`sql/06_load_priors.sql`) then writes `fact_leg_load_prior`, one row per leg with the
 winning layer of each measure (passenger load factor, seats, belly cargo, freighter payload), and `05_emissions.sql` reads only that table. The older
 `dim_allocation_load_prior` stays as layer 0 for reviewed or observed priors. Allocation rows, Gold flag views and the disclosure blocks carry `load_grain`, `load_source`,
