@@ -113,6 +113,12 @@ export function rank(file: RankFile, band: Band, region = ALL_REGIONS): Ranking 
   return { ranked, apart }
 }
 
+/** The band to show for a region: the current one if it ranks anything there, else the first that does (intercontinental flights are all long). */
+export function bandFor(file: RankFile, band: Band, region = ALL_REGIONS): Band {
+  if (rank(file, band, region).ranked.length) return band
+  return (['short', 'medium', 'long'] as Band[]).find((b) => rank(file, b, region).ranked.length) ?? band
+}
+
 export const BAND_NAMES: Record<Band, string> = { short: 'Short (under 1,500 km)', medium: 'Medium (1,500 to 4,000 km)', long: 'Long (over 4,000 km)' }
 
 /** The shares worth showing next to a figure: what is filled in, as short phrases with the share, largest first. Never hidden: all of them are returned. */

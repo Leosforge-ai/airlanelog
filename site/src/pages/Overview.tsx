@@ -7,7 +7,7 @@ import { PageHeader } from '../components/ui.tsx'
 import { go, link } from '../nav.tsx'
 import { loadOperatorIndex, loadTypeIndex } from '../lib/data.ts'
 import { airlinePath, typePath } from '../lib/router.ts'
-import { ALL_REGIONS, BAND_NAMES, rank } from '../lib/view.ts'
+import { ALL_REGIONS, BAND_NAMES, bandFor, rank } from '../lib/view.ts'
 import { RegionFilter } from '../components/parts.tsx'
 import { dec } from '../lib/format.ts'
 import type { Band, Meta, RankFile } from '../lib/types.ts'
@@ -24,7 +24,7 @@ export default function Overview({ kind }: { kind: Kind }) {
 }
 
 export function OverviewBody({ kind, file, meta, initialRegion = ALL_REGIONS }: { kind: Kind; file: RankFile; meta: Meta; initialRegion?: string }) {
-  const [band, setBand] = useState<Band>('short')
+  const [band, setBand] = useState<Band>(() => bandFor(file, 'short', initialRegion))
   const [region, setRegion] = useState(initialRegion)
   const { ranked, apart } = rank(file, band, region)
   const regionLabel = region === ALL_REGIONS ? 'all regions' : (meta.regions.find((r) => r.region === region)?.label ?? region)
@@ -35,7 +35,7 @@ export function OverviewBody({ kind, file, meta, initialRegion = ALL_REGIONS }: 
       <PageHeader title={kind === 'type' ? 'Aircraft types' : 'Airlines'} lead={kind === 'type'
         ? 'Estimated CO2e per passenger-kilometre of each aircraft type, inside one distance band, from the flights on routes that have enough flights to be shown. A type is ranked only when its fuel model could be checked and most of its flights are comparable.'
         : 'Estimated CO2e per passenger-kilometre of each airline, inside one distance band. Most of what separates airlines is the aircraft they fly, so open an airline to see its type mix. In Europe every airline on a route gets the same passenger load.'} />
-      <RegionFilter regions={meta.regions} kind={kind} value={region} onChange={setRegion} />
+      <RegionFilter regions={meta.regions} kind={kind} value={region} onChange={(r) => { setRegion(r); setBand(bandFor(file, band, r)) }} />
       <p className="!mt-0 text-small text-ink-2">
         A region is the continent of both airports of a route; intercontinental is a route whose two airports are on different continents (today Europe to North America). Every figure under a region is worked out for that region alone, and is shown only when it has at least {meta.window.rules.min_flights} flights on {meta.window.rules.min_days} days by {meta.window.rules.min_aircraft} aircraft.
       </p>

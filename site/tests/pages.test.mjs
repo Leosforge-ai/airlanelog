@@ -174,9 +174,10 @@ test('the region filter offers only the regions with figures, with the number of
 test('a region page shows that region only; an intercontinental figure says how much of the distance was filled in over the ocean', () => {
   const inter = textOf(render(h(OverviewBody, { kind: 'type', file: f.types, meta: f.meta, initialRegion: 'intercontinental' })))
   assert.match(inter, /Intercontinental/)
-  assert.match(inter, /Nothing has enough flights in this band in Intercontinental to be shown/, 'the short band has no intercontinental figure')
-  const long = textOf(render(h(OverviewBody, { kind: 'type', file: f.types, meta: f.meta, initialRegion: 'intercontinental' })))
-  assert.match(long, /Listed apart, never ranked.*Airbus A320neo/)
+  // intercontinental flights are all long: the page opens the long band instead of saying the short band has nothing (review)
+  assert.doesNotMatch(inter, /Nothing has enough flights in this band in Intercontinental/)
+  assert.match(inter, /Boeing 777-300ER/)
+  assert.match(inter, /Listed apart, never ranked.*Airbus A320neo/)
   const entity = textOf(render(h(EntityBody, { kind: 'type', file: f.type('B77W'), meta: f.meta, initialRegion: 'intercontinental' })))
   assert.match(entity, /of the distance filled in over the ocean/)
   const europe = textOf(render(h(EntityBody, { kind: 'type', file: f.type('B77W'), meta: f.meta, initialRegion: 'europe' })))

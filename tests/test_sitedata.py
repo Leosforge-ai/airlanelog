@@ -361,3 +361,18 @@ def test_the_site_check_catches_a_region_cell_under_the_rule_and_a_computable_re
     body["not_ranked_reason"] = "x"
     path.write_text(json.dumps(body))
     assert "not ranked has region cells" in "\n".join(sitecheck.check(lake, out))
+
+
+def test_the_site_check_recomputes_region_cells_from_gold(lake, tmp_path):
+    """Review: the check of the region cells must not trust the files: a region cell whose counts are not Gold's is found from the leg marts
+    (the remainder rule itself is tested on the exporter's guard above)."""
+    from airlanelog import sitecheck
+
+    out, _ = export(lake, tmp_path)
+    assert sitecheck.check(lake, out) == []
+    path = out / "operators" / "BAW.json"
+    body = json.loads(path.read_text())
+    body["regions"]["europe"]["short"]["aircraft"] = 9  # counts that are not Gold's
+    path.write_text(json.dumps(body))
+    found = "\n".join(sitecheck.check(lake, out))
+    assert "operators/BAW.json europe short: region cell (32, 4, 9) against Gold (32, 4, 3)" in found

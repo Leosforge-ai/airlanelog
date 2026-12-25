@@ -128,3 +128,12 @@ test('a region ranks from the figures the exporter worked out for that region, a
   const stripped = { ...types, rows: types.rows.map((r) => ({ ...r, regions: {} })) }
   assert.deepEqual(rank(stripped, 'short', 'europe').ranked, [])
 })
+
+test('the band follows the region: a region without figures in the current band opens the first band that has some', async () => {
+  const { bandFor } = await import('../src/lib/view.ts')
+  const { fixture } = await import('./helpers.mjs')
+  const f = fixture()
+  assert.equal(bandFor(f.types, 'short', 'intercontinental'), 'long')
+  assert.equal(bandFor(f.types, 'short', 'europe'), 'short')
+  assert.equal(bandFor(f.types, 'long', 'all'), 'long')
+})
