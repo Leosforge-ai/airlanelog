@@ -1,0 +1,20 @@
+# Routes over several days (R3): the display rule and what must agree between the runs of a window.
+version = "r3-1"
+
+# Display rule A of docs/METHODOLOGY.md. A cell (a route, a route by aircraft type, a route by operator) is shown only with at least this many flights
+# on at least this many different days flown by at least this many different aircraft. Cells under it are not written to the mart the site reads,
+# and are counted in the manifest of the window. Why: one day is one weather pattern and one weekday; one aircraft is one airframe.
+min_flights = 10
+min_days = 3
+min_aircraft = 2
+
+# The comparison columns (medians and spreads) are computed from the flights that are comparable and fully observed only. They are filled in
+# only when those flights alone meet the thresholds above; the totals use every flight of the cell.
+
+# Runs of a window are never averaged together when they were built with a different method. The method of a run is the digest of these seeds,
+# its load priors file and route table (from the audit bundle) and the version of the code. Seeds that only carry texts or lists of names are not part of it.
+method_seeds = [
+    "body_class.toml", "fuel_models.toml", "fuel_uncertainty.toml", "intensity.toml", "iso14083_corsia.toml", "load_sources.toml",
+    "load_uncertainty.toml", "regions.toml", "route_inference.toml", "types.toml",
+]
+method_inputs = ["load_priors_sha256", "route_table_sha256"]

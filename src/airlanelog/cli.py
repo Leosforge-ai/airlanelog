@@ -57,6 +57,10 @@ def main(argv=None) -> int:
     site.add_argument("--data-dir", type=Path, default=Path("data"))
     site.add_argument("--out", type=Path, default=Path("site/public/data"))
     site.add_argument("--airports", type=Path, default=Path("data/reference/airports.csv"), help="OurAirports snapshot for airport names")
+    window = sub.add_parser("route-window", help="combine the published days of a window into route cells, with the display rule (R3)")
+    window.add_argument("--data-dir", type=Path, default=Path("data"))
+    window.add_argument("--end", type=date.fromisoformat, required=True, help="last day of the window")
+    window.add_argument("--days", type=int, default=7, help="days in the window")
     check = sub.add_parser("check-archives", help="HEAD every recorded adsb.lol asset and compare sizes, no downloads")
     check.add_argument("--data-dir", type=Path, default=Path("data"))
     for name, arg_type, default, help_text in (
@@ -101,6 +105,10 @@ def main(argv=None) -> int:
             from .sitedata import export_site_data
 
             result = export_site_data(args.data_dir, args.out, args.airports)
+        elif args.command == "route-window":
+            from .routewindow import build as build_window
+
+            result = build_window(args.data_dir, args.end, args.days)
         elif args.command == "check-archives":
             from .archive_check import check_archives
 

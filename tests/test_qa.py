@@ -193,6 +193,7 @@ def test_gold_contract(db, staged):
         "mart_emissions_by_route_day": "calc_run_id dep_date origin_airport_sk dest_airport_sk origin_icao dest_icao legs legs_observed_segment_only wtw_full_leg_kg wtw_observed_segment_only_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified pct_endpoint_inferred " + FILL,
         "mart_emissions_by_type_day": "calc_run_id dep_date doc8643_typecode body_class legs legs_observed_segment_only wtw_full_leg_kg wtw_observed_segment_only_kg pct_fuel_exact pct_fuel_synonym pct_fuel_surrogate pct_fuel_fallback pct_load_assumed pct_factor_unverified pct_endpoint_inferred " + FILL + " intensity_g_per_tkm_modelled intensity_g_per_pkm_modelled",
         "mart_run_coverage": "calc_run_id eligible_legs legs_with_emissions",
+        "mart_leg_route_current": "leg_key aircraft_sk calc_run_id dep_date origin_icao dest_icao route_key doc8643_typecode body_class operator_icao origin_source dest_source fuel_track_coverage fill_kinds fuel_quality_grade comparable load_basis intensity_null_reason wtw_no_rf_kg wtw_low_kg wtw_high_kg fuel_rel_uncertainty_pct intensity_g_per_pkm_modelled intensity_g_per_tkm_modelled",
     }
     names = db.execute(
         "SELECT table_name FROM information_schema.views WHERE table_schema='gold'"

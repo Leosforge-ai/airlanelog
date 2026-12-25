@@ -35,6 +35,7 @@ GOLD_VIEWS = (
     "mart_emissions_by_route_day",
     "mart_emissions_by_type_day",
     "mart_run_coverage",
+    "mart_leg_route_current",
 )
 STATIC_ROUTE_LIMIT = 500
 STATIC_LIMIT_BYTES = 5_000_000

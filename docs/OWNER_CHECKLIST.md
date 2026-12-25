@@ -133,6 +133,15 @@ Run `make purge` by hand first and check the list. A published run needs no posi
 ## Europe to North America, ocean gap share (feat/region-eu-na, 2026-12-25)
 
 1. **EU_NA is a gate region of its own** (same 15% limit). It opens on all five days (643 to 1,200 legs a day, 6% to 12% unknown airports). EU and NA are unchanged; INTERREGIONAL gets worse (26% to 29%) and stays closed. Confirm.
-2. **Every transatlantic leg carries `ocean_gap_share_pct`** (median 54%) and the fill kind `OCEAN_GAP`; its error is extrapolated beyond the measured 40% (assumption, seed `gap_extrapolation_exponent`). Confirm or ask for a measurement of longer removed stretches.
+2. **Every transatlantic leg carries `ocean_gap_share_pct`** (median 54%) and the fill kind `OCEAN_GAP`; its error beyond 40% follows (share/40)^2.3, which the review's measurement of longer removed stretches (to 80%) supports (seed `gap_extrapolation_exponent`). Confirm.
 3. **My decision: above 80% filled in the leg is marked not comparable** (3.6% of the transatlantic legs; grade stays C, as the existing rule gives it to every transatlantic flight). The data cannot show bias (the model fills alike), so the limit is a judgement. Confirm 80%, or give another limit (`[ocean_gap]` in `seeds/regions.toml`).
+
+## Route windows (feat/route-window, 2026-12-25)
+
+1. **Display rule A in a seed** (`seeds/route_window.toml`): 10 flights, 3 days, 2 aircraft, for every cell (route, route by type, route by operator). On the five published days (scratch) a 5-day window shows 3,580 routes, 2,415 route-by-type and 3,422 route-by-operator cells and suppresses 12,046, 29,191 and 17,874. Confirm the numbers, or say whether a route (not a type or operator) should need fewer aircraft.
+1b. **Complementary suppression** (review): a suppressed type or operator cell can no longer be computed back from its route minus the shown siblings; the remainder must meet the rule itself, else a further sibling is suppressed (`complementary` in the manifest). Overlapping windows (for example 3 and 5 days ending the same day) can still be differenced against each other: publish one window length per end day, or accept it.
+2. **What counts as one method**: the digests of the fuel, load, intensity, region, route-inference, type and body-class seeds, the load priors file, the route table and the code version. A window refuses runs that differ in any of them. The code version is the package version (`0.1.0`), which is not bumped per commit, so a method change made only in code (no seed change) would not be caught: bump the version with any such change, or decide to compare commits. Confirm the list (`method_seeds`, `method_inputs`).
+3. **Operator** is the ICAO designator of the callsign prefix; the contract for what may appear next to a route and an aircraft type on the site is yours to confirm. The mart has no aircraft key in the window output, only counts.
+4. **The five published days predate the leg mart**: a window over them is refused until they are run again with this code (the whole point of the restatement after the three changes).
+5. **Not built (as asked):** no site work, no site-data export of the window, no groups or "about the same" labels, no confidence interval of the median (plan R3 mentions the order-statistic interval; it is not stored yet).
 

@@ -9,10 +9,12 @@ version = "m7b-1"
 # One standard deviation of the load factor around the assumed 80 percent, in percentage points.
 # Assumption, not measured: no passenger or cargo data exists for these flights yet.
 load_factor_sigma_points = 10
-# Beyond the longest stretch removed in E3 (40% of the leg, 2.78% error) the error of a bridged stretch is extrapolated as (share / 40)^exponent times 2.78%.
-# Assumption, not measured: the three measured points (0.20, 0.56 and 2.78% at 10, 20 and 40%) grow with an exponent of about 2.3 between 20 and 40%. On a
-# transatlantic leg (median 54% filled in) it gives 5.1%, at 80% 11.1%. Wind and the real routing over the ocean are not in it.
-gap_extrapolation_exponent = 2.0
+# Beyond the longest stretch removed in E3 (40% of the leg, 2.78% error) the error of a bridged stretch is (share / 40)^exponent times 2.78%.
+# The exponent 2.3 is the growth of the E3 points between 20 and 40%, and it covers a longer removal measured in review (2026-12-25, 22 December, complete
+# legs, block placed on the airborne points): 68th percentile of the absolute change 4.9% at 55% and 9.1% at 70% on 400 legs over 800 km (curve 5.8% and 10.1%),
+# 0.8%, 1.4% and 4.6% at 55%, 70% and 80% on 323 legs over 3,300 km. On a transatlantic leg (median 54% filled in) it gives 5.7%, at 80% 13.7%.
+# Wind and the real routing over the ocean are not in it.
+gap_extrapolation_exponent = 2.3
 
 [measured]
 # Ground speed in place of the broadcast airspeed (E2): only 44 legs had at least half of their points with a

@@ -262,6 +262,25 @@ FROM silver_star.v_publishable p
 LEFT JOIN silver_star.dim_operator_scd2 o USING (operator_sk)
 WHERE p.is_default_rule GROUP BY ALL;
 
+-- One row per published leg for route comparison over several days (R1). The route is the airport pair as ICAO codes with the direction kept and a
+-- direction-free key; the operator is the ICAO airline designator the callsign prefix names, the type its ICAO designator. A leg whose type or length of
+-- gap makes it not comparable stays in the mart with comparable = FALSE, so totals can include it and comparisons can leave it out. No icao24,
+-- registration or callsign; aircraft_sk is the independent surrogate, there only so that a window can count distinct aircraft.
+CREATE OR REPLACE VIEW gold.mart_leg_route_current AS
+SELECT p.leg_key, p.aircraft_sk, p.calc_run_id, CAST(p.dep_ts_utc AT TIME ZONE 'UTC' AS DATE) AS dep_date,
+       oa.icao_code AS origin_icao, da.icao_code AS dest_icao,
+       IF(oa.icao_code IS NULL OR da.icao_code IS NULL, NULL, least(oa.icao_code, da.icao_code) || '-' || greatest(oa.icao_code, da.icao_code)) AS route_key,
+       p.doc8643_typecode, p.body_class, o.icao_airline_code AS operator_icao,
+       p.origin_source, p.dest_source, p.fuel_track_coverage, p.fill_kinds, p.fuel_quality_grade,
+       NOT list_contains(p.fill_kinds, 'NOT_COMPARABLE') AS comparable, p.load_basis, p.intensity_null_reason,
+       p.wtw_no_rf_kg, p.wtw_low_kg, p.wtw_high_kg, p.fuel_rel_uncertainty_pct,
+       p.intensity_g_per_pkm AS intensity_g_per_pkm_modelled, p.intensity_g_per_tkm AS intensity_g_per_tkm_modelled
+FROM silver_star.v_publishable p
+LEFT JOIN silver_star.dim_airport oa ON oa.airport_sk = p.origin_airport_sk AND p.origin_airport_sk <> -1
+LEFT JOIN silver_star.dim_airport da ON da.airport_sk = p.dest_airport_sk AND p.dest_airport_sk <> -1
+LEFT JOIN silver_star.dim_operator_scd2 o ON o.operator_sk = p.operator_sk AND p.operator_sk <> -1
+WHERE p.is_default_rule;
+
 CREATE OR REPLACE VIEW gold.mart_emissions_by_route_day AS
 SELECT p.calc_run_id, CAST(p.dep_ts_utc AT TIME ZONE 'UTC' AS DATE) AS dep_date,
        p.origin_airport_sk, p.dest_airport_sk, oa.icao_code AS origin_icao, da.icao_code AS dest_icao,
@@ -332,7 +351,7 @@ WHERE database_name=current_database() AND schema_name='gold' AND view_name IN
 ('v_agent_iata_current','v_agent_icao_cmp','mart_leg_emissions_current','mart_route_intensity_monthly',
  'mart_iso14083_disclosure','mart_defra_reconciliation','mart_audit_lineage_export',
  'mart_leg_flags_current','mart_emissions_by_operator_day','mart_emissions_by_route_day',
- 'mart_emissions_by_type_day','mart_run_coverage');
+ 'mart_emissions_by_type_day','mart_run_coverage','mart_leg_route_current');
 
 -- Diagnostic report, regions plus a global total. gate2_pct and both_airports_pct stay
 -- observed-only, the *_with_inferred columns add the route-table result.
