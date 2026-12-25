@@ -14,6 +14,17 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       {
+        // Web Analytics runs only after consent: the page carries the tag of public/consent.js (which adds the beacon after Accept), never the beacon itself.
+        // The token is public (it is in the page source of every beacon), a build value, not a secret. Without it no tag is written: no banner, no beacon.
+        name: 'consent-script',
+        transformIndexHtml() {
+          const token = (env.VITE_CF_BEACON_TOKEN ?? '').trim()
+          if (!token) return []
+          if (!/^[0-9a-f]{32}$/.test(token)) throw new Error('VITE_CF_BEACON_TOKEN looks wrong (32 hex characters)')
+          return [{ tag: 'script', attrs: { src: '/consent.js', defer: true, 'data-token': token }, injectTo: 'head' as const }]
+        },
+      },
+      {
         // The Impressum needs the operator's name and address, which are not in git (same rule as SeaLaneLog): fail the build without them.
         name: 'operator-details',
         buildStart() {

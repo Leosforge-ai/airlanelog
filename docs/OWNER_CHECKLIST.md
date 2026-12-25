@@ -208,7 +208,7 @@ Run `make purge` by hand first and check the list. A published run needs no posi
 
 ## Contact form and Cloudflare Web Analytics (2026-12-25)
 
-What changed (branch feat/contact-form-and-indexing): a contact page `/contact`, a Pages function `site/public/_worker.js` that receives the form at `/api/contact`, privacy texts (German and English), the CSP, and the public check now also ignores the Web Analytics beacon. Details: `docs/CONTACT_FORM.md`.
+What changed (branch feat/contact-form-and-indexing): a contact page `/contact`, a Pages function `site/public/_worker.js` that receives the form at `/api/contact`, privacy texts (German and English), the CSP, and the public check ignores Cloudflare's bot-detection script. Web Analytics runs only with consent (banner, `site/public/consent.js`). Details: `docs/CONTACT_FORM.md`.
 
 **Do before the deploy (nothing here needs a token in chat):**
 1. Cloudflare dashboard, My Profile, API Tokens: create a token only for AirLaneLog with the Email Sending permission (Edit), restricted to the account. Do not reuse SeaLaneLog's or Faretakt's.
@@ -216,7 +216,7 @@ What changed (branch feat/contact-form-and-indexing): a contact page `/contact`,
 3. Pages project `airlanelog`, Settings, Variables and secrets, Production: add `AIRLANELOG_EMAIL_API_TOKEN` and `AIRLANELOG_TURNSTILE_SECRET_KEY` as encrypted (secret) variables, and `EMAIL_ACCOUNT_ID` as plain text (the 32-hex account ID).
 4. Make sure `noreply@leosforge.xyz` may send and `contact@leosforge.xyz` receives. Switch Email preview off (the privacy text says the content is not kept).
 5. Put the public key in `site/.env.production.local` as `VITE_TURNSTILE_SITE_KEY=...` (never in git). Without it the page shows only the email address.
-6. Web Analytics: Cloudflare dashboard, Analytics & Logs, Web Analytics, add the site, choose the Pages project `airlanelog` and enable the automatic setup (EU data handling if offered). It is a dashboard setting; the privacy text and the CSP are ready. If the daily publish ever fails with the beacon "not the file just built", look at the page Cloudflare serves and update `_BEACON_PIECES` in `publiccheck.py` after reading what changed.
+6. Web Analytics with **manual setup**, never automatic (owner decision 2026-12-25: nothing is measured before the visitor accepts the banner). Cloudflare dashboard, Analytics & Logs, Web Analytics, add the site `airlanelog.leosforge.xyz` and choose the JS snippet (manual) option; copy the public token (32 hex characters; it is not a secret, it is in the page source of every beacon). Put it in `site/.env.production.local` as `VITE_CF_BEACON_TOKEN=...` and build. Without it the build has no banner and no beacon. The automatic setup of the Pages project must stay off, because it injects the beacon into every page before the banner can run; if it is on, `airlanelog check-public` fails with "carries the Web Analytics beacon".
 7. After the deploy: send one test message through the form and check that it arrives; then the sitemap may be submitted to the search consoles.
 
 A rollback to `site/dist-last-good` brings back an older build without the function and the contact page; the form is then simply off.

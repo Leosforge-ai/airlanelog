@@ -1,7 +1,7 @@
 import { PRODUCT_NAME } from '../brand.ts'
 import { ContactEmail, addressLine, operator } from '../operator.tsx'
 
-/** Every host the browser contacts directly (not the origin of this site): Cloudflare's spam check on the contact page only, and Cloudflare Web Analytics once it is switched on for the project. tests/privacy.test.mjs keeps this list, the CSP and the built files in step. */
+/** Every host the browser contacts directly (not the origin of this site): Cloudflare's spam check on the contact page only, and Cloudflare Web Analytics, only after the visitor accepts the statistics notice (public/consent.js). tests/privacy.test.mjs keeps this list, the CSP and the built files in step. */
 export const thirdPartyHosts: string[] = ['challenges.cloudflare.com', 'static.cloudflareinsights.com', 'cloudflareinsights.com']
 
 export const authority = {
@@ -26,8 +26,8 @@ export default function Datenschutz() {
       <h2>2. Kurzfassung</h2>
       <ul>
         <li>Es gibt keine Benutzerkonten und keine Anmeldung. Die Seite ist öffentlich (Abschnitt 3).</li>
-        <li>Die Seite setzt <strong>keine Cookies</strong>, keine Tracking- und keine Werbe-Technik und lädt <strong>keine Schriften, Karten oder Bilder von Dritten</strong>. Cloudflare misst die Reichweite mit <strong>Cloudflare Web Analytics, ohne Cookies</strong> (Abschnitt 4). Nur die Kontaktseite lädt zusätzlich <strong>Cloudflare Turnstile</strong> als Spam-Schutz (Abschnitt 6). Im lokalen Speicher Ihres Browsers legt sie nur Ihre Wahl der Darstellung ab (hell, dunkel oder Systemeinstellung), wenn Sie diese ändern (Abschnitt 4).</li>
-        <li>Alle Dateien der Seite, auch die Daten, kommen von derselben Adresse. Außer Cloudflare Web Analytics (Abschnitt 4) und, nur auf der Kontaktseite, Cloudflare Turnstile (Abschnitt 6) kontaktiert Ihr Browser keinen anderen Server.</li>
+        <li>Die Seite setzt <strong>keine Cookies</strong>, keine Tracking- und keine Werbe-Technik und lädt <strong>keine Schriften, Karten oder Bilder von Dritten</strong>. Die Reichweite misst <strong>Cloudflare Web Analytics ohne Cookies, nur mit Ihrer Einwilligung</strong>: Ohne Ihr „Akzeptieren“ lädt Ihr Browser das Messskript nicht und sendet nichts dorthin (Abschnitt 4). Nur die Kontaktseite lädt zusätzlich <strong>Cloudflare Turnstile</strong> als Spam-Schutz (Abschnitt 6). Im lokalen Speicher Ihres Browsers legt sie nur Ihre Wahl der Darstellung ab (hell, dunkel oder Systemeinstellung) und Ihre Wahl zur Statistik, wenn Sie diese treffen (Abschnitt 4).</li>
+        <li>Alle Dateien der Seite, auch die Daten, kommen von derselben Adresse. Außer Cloudflare Web Analytics (nur nach Ihrer Einwilligung, Abschnitt 4) und, nur auf der Kontaktseite, Cloudflare Turnstile (Abschnitt 6) kontaktiert Ihr Browser keinen anderen Server.</li>
         <li>Das <a href="/contact">Kontaktformular</a> leitet Ihre Nachricht als E-Mail weiter und speichert sie nicht (Abschnitt 6).</li>
         <li>Die gezeigten Daten sind aus offenen Flugdaten errechnete Schätzungen. Sie enthalten keine Kennzeichen, Registrierungen, Transponderadressen, Flugnummern oder genauen Zeiten einzelner Flugzeuge (Abschnitt 5).</li>
       </ul>
@@ -46,10 +46,12 @@ export default function Datenschutz() {
         Die Seite lädt ihre eigenen Programm- und Datendateien (JSON) von der eigenen Adresse. Sie legt keine Cookies, keinen Session Storage und keine Datenbank im Browser an. Es werden keine Schriftarten-Dienste, CDNs oder Kartenanbieter eingebunden. Eine Karte mit Live-Positionen gibt es nicht.
       </p>
       <p>
-        <strong>Cloudflare Web Analytics.</strong> Cloudflare misst die Reichweite der Seite mit Cloudflare Web Analytics (Skript <code>static.cloudflareinsights.com</code>, Meldungen an <code>cloudflareinsights.com</code>). Es erzeugt aggregierte Statistiken über
-        Seitenaufrufe, Ladezeiten (Web Vitals) und grobe Angaben wie Land, Browser und Betriebssystem. Cloudflare verarbeitet dafür Ihre IP-Adresse, um Seitenaufrufe zu zählen. Nach Angaben von Cloudflare arbeitet Web Analytics ohne Cookies und ohne lokalen Speicher und
-        verfolgt Besucher nicht seitenübergreifend. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (Interesse, Leistung und Nutzung der Seite zu verstehen). Dem können Sie jederzeit widersprechen (Art. 21 DSGVO, Abschnitt 8). Anbieter ist Cloudflare, Inc. (USA) als Auftragsverarbeiter; eine Übermittlung in die USA stützt sich wie in Abschnitt 3 auf den EU-US Data Privacy Framework, soweit Cloudflare zertifiziert ist, im Übrigen auf Standardvertragsklauseln.
+        <strong>Cloudflare Web Analytics, nur mit Ihrer Einwilligung.</strong> Beim ersten Besuch erscheint am unteren Seitenrand ein Hinweis mit den gleichwertigen Schaltflächen „Akzeptieren“ und „Ablehnen“. Solange Sie nicht „Akzeptieren“ gewählt haben, und nachdem Sie „Ablehnen“ gewählt oder den Hinweis geschlossen haben, lädt Ihr Browser das Messskript nicht und sendet keine Daten an <code>static.cloudflareinsights.com</code> oder <code>cloudflareinsights.com</code>. Impressum und Datenschutzerklärung lassen sich ohne Wahl lesen. Wenn Sie „Akzeptieren“, lädt die Seite das Skript von <code>static.cloudflareinsights.com</code>, und Cloudflare misst als Auftragsverarbeiter die Nutzung der Seite: Es verarbeitet Ihre IP-Adresse (um Seitenaufrufe zu zählen), die aufgerufene Seite, den Referrer, Geräte- und Browsertyp samt Betriebssystem, das Land und Messwerte zur Ladeleistung (Web Vitals) und erzeugt daraus aggregierte Statistiken. Nach Angaben von Cloudflare arbeitet Web Analytics ohne Cookies und verfolgt Besucher nicht seitenübergreifend. Die Messdaten gehen an <code>cloudflareinsights.com</code>.
+        Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO und § 25 Abs. 1 TDDDG, weil das Skript auf Ihr Endgerät zugreift); sie ist freiwillig. Anbieter ist Cloudflare, Inc. (USA) als Auftragsverarbeiter; eine Übermittlung in die USA stützt sich wie in Abschnitt 3 auf den EU-US Data Privacy Framework, soweit Cloudflare zertifiziert ist, im Übrigen auf Standardvertragsklauseln.
         Ich sehe nur die aggregierten Zahlen, keine einzelnen Besucher und keine IP-Adressen. Cloudflare speichert die Messdaten nach den eigenen Aufbewahrungsfristen.
+      </p>
+      <p>
+        <strong>Widerruf und Ihre Wahl:</strong> Sie können Ihre Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen oder erteilen, über „Statistik-Einstellungen“ in der Fußzeile jeder Seite oder hier: <button type="button" className="linkbtn" data-consent-open>Statistik-Einstellungen</button>. Ein Widerruf wirkt ab dem nächsten Seitenaufruf, denn ein bereits geladenes Skript bleibt bis dahin in der geöffneten Seite. Die Rechtmäßigkeit der bis zum Widerruf erfolgten Verarbeitung bleibt unberührt. Sendet Ihr Browser „Do Not Track“ oder „Global Privacy Control“, gilt das als Ablehnung: Es erscheint kein Hinweis, und es wird nichts geladen. Ihre Wahl speichert die Seite im lokalen Speicher Ihres Browsers, nicht in einem Cookie (<code>localStorage</code>, Schlüssel <code>airlanelog-consent</code>, Inhalt: Versionsnummer des Hinweistexts und „ja“ oder „nein“). Der Eintrag bleibt auf Ihrem Gerät, wird nicht an mich oder Dritte übertragen und ist erforderlich, um Ihre Entscheidung zu beachten (§ 25 Abs. 2 Nr. 2 TDDDG). Ändert sich der Text oder die Verarbeitung, steigt die Versionsnummer, und die Seite fragt neu. Schließen Sie den Hinweis ohne Wahl, gilt das für diesen Besuch als Ablehnung, und es wird nichts gespeichert. Das Hosting bleibt davon unabhängig: Auch ohne Ihre Zustimmung verarbeitet Cloudflare als Hoster beim Aufruf Server-Logdaten für Auslieferung und Sicherheit (Abschnitt 3).
       </p>
       <p>
         <strong>Gespeicherte Einstellung:</strong> Mit dem Schalter in der Kopfzeile (System, Hell, Dunkel) wählen Sie die Darstellung. Wählen Sie Hell oder Dunkel, speichert Ihr Browser dafür einen Wert im lokalen Speicher (<code>localStorage</code>,
@@ -91,12 +93,12 @@ export default function Datenschutz() {
       </p>
 
       <h2>7. Empfänger</h2>
-      <p>Empfänger ist Cloudflare als Auftragsverarbeiter (Hosting, Reichweitenmessung, Turnstile und Cloudflare Email Service; Abschnitte 3, 4 und 6) und der Dienst, der meine E-Mails zustellt (Abschnitt 6). Eine Weitergabe zu Werbezwecken findet nicht statt.</p>
+      <p>Empfänger ist Cloudflare als Auftragsverarbeiter (Hosting, Reichweitenmessung nur mit Einwilligung, Turnstile und Cloudflare Email Service; Abschnitte 3, 4 und 6) und der Dienst, der meine E-Mails zustellt (Abschnitt 6). Eine Weitergabe zu Werbezwecken findet nicht statt.</p>
 
       <h2>8. Ihre Rechte</h2>
       <p>
         Sie haben das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Mitteilung (Art. 19), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21 DSGVO), insbesondere gegen
-        Verarbeitungen auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO. Wenden Sie sich dazu an <ContactEmail />. Sie haben außerdem das Recht, sich bei einer Aufsichtsbehörde zu beschweren (Art. 77 DSGVO). Zuständig ist für mich:{' '}
+        Verarbeitungen auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO. Eine erteilte Einwilligung (Statistik) können Sie jederzeit widerrufen (Art. 7 Abs. 3 DSGVO; Abschnitt 4). Wenden Sie sich dazu an <ContactEmail />. Sie haben außerdem das Recht, sich bei einer Aufsichtsbehörde zu beschweren (Art. 77 DSGVO). Zuständig ist für mich:{' '}
         <a href={authority.href}>{authority.name}</a>, {authority.address}. Eine automatisierte Entscheidungsfindung findet nicht statt.
       </p>
 
@@ -105,7 +107,7 @@ export default function Datenschutz() {
 
       <hr className="my-10 border-line" />
 
-      <div lang="en">
+      <div lang="en" id="english">
         <h1>Privacy notice, English version</h1>
         <p className="muted">As of 25 December 2026. The German text is binding.</p>
         <p className="banner" role="note"><strong>Drafted with AI support, not yet reviewed.</strong> The site is public. This text was drafted with AI support and has been reviewed neither by the operator nor by counsel (docs/COMPLIANCE_GERMANY.md).</p>
@@ -116,8 +118,8 @@ export default function Datenschutz() {
         <h2>2. In short</h2>
         <ul>
           <li>There are no user accounts and no login. The site is public (section 3).</li>
-          <li>The site sets <strong>no cookies</strong>, uses no tracking or advertising technology and loads <strong>no fonts, maps or images from third parties</strong>. Cloudflare measures reach with <strong>Cloudflare Web Analytics, without cookies</strong> (section 4). Only the contact page also loads <strong>Cloudflare Turnstile</strong> as spam protection (section 6). In your browser&rsquo;s local storage it keeps only your choice of appearance (light, dark or system setting), when you change it (section 4).</li>
-          <li>All files of the site, the data included, come from the same address. Apart from Cloudflare Web Analytics (section 4) and, on the contact page only, Cloudflare Turnstile (section 6), your browser contacts no other server.</li>
+          <li>The site sets <strong>no cookies</strong>, uses no tracking or advertising technology and loads <strong>no fonts, maps or images from third parties</strong>. Reach is measured by <strong>Cloudflare Web Analytics, without cookies and only with your consent</strong>: unless you click Accept, your browser does not load the measuring script and sends nothing to it (section 4). Only the contact page also loads <strong>Cloudflare Turnstile</strong> as spam protection (section 6). In your browser&rsquo;s local storage it keeps only your choice of appearance (light, dark or system setting) and your statistics choice, when you make them (section 4).</li>
+          <li>All files of the site, the data included, come from the same address. Apart from Cloudflare Web Analytics (only after your consent, section 4) and, on the contact page only, Cloudflare Turnstile (section 6), your browser contacts no other server.</li>
           <li>The <a href="/contact">contact form</a> forwards your message as an email and does not store it (section 6).</li>
           <li>The data shown are estimates calculated from open flight data. They contain no tail numbers, registrations, transponder addresses, flight numbers or exact times of single aircraft (section 5).</li>
         </ul>
@@ -135,10 +137,12 @@ export default function Datenschutz() {
           The site loads its own program and data files (JSON) from its own address. It creates no cookies, no session storage and no database in your browser. No font services, CDNs or map providers are included. There is no live position map.
         </p>
         <p>
-          <strong>Cloudflare Web Analytics.</strong> Cloudflare measures the site&rsquo;s reach with Cloudflare Web Analytics (script <code>static.cloudflareinsights.com</code>, reporting to <code>cloudflareinsights.com</code>). It produces aggregated statistics on page views, load performance (web vitals)
-          and coarse details such as country, browser and operating system. Cloudflare processes your IP address to count page views. According to Cloudflare, it uses no cookies or local storage and does not track visitors across sites. Legal basis: Art. 6(1)(f) GDPR (understanding performance and usage).
-          You may object at any time (Art. 21 GDPR, section 8). The provider is Cloudflare, Inc. (USA) as processor; a transfer to the USA relies, as in section 3, on the EU-US Data Privacy Framework where Cloudflare is certified, and otherwise on standard contractual clauses.
+          <strong>Cloudflare Web Analytics, only with your consent.</strong> On your first visit a notice appears at the bottom of the page with equal &ldquo;Accept&rdquo; and &ldquo;Decline&rdquo; buttons. Until you click Accept, and after you click Decline or close the notice, your browser does not load the measuring script and sends no data to <code>static.cloudflareinsights.com</code> or <code>cloudflareinsights.com</code>. The Impressum and this privacy notice can be read without choosing. If you click Accept, the site loads the script from <code>static.cloudflareinsights.com</code>, and Cloudflare, as processor, measures how the site is used: it processes your IP address (to count page views), the page requested, the referrer, device and browser type with operating system, the country and load performance figures (web vitals), and produces aggregated statistics from them. According to Cloudflare, Web Analytics uses no cookies and does not track visitors across sites. The measurements go to <code>cloudflareinsights.com</code>.
+          The legal basis is your consent (Art. 6(1)(a) GDPR and section 25(1) TDDDG, because the script accesses your device); it is voluntary. The provider is Cloudflare, Inc. (USA) as processor; a transfer to the USA relies, as in section 3, on the EU-US Data Privacy Framework where Cloudflare is certified, and otherwise on standard contractual clauses.
           I see only the aggregated figures, no individual visitors and no IP addresses. Cloudflare keeps the measurement data for its own retention periods.
+        </p>
+        <p>
+          <strong>Withdrawal and your choice:</strong> you can withdraw or give your consent at any time with effect for the future, with &ldquo;Statistics settings&rdquo; in the footer of every page or here: <button type="button" className="linkbtn" data-consent-open>Statistics settings</button>. A withdrawal takes effect from the next page load, because a script that is already loaded stays in the open page until then. Processing carried out before the withdrawal remains lawful. If your browser sends Do Not Track or Global Privacy Control, that counts as declining: no notice appears and nothing is loaded. The site stores your choice in your browser&rsquo;s local storage, not in a cookie (<code>localStorage</code>, key <code>airlanelog-consent</code>, content: the version number of the notice text and &ldquo;yes&rdquo; or &ldquo;no&rdquo;). The entry stays on your device, is not sent to me or to anyone else, and is needed to respect your decision (section 25(2) no. 2 TDDDG). If the text or the processing changes, the version number rises and the site asks again. If you close the notice without choosing, that counts as declining for this visit and nothing is stored. Hosting is independent of this: even without your consent to statistics, Cloudflare as host processes server logs when you visit, for delivery and security (section 3).
         </p>
         <p>
           <strong>Stored setting:</strong> the switch in the header (System, Light, Dark) sets the appearance. If you choose Light or Dark, your browser keeps one value in local storage (<code>localStorage</code>, key <code>airlanelog-theme</code>, value <code>light</code> or <code>dark</code>).
@@ -178,11 +182,11 @@ export default function Datenschutz() {
         </p>
 
         <h2>7. Recipients</h2>
-        <p>The recipient is Cloudflare as processor (hosting, reach measurement, Turnstile and Cloudflare Email Service; sections 3, 4 and 6) and the service that delivers my email (section 6). There is no disclosure for advertising.</p>
+        <p>The recipient is Cloudflare as processor (hosting, reach measurement only with consent, Turnstile and Cloudflare Email Service; sections 3, 4 and 6) and the service that delivers my email (section 6). There is no disclosure for advertising.</p>
 
         <h2>8. Your rights</h2>
         <p>
-          You have the right of access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), notification (Art. 19), data portability (Art. 20) and objection (Art. 21 GDPR), in particular against processing based on Art. 6(1)(f) GDPR.
+          You have the right of access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), notification (Art. 19), data portability (Art. 20) and objection (Art. 21 GDPR), in particular against processing based on Art. 6(1)(f) GDPR. You can withdraw a consent you gave (statistics) at any time (Art. 7(3) GDPR; section 4).
           Contact <ContactEmail />. You also have the right to lodge a complaint with a supervisory authority (Art. 77 GDPR). The competent one for me is <a href={authority.href}>{authority.name}</a>, {authority.address}. There is no automated decision-making.
         </p>
 

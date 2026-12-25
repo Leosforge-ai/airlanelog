@@ -20,6 +20,7 @@ test('the site builds, ships its own files only and has the headers and the fall
     assert.ok(files.some((f) => /^assets\/index-.*\.js$/.test(f)) && files.some((f) => /^assets\/index-.*\.css$/.test(f)))
     assert.ok(!files.some((f) => f.endsWith('.map')), 'no source maps')
     const html = readFileSync(join(out, 'index.html'), 'utf8')
+    assert.doesNotMatch(html, /consent\.js|cloudflareinsights/, 'without a token the page carries no consent tag')
     assert.doesNotMatch(html.replace(/<meta (?:property|name)="(?:og|twitter):image" content="https:\/\/airlanelog\.leosforge\.xyz\/[a-z0-9.-]+" \/>/g, ''), /https?:\/\//)
     for (const f of ['social-preview.png', 'favicon.ico', 'apple-touch-icon.png', 'site.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'brand/airlanelog-lockup-dark.svg', 'brand/airlanelog-lockup-light.svg', 'fonts/host-grotesk-latin.woff2', 'fonts/OFL-HostGrotesk.txt', 'fonts/OFL-AtkinsonHyperlegibleNext.txt']) assert.ok(files.includes(f), f)
     for (const m of html.matchAll(/(?:href|content)="(https:\/\/airlanelog\.leosforge\.xyz\/)?(\/?[a-z0-9.-]+\.(?:png|ico|svg|webmanifest))"/g)) assert.ok(files.includes(m[2].replace(/^\//, '')), `${m[2]} is in the build`)
@@ -30,7 +31,8 @@ test('the site builds, ships its own files only and has the headers and the fall
       assert.doesNotMatch(body, /fetch\(["'`]https?:/, f)
       assert.doesNotMatch(body, /url\(["']?https?:/, f)
       assert.doesNotMatch(body, /sessionStorage|document\.cookie|indexedDB/, f)
-      if (f.endsWith('.js')) assert.ok((body.match(/localStorage/g) ?? []).length <= 4 && body.includes('airlanelog-theme'), 'localStorage only for the theme choice')
+      if (f === 'consent.js') assert.ok(body.includes('airlanelog-consent') && !body.includes('airlanelog-theme'), 'consent.js stores only the statistics choice')
+      else if (f.endsWith('.js')) assert.ok((body.match(/localStorage/g) ?? []).length <= 6 && body.includes('airlanelog-theme'), 'localStorage only for the theme choice')
       assert.ok(statSync(join(out, f)).size < 600_000, `${f} is small`)
     }
     // the operator details given in the environment are in the build, none of them in git

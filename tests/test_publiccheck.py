@@ -229,66 +229,33 @@ def test_the_note_about_the_cloudflare_script_reaches_the_publish_report(dist):
     ]
 
 
-# The Web Analytics beacon as Cloudflare added it to the SeaLaneLog site on 2026-12-25 (the token is a made-up one).
+# The Web Analytics beacon as Cloudflare's automatic setup injects it (the token is a made-up one). With manual setup and a consent banner it must never be served.
 TOKEN = "0123456789abcdef0123456789abcdef"
 BEACON = f"<!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{{\"token\": \"{TOKEN}\"}}'></script><!-- Cloudflare Pages Analytics -->"
+BEACON_PROBLEM = "/: the served page carries the Web Analytics beacon: automatic setup is still on in Cloudflare and injects it before any consent (switch it off; the site loads the beacon itself after Accept)"
 
 
-def beaconed(page=PAGE, bot=True):
-    """The page as Cloudflare serves it with Web Analytics on: the beacon, then the bot-detection script, then the end."""
-    return page.replace("</body>", BEACON + (CF_INJECTION if bot else "") + "</body>")
-
-
-def test_the_web_analytics_beacon_is_ignored_with_or_without_the_bot_detection_script_and_reported(dist):
-    for body in (beaconed(), beaconed(bot=False)):
-        result = run(dist, Site(dist, override=pages(dist, body)))
-        assert result["ok"], result["problems"]
-        assert any("Web Analytics" in n for n in result["notes"])
-    # another site token (32 hex digits) is the same beacon
-    assert run(dist, Site(dist, override=pages(dist, beaconed().replace(TOKEN, "f" * 32))))["ok"]
-    assert publiccheck.strip_web_analytics_beacon(beaconed(bot=False).encode()) == (PAGE.encode(), True)
-    assert publiccheck.strip_web_analytics_beacon(PAGE.encode()) == (PAGE.encode(), False)
-
-
-@pytest.mark.parametrize("name", [
-    "another host", "another script file", "an extra attribute", "a short token", "an upper-case token", "a double-quoted src", "no defer", "an inline script instead",
-    "the other comment missing", "a second script after it",
-])
-def test_a_lookalike_of_the_beacon_is_not_ignored(dist, name):
-    broken = {
-        "another host": BEACON.replace("static.cloudflareinsights.com", "static.cloudflareinsights.com.evil.example"),
-        "another script file": BEACON.replace("beacon.min.js", "beacon.js"),
-        "an extra attribute": BEACON.replace(" defer", " defer onload='x()'"),
-        "a short token": BEACON.replace(TOKEN, TOKEN[:31]),
-        "an upper-case token": BEACON.replace(TOKEN, TOKEN.upper().replace("X", "A")),
-        "a double-quoted src": BEACON.replace("src='https://static.cloudflareinsights.com/beacon.min.js'", 'src="https://static.cloudflareinsights.com/beacon.min.js"'),
-        "no defer": BEACON.replace(" defer", ""),
-        "an inline script instead": "<!-- Cloudflare Pages Analytics --><script>fetch('//evil.example')</script><!-- Cloudflare Pages Analytics -->",
-        "the other comment missing": BEACON[: -len("<!-- Cloudflare Pages Analytics -->")],
-        "a second script after it": BEACON + "<script src='https://evil.example/x.js'></script>",
-    }[name]
-    body = PAGE.replace("</body>", broken + CF_INJECTION + "</body>")
+@pytest.mark.parametrize("where", ["before the bot script", "alone", "twice", "in the head", "after the bot script"])
+def test_an_injected_web_analytics_beacon_fails_the_check_with_its_own_message(dist, where):
+    body = {
+        "before the bot script": PAGE.replace("</body>", BEACON + CF_INJECTION + "</body>"),
+        "alone": PAGE.replace("</body>", BEACON + "</body>"),
+        "twice": PAGE.replace("</body>", BEACON + BEACON + CF_INJECTION + "</body>"),
+        "in the head": PAGE.replace("<html>", "<html><head>" + BEACON + "</head>"),
+        "after the bot script": PAGE.replace("</body>", CF_INJECTION + BEACON + "</body>"),
+    }[where]
     result = run(dist, Site(dist, override=pages(dist, body)), wait=0)
-    assert not result["ok"] and "/: not the file just built (an older deployment or a cache is answering)" in result["problems"]
+    assert not result["ok"]
+    assert BEACON_PROBLEM in result["problems"]
 
 
-@pytest.mark.parametrize("case", ["twice", "in the head", "after the bot script", "after the end of the body", "with other text before the end"])
-def test_the_real_beacon_in_the_wrong_place_or_twice_is_not_ignored(dist, case):
-    if case == "twice":
-        body = PAGE.replace("</body>", BEACON + BEACON + CF_INJECTION + "</body>")
-    elif case == "in the head":
-        body = PAGE.replace("<html>", "<html><head>" + BEACON + "</head>")
-    elif case == "after the bot script":
-        body = PAGE.replace("</body>", CF_INJECTION + BEACON + "</body>")
-    elif case == "after the end of the body":
-        body = PAGE.replace("</body>", CF_INJECTION + "</body>" + BEACON)
-    else:
-        body = PAGE.replace("</body>", BEACON + "<p>x</p>" + CF_INJECTION + "</body>")
-    result = run(dist, Site(dist, override=pages(dist, body)), wait=0)
-    assert not result["ok"] and "/: not the file just built (an older deployment or a cache is answering)" in result["problems"]
+def test_a_page_without_the_beacon_passes_and_the_beacon_is_not_a_note(dist):
+    result = run(dist, Site(dist, override=pages(dist, inject())))
+    assert result["ok"], result["problems"]
+    assert not any("Web Analytics" in n for n in result["notes"])
 
 
-def test_the_beacon_is_ignored_only_on_html_pages(dist):
+def test_the_beacon_on_a_data_file_is_a_difference_too(dist):
     (dist / "data" / "meta.json").write_text('{"meta":1}')
     data = Response(200, {k: [v] for k, v in HEADERS.items()}, b'{"meta":1}' + BEACON.encode())
-    assert "/data/meta.json: not the file just built (an older deployment or a cache is answering)" in run(dist, Site(dist, override={**pages(dist, beaconed()), "/data/meta.json": data}), wait=0)["problems"]
+    assert "/data/meta.json: not the file just built (an older deployment or a cache is answering)" in run(dist, Site(dist, override={**pages(dist, inject()), "/data/meta.json": data}), wait=0)["problems"]

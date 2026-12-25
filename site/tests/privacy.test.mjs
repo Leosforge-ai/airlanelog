@@ -51,7 +51,7 @@ test('the only source that loads anything from another origin is the Turnstile l
   const contact = text(join(SITE, 'src', 'pages', 'Contact.tsx'))
   assert.match(contact, /TURNSTILE_SCRIPT = 'https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js\?render=explicit'/)
   assert.match(contact, /if \(!SITE_KEY \|\| !box\.current\) return/, 'no key, no request')
-  // nothing else in the program reaches the Cloudflare analytics host: the beacon is added by Cloudflare, not by the code
+  // nothing else in the program reaches the Cloudflare analytics host: the beacon is added by public/consent.js after Accept, never by the page or the app
   assert.ok(!sources().some(([, source]) => /cloudflareinsights/.test(source.replace(/<code>[^<]*<\/code>/g, '')) && !/thirdPartyHosts/.test(source)))
 })
 
@@ -137,18 +137,18 @@ test('Turnstile is drawn in the theme the page shows, also when the header switc
 test('for the contact form, Turnstile and Web Analytics the privacy notice names provider and location, transfer basis, retention and legal basis, in German and English', () => {
   const notice = text(join(SITE, 'src', 'pages', 'Datenschutz.tsx'))
   const para = (start) => { const at = notice.indexOf(start); assert.ok(at > 0, start); return notice.slice(at, notice.indexOf('</p>', at)) }
-  const de = { analytics: para('<strong>Cloudflare Web Analytics.</strong> Cloudflare misst'), form: para('<strong>Kontaktformular.</strong>'), turnstile: para('<strong>Spam-Schutz (Cloudflare Turnstile).</strong>') }
-  const en = { analytics: para('<strong>Cloudflare Web Analytics.</strong> Cloudflare measures'), form: para('<strong>Contact form.</strong>'), turnstile: para('<strong>Spam protection (Cloudflare Turnstile).</strong>') }
+  const de = { analytics: para('<strong>Cloudflare Web Analytics, nur mit Ihrer Einwilligung.</strong>'), form: para('<strong>Kontaktformular.</strong>'), turnstile: para('<strong>Spam-Schutz (Cloudflare Turnstile).</strong>') }
+  const en = { analytics: para('<strong>Cloudflare Web Analytics, only with your consent.</strong>'), form: para('<strong>Contact form.</strong>'), turnstile: para('<strong>Spam protection (Cloudflare Turnstile).</strong>') }
   for (const [name, p] of Object.entries(de)) {
     assert.match(p, /Cloudflare, Inc\.(?: \(USA\)|, USA\))/, `de ${name}: provider and location`)
     assert.match(p, /Abschnitt 3/, `de ${name}: transfer basis`)
     assert.match(p, /Aufbewahrungsfristen|31 Tage lang|spätestens drei Monate/, `de ${name}: retention`)
-    assert.match(p, /Art\. 6 Abs\. 1 lit\. [bf] (bzw\. lit\. f )?DSGVO/, `de ${name}: legal basis`)
+    assert.match(p, /Art\. 6 Abs\. 1 lit\. [abf] (bzw\. lit\. f )?DSGVO/, `de ${name}: legal basis`)
   }
   for (const [name, p] of Object.entries(en)) {
     assert.match(p, /Cloudflare, Inc\.(?: \(USA\)|, USA\))/, `en ${name}: provider and location`)
     assert.match(p, /section 3/, `en ${name}: transfer basis`)
     assert.match(p, /retention periods|31 days|three months after/, `en ${name}: retention`)
-    assert.match(p, /Art\. 6\(1\)\((b|f)\)/, `en ${name}: legal basis`)
+    assert.match(p, /Art\. 6\(1\)\((a|b|f)\)/, `en ${name}: legal basis`)
   }
 })

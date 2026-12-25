@@ -27,7 +27,7 @@ export default function Layout({ current, children }: { current: string; childre
           <div>
             <p className="!m-0 font-extrabold"><Logo height={24} tone="surface" /></p>
             <nav aria-label="Legal" className="footer-nav mt-2 flex flex-wrap gap-x-4">
-              {link('/contact', 'Contact')}{link('/impressum', 'Impressum')}{link('/datenschutz', 'Datenschutz')}{link('/sources', 'Sources and credits')}{link('/disclosures', 'Disclosures')}{import.meta.env.DEV && link('/design', 'Design system')}
+              {link('/contact', 'Contact')}{link('/impressum', 'Impressum')}{link('/datenschutz', 'Datenschutz')}<button type="button" className="linkbtn" data-consent-open>Statistics settings / Statistik-Einstellungen</button>{link('/sources', 'Sources and credits')}{link('/disclosures', 'Disclosures')}{import.meta.env.DEV && link('/design', 'Design system')}
             </nav>
           </div>
           <div className="space-y-2 text-small text-ink-2 [&_p]:m-0 [&_p]:max-w-[var(--container-read)]">

@@ -100,22 +100,10 @@ def strip_cloudflare_injection(body: bytes) -> tuple[bytes, bool]:
     return out, bool(n)
 
 
-# Cloudflare Web Analytics (automatic setup of the Pages project) adds its beacon to every HTML answer. The text below is what Cloudflare added to the
-# SeaLaneLog site on 2026-12-25: a comment, one external script with exactly these attributes, the same comment, in this order. Only the site token, 32 hex
-# characters, may differ. It is ignored only as a single copy standing directly before the final </body></html> of the page (after Cloudflare's bot-detection script
-# is taken out, which stands between the two). Any other attribute, host, token shape, place or second copy is not recognised and fails the comparison. The
-# CSP allows exactly this script host (see site/public/_headers). If Cloudflare changes the text the check fails (safe); look at the new text, then update this.
-_BEACON_PIECES = (
-    "<!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{\"token\": \"",
-    "\"}'></script><!-- Cloudflare Pages Analytics -->",
-)
-_BEACON = re.compile((re.escape(_BEACON_PIECES[0]) + r"[0-9a-f]{32}" + re.escape(_BEACON_PIECES[1]) + r"(?=</body>\s*</html>\s*\Z)").encode())
-
-
-def strip_web_analytics_beacon(body: bytes) -> tuple[bytes, bool]:
-    """The HTML without the Cloudflare Web Analytics beacon, and whether it was there. Call it after ``strip_cloudflare_injection``."""
-    out, n = _BEACON.subn(b"", body, count=1)
-    return out, bool(n)
+# Cloudflare Web Analytics is set up manually: the site loads the beacon itself, only after the visitor accepts the consent banner (site/public/consent.js).
+# So the served HTML never carries the beacon. If it does, the automatic setup of the Pages project is still on: Cloudflare injects the beacon into every page
+# before any banner can run. That is a problem, not something to ignore.
+_BEACON_HOST = b"cloudflareinsights.com"
 
 
 def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], Response], notes: set[str] | None = None) -> list[str]:
@@ -152,9 +140,8 @@ def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], 
         body = r.body
         if built is built_index:
             body, injected = strip_cloudflare_injection(body)
-            body, beacon = strip_web_analytics_beacon(body)
-            if beacon:
-                notes.add("Cloudflare Web Analytics adds its beacon script to every HTML page; the CSP allows exactly that host, and it is ignored in the comparison")
+            if _BEACON_HOST in body and _BEACON_HOST not in built:
+                problems.append(f"{path}: the served page carries the Web Analytics beacon: automatic setup is still on in Cloudflare and injects it before any consent (switch it off; the site loads the beacon itself after Accept)")
             if injected:
                 notes.add("Cloudflare appends its bot-detection script to every HTML page (a zone setting); the CSP blocks it, and it is ignored in the comparison")
         if _sha(body) != _sha(built):
