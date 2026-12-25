@@ -554,3 +554,18 @@ def test_publish_hands_the_production_deployment_to_keep_good(prepared):
     steps.keep_good = lambda production=None: seen.append(production)
     daily.publish(prepared, [DAY], "T", steps)
     assert seen == [{"hosts": ["h.airlanelog.pages.dev"], "deployment": "abc12345", "branch": "main"}]
+
+def test_the_real_deploy_step_does_not_run_the_public_check_itself_so_a_failed_check_can_roll_back(tmp_path, monkeypatch):
+    """Review: scripts/site_deploy.sh runs check-public under set -e; called from the deploy step, a failing check made the deploy step fail, publish stopped
+    there and the rollback of the public_check step never ran. The deploy step calls wrangler itself and leaves the checks to the next steps."""
+    commands: list = []
+
+    def fake_run(cmd, check, cwd, capture_output, text, timeout, env=None):
+        commands.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "✨ Deployment complete! Take a peek over at https://0a1b2c3d.airlanelog.pages.dev", "")
+
+    monkeypatch.setattr(daily.subprocess, "run", fake_run)
+    steps = daily.real_steps(root=tmp_path / "lake", repo=tmp_path, airports=tmp_path, desnz=tmp_path, airlines=tmp_path, routes=None, load_priors=tmp_path)
+    assert steps.deploy() == {"deployment": "0a1b2c3d", "branch": "main", "hosts": ["0a1b2c3d.airlanelog.pages.dev"]}
+    assert commands == [["npx", "--yes", "wrangler@4", "pages", "deploy", "site/dist", "--project-name", "airlanelog", "--branch", "main"]]
+    assert not any("site_deploy.sh" in " ".join(c) or "check-public" in " ".join(c) for c in commands)

@@ -504,7 +504,9 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
             raise SafeError("the site build failed: " + text.strip().splitlines()[-1][:200])
 
     def deploy() -> dict:
-        code, text = run_text(["scripts/site_deploy.sh", "main"])
+        # wrangler itself, not scripts/site_deploy.sh: the script runs check-public under `set -e`, so a failing check would end this step with an error and
+        # publish would stop before its public_check step, the one that rolls back. Here the checks are the next steps, and a failure there rolls back (review).
+        code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deploy", "site/dist", "--project-name", "airlanelog", "--branch", "main"])
         deployed = re.search(r"https://([a-f0-9]{8})\.airlanelog\.pages\.dev", text)
         if code or "Deployment complete" not in text:
             raise SafeError("the deployment did not complete: " + (text.strip().splitlines() or ["no output"])[-1][:200])
