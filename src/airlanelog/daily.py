@@ -371,6 +371,8 @@ class Steps:
     deploy_production: Callable[[], dict]
     wall_check: Callable[[list[str]], bool]
     rollback: Callable[[dict], str]
+    # Called once production passed its wall check: keeps that build as the one a later rollback redeploys.
+    keep_good: Callable[[], None] = lambda: None
     order: list[str] = field(default_factory=lambda: list(STEP_ORDER))
 
 
@@ -445,7 +447,8 @@ def publish(root: Path, days: list[date], approval_ref: str, steps: Steps, *, de
     step("build", steps.build, root)
     preview = step("deploy_preview", steps.deploy_preview)
     if not preview.get("walled"):
-        text = "the wall check failed on the preview deployment; production was not touched"
+        what = steps.rollback(preview)
+        text = f"the wall check failed on the preview deployment; production was not touched; {what}"
         _log(root, {"step": "deploy_preview", "status": "failed", "text": text})
         raise PublishStopped("deploy_preview", text, done)
     production = step("deploy_production", steps.deploy_production)
@@ -459,6 +462,7 @@ def publish(root: Path, days: list[date], approval_ref: str, steps: Steps, *, de
         text = f"the final wall check failed; {what}"
         _log(root, {"step": "wall_check", "status": "rolled_back", "text": text})
         raise PublishStopped("wall_check", text, done)
+    steps.keep_good()
     return {"end": end.isoformat(), "steps": done, "deployed": True, "deployment": production.get("deployment")}
 
 
@@ -516,16 +520,41 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
         code, _ = run_text(["scripts/site_wall_check.sh", *hosts, "airlanelog.pages.dev", "airlanelog.leosforge.xyz"])
         return code == 0
 
+    last_good = repo / "site" / "dist-last-good"
+
+    def keep_good() -> None:
+        """The build that just passed the wall check in production becomes the one a rollback redeploys."""
+        import shutil
+
+        tmp = last_good.with_name("dist-last-good.tmp")
+        shutil.rmtree(tmp, ignore_errors=True)
+        shutil.copytree(repo / "site" / "dist", tmp)
+        shutil.rmtree(last_good, ignore_errors=True)
+        tmp.rename(last_good)
+
     def rollback(deployment: dict) -> str:
-        """Production was deployed and the wall check failed: delete that deployment, never with --force. If Cloudflare refuses (it will not delete the live one), say so."""
-        if not deployment.get("deployment"):
+        """A deployment failed its wall check. Wrangler has no rollback command and Cloudflare refuses to delete the live production deployment, so: first
+        redeploy the last build that passed the wall check (site/dist-last-good) to the same branch, which makes it the active deployment again, then
+        delete the failed one (never with --force). Without a kept build, only the deletion is tried, and the message says what to do by hand."""
+        failed, branch = deployment.get("deployment"), deployment.get("branch") or "main"
+        if not failed:
             return "no deployment id to roll back; check the Pages dashboard now"
-        code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deployment", "delete", "--project-name", "airlanelog", deployment["deployment"]])
+        notes = []
+        if last_good.is_dir():
+            code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deploy", str(last_good), "--project-name", "airlanelog", "--branch", branch])
+            back = re.search(r"https://([a-f0-9]{8})\.airlanelog\.pages\.dev", text)
+            if code or not back:
+                return f"redeploying the last good build to {branch} failed: roll back in the Cloudflare Pages dashboard NOW"
+            notes.append(f"the last good build is active again on {branch} as {back.group(1)}")
+        code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deployment", "delete", "--project-name", "airlanelog", failed])
         if code == 0:
-            return f"deployment {deployment['deployment']} was deleted"
-        return f"deleting deployment {deployment['deployment']} failed ({text.strip().splitlines()[-1][:160] if text.strip() else 'no output'}): roll back to the previous deployment in the Cloudflare Pages dashboard NOW"
+            notes.append(f"the failed deployment {failed} was deleted")
+            return "; ".join(notes)
+        notes.append(f"deleting the failed deployment {failed} failed ({text.strip().splitlines()[-1][:160] if text.strip() else 'no output'})")
+        return "; ".join(notes) + ("" if last_good.is_dir() else ": roll back to the previous deployment in the Cloudflare Pages dashboard NOW")
 
     return Steps(
         approve=approve, window=window, site_data=site_data, site_check=site_check, purge=lambda r: retention.purge(r, dry_run=False),
         build=build, deploy_preview=lambda: deploy("wall-check"), deploy_production=lambda: deploy("main"), wall_check=wall_check, rollback=rollback,
+        keep_good=keep_good,
     )

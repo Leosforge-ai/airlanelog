@@ -2,6 +2,7 @@
 """R5: daily operation on real fixture days (the pipeline runs for real); only the network and the cloud are replaced."""
 
 import json
+import subprocess
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -183,9 +184,10 @@ def _fake_steps(calls, *, check=None, preview_walled=True, production_walled=Tru
     return daily.Steps(
         approve=lambda root, d, ref: calls.append(f"approve {d} {ref}"), window=rec("window"), site_data=rec("site_data"),
         site_check=lambda root, end: (calls.append("site_check"), check or [])[1], purge=rec("purge", {"skipped": []}), build=rec("build"),
-        deploy_preview=lambda: (calls.append("deploy_preview"), {"walled": preview_walled, "hosts": ["p.airlanelog.pages.dev"]})[1],
+        deploy_preview=lambda: (calls.append("deploy_preview"), {"walled": preview_walled, "hosts": ["p.airlanelog.pages.dev"], "deployment": "pre12345", "branch": "wall-check"})[1],
         deploy_production=lambda: (calls.append("deploy_production"), {"walled": production_walled, "hosts": ["h.airlanelog.pages.dev"], "deployment": "abc12345"})[1],
         wall_check=lambda hosts: (calls.append(f"wall_check {','.join(hosts)}"), final_wall)[1], rollback=lambda dep: (calls.append(f"rollback {dep['deployment']}"), "rolled back")[1],
+        keep_good=lambda: calls.append("keep_good"),
     )
 
 
@@ -209,7 +211,7 @@ def test_publish_runs_the_steps_in_order_with_one_reference_for_all_days(prepare
     steps = _fake_steps(calls)
     steps.approve = lambda r, d, ref: (calls.append(f"approve {d} {ref}"), release_dir(r, d, "approved"))
     result = daily.publish(prepared, [DAY], "TICKET-9", steps)
-    assert calls == [f"approve {DAY} TICKET-9", "window", "site_data", "site_check", "purge", "build", "deploy_preview", "deploy_production", "wall_check h.airlanelog.pages.dev"]
+    assert calls == [f"approve {DAY} TICKET-9", "window", "site_data", "site_check", "purge", "build", "deploy_preview", "deploy_production", "wall_check h.airlanelog.pages.dev", "keep_good"]
     assert result["deployed"] is True and result["end"] == DAY.isoformat() and result["steps"][0]["step"] == f"approve {DAY}"
     log = [json.loads(line) for line in (prepared / "daily" / "publish_log.jsonl").read_text().splitlines()]
     assert [e["status"] for e in log if e["step"] == "purge"] == ["start", "ok"]
@@ -240,9 +242,10 @@ def test_a_preview_that_is_not_behind_the_wall_never_reaches_production(prepared
     calls: list = []
     steps = _fake_steps(calls, preview_walled=False)
     steps.approve = lambda r, d, ref: (calls.append("approve"), release_dir(r, d, "approved"))
-    with pytest.raises(SafeError, match="preview deployment; production was not touched"):
+    with pytest.raises(SafeError, match="preview deployment; production was not touched; rolled back"):
         daily.publish(prepared, [DAY], "T", steps)
-    assert "deploy_production" not in calls and "rollback abc12345" not in calls
+    # the preview that is not walled is rolled back (deleted) at once, production is never deployed (review)
+    assert "deploy_production" not in calls and calls[-1] == "rollback pre12345" and "keep_good" not in calls
 
 
 @pytest.mark.parametrize("which", ["production", "final"])
@@ -252,7 +255,7 @@ def test_a_failed_wall_check_rolls_the_deployment_back(prepared, which):
     steps.approve = lambda r, d, ref: (calls.append("approve"), release_dir(r, d, "approved"))
     with pytest.raises(SafeError, match="wall check failed.*rolled back"):
         daily.publish(prepared, [DAY], "T", steps)
-    assert calls[-1] == "rollback abc12345"
+    assert calls[-1] == "rollback abc12345" and "keep_good" not in calls
 
 
 def test_publish_without_deploy_stops_after_the_purge(prepared):
@@ -424,3 +427,30 @@ def test_the_command_line_exits_with_the_distinct_codes(tmp_path, capsys, monkey
     capsys.readouterr()
     assert cli.main(["daily", "publish", "--day", "2026-12-18", "--approval-ref", "T", "--data-dir", str(tmp_path / "lake"), "--no-deploy"]) == 1
     assert "was not prepared" in capsys.readouterr().err
+
+
+def test_the_real_rollback_redeploys_the_last_good_build_before_deleting_the_failed_deployment(tmp_path, monkeypatch):
+    """Cloudflare will not delete the live production deployment and wrangler has no rollback command: the real rollback first makes the kept build
+    active again on the same branch, then deletes the failed deployment. Without a kept build it only tries the deletion and says to act by hand."""
+    repo = tmp_path / "repo"
+    (repo / "site" / "dist").mkdir(parents=True)
+    (repo / "site" / "dist" / "index.html").write_text("new")
+    commands: list = []
+
+    def fake_run(cmd, check, cwd, capture_output, text, timeout, env=None):
+        commands.append(cmd)
+        out = "✨ Deployment complete! Take a peek over at https://0a1b2c3d.airlanelog.pages.dev" if cmd[4] == "deploy" else "deleted"
+        return subprocess.CompletedProcess(cmd, 0, out, "")
+
+    monkeypatch.setattr(daily.subprocess, "run", fake_run)
+    steps = daily.real_steps(root=tmp_path / "lake", repo=repo, airports=tmp_path, desnz=tmp_path, airlines=tmp_path, routes=None, load_priors=tmp_path)
+    text = steps.rollback({"deployment": "deadbeef", "branch": "main"})
+    assert commands == [["npx", "--yes", "wrangler@4", "pages", "deployment", "delete", "--project-name", "airlanelog", "deadbeef"]]
+    assert "failed deployment deadbeef was deleted" in text
+    steps.keep_good()  # production passed: the build is kept
+    assert (repo / "site" / "dist-last-good" / "index.html").read_text() == "new"
+    commands.clear()
+    text = steps.rollback({"deployment": "deadbeef", "branch": "main"})
+    assert commands[0][:4] == ["npx", "--yes", "wrangler@4", "pages"] and commands[0][4:] == ["deploy", str(repo / "site" / "dist-last-good"), "--project-name", "airlanelog", "--branch", "main"]
+    assert commands[1][-1] == "deadbeef" and "delete" in commands[1]
+    assert text == "the last good build is active again on main as 0a1b2c3d; the failed deployment deadbeef was deleted"
