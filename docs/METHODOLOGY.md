@@ -467,6 +467,31 @@ descent is scaled with the same factor as the cruise although the generic curve 
 - **Stage length.** Relative to a fitted type, a generic-curve widebody drifts by 12% to 16% between 600 and 6,000 km (B763 against A332 0.99 to 1.16, B772 against A333 1.80 to 2.02), because the curve is right at take-off and wrong in cruise. A factor fitted at long-haul stages therefore over-corrects a short widebody flight by about 5% (the freighter 767 check at 1,515 km: 0.95). This is inside the added uncertainty. Scaling only the cruise fuel flow would be more physical; that is not built.
 - **Uncertainty.** For not-comparable types whose measured offset exceeded their band, the band was widened: A306 50% (model about 1.45 times the freighter airlines' fuel), A359 40% and B744 40%.
 
+
+### Europe to North America as a region of its own, and the share filled in over the ocean (feat/region-eu-na, 2026-12-25)
+
+**Region.** Legs between Europe and North America used to fall into INTERREGIONAL, a region no gate could open (23% to 27% of its legs had an unknown airport). They are now `EU_NA` (`[[pairs]]` in `seeds/regions.toml`), judged by gate 2 at the same 15% as every other region, on the same basis
+(observed plus inferred airports). Measured on 18 to 22 December (legs / unknown share, limit 15%):
+
+| Day | EU | NA | EU_NA (new) | INTERREGIONAL before | INTERREGIONAL after |
+| --- | --- | --- | --- | --- | --- |
+| 18 Dec | 7,982 / 10.0% | 9,998 / 10.2% | **643 / 10.6%, open** | 5,153 / 25.4% | 4,510 / 27.6% |
+| 19 Dec | 7,955 / 12.0% | 25,652 / 14.9% | **1,200 / 11.5%, open** | 7,495 / 26.5% | 6,295 / 29.3% |
+| 20 Dec | 8,721 / 10.3% | 23,378 / 9.5% | **1,057 / 6.7%, open** | 6,922 / 23.1% | 5,865 / 26.1% |
+| 21 Dec | 8,643 / 10.5% | 22,644 / 9.3% | **1,088 / 8.0%, open** | 6,660 / 23.5% | 5,572 / 26.5% |
+| 22 Dec | 7,928 / 10.4% | 24,033 / 7.8% | **1,048 / 6.1%, open** | 6,645 / 23.8% | 5,597 / 27.1% |
+
+**The EU and NA figures do not change**: the transatlantic legs were never in them. Only INTERREGIONAL changes (its remaining legs are worse, still closed) and 643 to 1,200 legs a day (3% to 4% more) become publishable. The overall gate 2 value over the open regions moves by at most 0.1 point
+(for example 14.18% to 14.09% on 19 December, which is close to the 15% line because of North America).
+**Share filled in.** Each EU_NA leg carries `ocean_gap_share_pct`: the distance between consecutive positions more than 300 s apart (the stretch bridged on a great circle) over the track distance (`gap_km` in `tracks.summarize`), rounded to 0.1. A leg with positions all the way has 0.0, a leg of another region has no value.
+It is in Gold (`mart_leg_flags_current`), counted in every static file (`pct_fill_ocean_gap`) and in the disclosure block (`ocean_gap`: legs, legs with a gap, median, 95th percentile, legs not comparable). The fill kind is `OCEAN_GAP`. "Ocean" is the usual case, not a test: a gap of more than 300 s over land counts too.
+**Uncertainty.** The measurement of the error of a bridged stretch (E3) reaches 40% of the leg (2.78%). Beyond it the error is extrapolated as 2.78% times (share / 40)^2 (`gap_extrapolation_exponent`, an assumption in `seeds/fuel_uncertainty.toml`): 5.1% at the median share of 54%, 11.1% at 80%. It enters the fuel band as an independent error in place of the time-share gap
+term, whichever share is larger. Wind and the real routing over the ocean are not in it (no wind is modelled anywhere, see "Sources of error").
+**Large gaps: graded lower or not comparable?** Data of 18 to 22 December, 4,217 transatlantic legs with a fuel estimate: every leg has a gap, the median share is 54% (5th to 95th percentile 39% to 79%), 67% of the legs are above 50%, 15% above 70%, 3.6% above 80%. Within the same type and airport pair the fuel per kilometre does not depend on the share
+(slope 0.01% per point over 16 cells; median difference to the cell median 0.0% in every band), because the model fills the gap in alike, so the data cannot say the large gaps are biased; the spread inside a cell grows (middle half 2.3 points wide at 20% to 40%, 3.8 at 80% to 100%). **Chosen:** the grade stays as the existing rule gives it (a gap of more than 20% of the leg is grade C, so every transatlantic flight is C), and a leg with more than **80%** of its distance filled in is
+**marked not comparable** (`NOT_COMPARABLE`, kept out of comparisons and rankings, still in the totals). Why 80%: less than a fifth of the track was received, the spread begins to grow, and it is a limit that touches 3.6% of the legs and not the typical flight. Grade D was not used: D means no fuel estimate or an unsettled mass, which is not the case. The 80% is a judgement and lives in the seed (`[ocean_gap]`).
+
+
 ## Load priors (M8a)
 
 Allocation needs passengers and cargo per leg and no operator publishes them per flight, so they are priors resolved in layers from open statistics

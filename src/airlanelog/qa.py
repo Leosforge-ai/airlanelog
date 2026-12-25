@@ -40,6 +40,11 @@ def load_regions(db: duckdb.DuckDBPyConnection) -> dict:
         "INSERT INTO silver_star.dim_region VALUES (?, ?)",
         [(r["continent"], r["region"]) for r in data["regions"]],
     )
+    db.execute("DELETE FROM silver_star.dim_region_pair")
+    db.executemany(
+        "INSERT INTO silver_star.dim_region_pair VALUES (?, ?, ?)",
+        [row for p in data.get("pairs", []) for row in ((p["continents"][0], p["continents"][1], p["region"]), (p["continents"][1], p["continents"][0], p["region"]))],
+    )
     db.execute("DELETE FROM control.region_policy")
     db.execute(
         "INSERT INTO control.region_policy (threshold_pct, gate_basis, version, include_neither)"

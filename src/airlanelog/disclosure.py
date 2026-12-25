@@ -17,6 +17,17 @@ from .errors import SafeError
 from .reference import iso14083
 
 
+def _ocean_limit() -> float:
+    """The share of the distance filled in over the ocean above which a leg is not comparable (seeds/regions.toml, [ocean_gap])."""
+    import tomllib
+    from importlib.resources import files
+
+    return float(tomllib.loads(files("airlanelog").joinpath("seeds", "regions.toml").read_text())["ocean_gap"]["not_comparable_over_pct"])
+
+
+OCEAN_NOT_COMPARABLE_OVER_PCT = _ocean_limit()
+
+
 @dataclass(frozen=True)
 class Kind:
     code: str
@@ -132,9 +143,17 @@ KINDS = (
     Kind(
         "NOT_COMPARABLE",
         "Fuel model not validated: keep out of comparisons",
-        "The fuel model of this aircraft type could not be validated against published fuel statistics, or is the model of another aircraft. "
-        "The flight counts in totals with a wider uncertainty, and must not be ranked or compared with other types.",
-        "fe_fuel_comparable IS FALSE",
+        "The fuel model of this aircraft type could not be validated against published fuel statistics, or is the model of another aircraft, or "
+        f"more than {OCEAN_NOT_COMPARABLE_OVER_PCT:g} percent of the flight over the ocean was filled in. The flight counts in totals with a wider uncertainty, and must not be ranked or compared.",
+        f"fe_fuel_comparable IS FALSE OR coalesce(ocean_gap_share_pct, 0) > {OCEAN_NOT_COMPARABLE_OVER_PCT!r}",
+    ),
+    Kind(
+        "OCEAN_GAP",
+        "Part of the flight over the ocean was filled in",
+        "No positions were received for part of this flight between Europe and North America (mostly over the ocean). That stretch is filled in "
+        "with a straight great-circle flight at the speeds before and after it, without wind or the real routing. The share of the distance is given "
+        "(ocean_gap_share_pct); the uncertainty grows with it, and above the limit stated in the data the flight is marked not comparable.",
+        "coalesce(ocean_gap_share_pct, 0) > 0",
     ),
 )
 CODES = tuple(k.code for k in KINDS)
@@ -219,6 +238,24 @@ def fuel_models(db, run_id) -> dict:
             {"type": t, "scale": s, "comparable": bool(c), "uncertainty_pct": u, "sibling_model": m, "evidence": e, "legs": n}
             for t, s, c, u, m, e, n in rows
         ],
+    }
+
+
+def ocean_gap(db, run_id) -> dict:
+    """The legs between paired continents (Europe and North America) that are published, and how much of them was filled in with no positions received."""
+    n, filled, median, p95, over = db.execute(
+        """SELECT count(*), count(*) FILTER (WHERE ocean_gap_share_pct > 0), median(ocean_gap_share_pct), quantile_cont(ocean_gap_share_pct, 0.95),
+                  count(*) FILTER (WHERE ocean_gap_share_pct > ?)
+           FROM silver_star.v_publishable WHERE calc_run_id = ? AND is_default_rule AND ocean_gap_share_pct IS NOT NULL""",
+        [OCEAN_NOT_COMPARABLE_OVER_PCT, run_id],
+    ).fetchone()
+    return {
+        "legs": n,
+        "legs_with_gap": filled,
+        "median_share_pct": None if median is None else round(median, 1),
+        "p95_share_pct": None if p95 is None else round(p95, 1),
+        "not_comparable_over_pct": OCEAN_NOT_COMPARABLE_OVER_PCT,
+        "legs_not_comparable": over,
     }
 
 
@@ -307,6 +344,7 @@ def block(db, run_id) -> dict:
         "withheld": withheld(db, run_id),
         "load_cell_rule": load_cell_rule(db, run_id),
         "fuel_models": fuel_models(db, run_id),
+        "ocean_gap": ocean_gap(db, run_id),
         "general": list(GENERAL_TEXT),
         "intensity_rules": intensity_text(),
         "uncertainty": {

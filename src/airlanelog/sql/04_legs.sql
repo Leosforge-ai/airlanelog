@@ -22,7 +22,7 @@ SELECT leg_key,$build AS leg_build_run_id,w.aircraft_sk,$date AS dep_date_utc,de
        CASE WHEN origin_icao IS NOT NULL THEN 'OBSERVED_SNAP' WHEN origin_icao_inferred IS NOT NULL THEN 'CALLSIGN_ROUTE_TABLE' END AS origin_source,
        CASE WHEN dest_icao IS NOT NULL THEN 'OBSERVED_SNAP' WHEN dest_icao_inferred IS NOT NULL THEN 'CALLSIGN_ROUTE_TABLE' END AS dest_source,
        inference_evidence,route_table_sha256,
-       origin_region,dest_region,origin_snap_dist_km,dest_snap_dist_km,track_dist_km,gcd_km,gap_count,max_gap_s,gap_durations_s,split_reason,
+       origin_region,dest_region,origin_snap_dist_km,dest_snap_dist_km,track_dist_km,gcd_km,gap_count,gap_km,max_gap_s,gap_durations_s,split_reason,
        flight_purpose,struct_pack(icao24:=v.icao24,origin_icao:=origin_icao,dest_icao:=dest_icao,bucket:=departure//900000) AS match_key_15m,
        list_filter([IF(gap_count>0,'GAP_BRIDGED',NULL),
                     IF($partial AND NOT ground_start AND departure-epoch_ms($date::TIMESTAMP)<=2700000,'OPEN_START',NULL),
@@ -42,7 +42,9 @@ SELECT leg_key,$build AS leg_build_run_id,strftime($date,'%Y%m%d')::INT AS dep_d
        route_table_sha256,json_extract_string(inference_evidence,'$.rule') AS inference_mode,
        IF(origin_icao IS NULL AND origin_icao_inferred IS NOT NULL, greatest(0, json_extract(inference_evidence,'$.along_first_km')::DOUBLE), NULL) AS origin_missing_km,
        IF(dest_icao IS NULL AND dest_icao_inferred IS NOT NULL, greatest(0, json_extract(inference_evidence,'$.length_km')::DOUBLE - json_extract(inference_evidence,'$.along_last_km')::DOUBLE), NULL) AS dest_missing_km,flight_purpose,TRUE AS is_commercial,
-       FALSE AS is_surface,track_dist_km,gcd_km
+       FALSE AS is_surface,track_dist_km,gcd_km,gap_km,
+       IF(EXISTS (SELECT 1 FROM silver_star.dim_region_pair pr WHERE pr.continent_a=w.origin_region AND pr.continent_b=w.dest_region),
+          round(least(100.0, 100.0*coalesce(w.gap_km,0)/nullif(w.track_dist_km,0)),1),NULL) AS ocean_gap_share_pct
 FROM work w JOIN versions v ON w.aircraft_sk=v.aircraft_sk AND w.type=v.doc8643_typecode AND w.dep_ts_utc>=v.valid_from_utc
 LEFT JOIN silver_star.dim_operator_scd2 o ON o.icao_airline_code=left(w.flight,3);
 

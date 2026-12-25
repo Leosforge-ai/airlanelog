@@ -133,7 +133,7 @@ def build(db, root: Path, day, airports: Path, *, partial=False, shards=32, rout
         [run, build_id, source, code["commit"], code["dirty"]],
     )
     db.execute("""CREATE TEMP TABLE work(leg BIGINT,aircraft_sk BIGINT,type VARCHAR,flight VARCHAR,
-      departure BIGINT,arrival BIGINT,track_dist_km DOUBLE,max_gap_s DOUBLE,gap_count INTEGER,gap_durations_s DOUBLE[],split_reason VARCHAR,x DOUBLE,y DOUBLE,u DOUBLE,v DOUBLE,
+      departure BIGINT,arrival BIGINT,track_dist_km DOUBLE,max_gap_s DOUBLE,gap_count INTEGER,gap_km DOUBLE,gap_durations_s DOUBLE[],split_reason VARCHAR,x DOUBLE,y DOUBLE,u DOUBLE,v DOUBLE,
       origin_region VARCHAR,dest_region VARCHAR,tas_source VARCHAR,origin_airport_sk BIGINT,dest_airport_sk BIGINT,origin_icao VARCHAR,dest_icao VARCHAR,
       origin_snap_dist_km DOUBLE,dest_snap_dist_km DOUBLE,first_ping BIGINT,last_ping BIGINT,ground_start BOOLEAN,ground_end BOOLEAN,taxi_s DOUBLE,
       gcd_km DOUBLE,leg_key UUID,flight_purpose VARCHAR,dep_ts_utc TIMESTAMPTZ,arr_ts_utc TIMESTAMPTZ,

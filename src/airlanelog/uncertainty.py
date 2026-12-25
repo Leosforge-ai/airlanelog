@@ -342,7 +342,16 @@ def band_columns(seed: dict | None = None) -> str:
     syn = f"IF(fuel_model_class IN ('SYNONYM', 'SURROGATE'), CASE body_class {by_body} ELSE {swap['all']!r} END, 0.0)"
     full_gs, mixed = m["ground_speed_full_abs_p68_pct"], m["ground_speed_mixed_gs_share"]
     gs = f"CASE fe_tas_source WHEN 'GS_RAW' THEN {full_gs!r} WHEN 'MIXED' THEN {full_gs * mixed!r} ELSE 0.0 END"
-    gap = interp_sql("coalesce(fe_gap_interpolated_pct, 0)", [0.0, *m["gap_share_pct"]], [0.0, *m["gap_abs_p68_pct"]])
+    # The share of the track filled in: the larger of the time share bridged and, on a leg between Europe and North America, the distance share with
+    # no positions received. The measurement (E3) reaches 40%; beyond it the error is extrapolated as the share over 40% to the power of an assumed
+    # exponent (assumption, METHODOLOGY), because no stretch longer than 40% was removed and compared.
+    share = "greatest(coalesce(fe_gap_interpolated_pct, 0), coalesce(ocean_gap_share_pct, 0))"
+    last_share, last_abs = m["gap_share_pct"][-1], m["gap_abs_p68_pct"][-1]
+    gap = (
+        f"IF({share} > {last_share!r}, {last_abs!r} * pow({share} / {last_share!r}, {a['gap_extrapolation_exponent']!r}), "
+        + interp_sql(share, [0.0, *m["gap_share_pct"]], [0.0, *m["gap_abs_p68_pct"]])
+        + ")"
+    )
     start = interp_sql("origin_missing_km", [0.0, *m["missing_km"]], [0.0, *m["shortfall_start_median_pct"]])
     end = interp_sql("dest_missing_km", [0.0, *m["missing_km"]], [0.0, *m["shortfall_end_median_pct"]])
     grade = seed["grade"]
