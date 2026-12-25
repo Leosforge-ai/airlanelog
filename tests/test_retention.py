@@ -2,6 +2,7 @@
 
 import json
 from datetime import date, timedelta
+from pathlib import Path
 
 import duckdb
 import pytest
@@ -514,3 +515,124 @@ def test_a_run_named_in_any_release_record_is_never_stale(failed_lake):
     release(failed_lake, "2026-12-21", F)  # F becomes a published run too: two current runs, the day is skipped, nothing deleted
     result = purge(failed_lake, RECENT, dry_run=False)
     assert result["partitions"] == [] and len(left(failed_lake)) == 6
+
+
+# Run tables (runs/<run>/): they go with the positions of a superseded or stale run; the current run's stay.
+
+
+def run_tables(root, run, day=None, status=None, at=None):
+    path = root / "runs" / run
+    (path / "fact_flight_leg").mkdir(parents=True, exist_ok=True)
+    (path / "fact_flight_leg" / "data_0.parquet").write_bytes(b"t" * 50)
+    if day:
+        (path / "pipeline_manifest.json").write_text(json.dumps({"run_id": run, "day": day, "status": status, "steps": {"build": {"at": at}}}))
+    return path
+
+
+def test_the_tables_of_a_superseded_run_go_and_the_current_run_keeps_its_own(day_lake):
+    run_tables(day_lake, A)
+    run_tables(day_lake, B)
+    result = purge(day_lake, RECENT, dry_run=False)
+    assert not (day_lake / "runs" / A).exists() and (day_lake / "runs" / B / "fact_flight_leg" / "data_0.parquet").exists()
+    tables = [p for p in result["partitions"] if p["kind"] == "superseded_run_tables"]
+    assert [(p["path"], p["run_id"], p["superseded_by"], p["bytes"]) for p in tables] == [(f"runs/{A}", A, B, 50)]
+    assert (day_lake / "audit" / A / "audit_bundle.json").exists()  # the audit bundle of the superseded run stays
+    log = [json.loads(line) for line in (day_lake / "retention_log.jsonl").read_text().splitlines()]
+    assert any(p["kind"] == "superseded_run_tables" for entry in log for p in entry["partitions"])
+
+
+def test_a_failed_run_is_found_from_its_pipeline_manifest_when_its_state_archive_is_gone(failed_lake):
+    (failed_lake / f"work/2026-12-21/state-{F}.json").unlink()
+    run_tables(failed_lake, F, "2026-12-21", "QA_FAILED", "2026-12-21T10:00:00+00:00")
+    run_tables(failed_lake, B, "2026-12-21", "PUBLISHED", "2026-12-21T12:00:00+00:00")
+    result = purge(failed_lake, RECENT, dry_run=False)
+    assert sorted(p["kind"] for p in result["partitions"]) == ["stale_positions"] * 3 + ["stale_run_tables"]
+    assert not (failed_lake / "runs" / F).exists() and (failed_lake / "runs" / B).exists()
+    assert left(failed_lake) == [f"run-{B}-0.parquet"] * 3
+
+
+def test_a_run_that_is_any_days_current_state_is_never_stale(failed_lake):
+    # F's own manifest says it failed before B was built, but F is now the live attempt of the day (state.json): kept with its tables
+    (failed_lake / f"work/2026-12-21/state-{F}.json").unlink()
+    write_state(failed_lake, "2026-12-21", F, "QA_FAILED", "2026-12-21T10:00:00+00:00", archived=False)
+    write_state(failed_lake, "2026-12-21", B, "PUBLISHED", "2026-12-21T12:00:00+00:00")
+    run_tables(failed_lake, F, "2026-12-21", "QA_FAILED", "2026-12-21T10:00:00+00:00")
+    assert purge(failed_lake, RECENT, dry_run=False)["partitions"] == []
+    assert (failed_lake / "runs" / F).exists() and len(left(failed_lake)) == 6
+
+
+def test_a_failed_run_with_an_unreadable_or_foreign_manifest_is_kept_with_its_tables(failed_lake):
+    (failed_lake / f"work/2026-12-21/state-{F}.json").unlink()
+    run_tables(failed_lake, B, "2026-12-21", "PUBLISHED", "2026-12-21T12:00:00+00:00")
+    run_tables(failed_lake, F)
+    (failed_lake / "runs" / F / "pipeline_manifest.json").write_text("{not json")
+    result = purge(failed_lake, RECENT, dry_run=False)
+    assert result["partitions"] == [] and any("pipeline manifest unreadable" in s["reason"] for s in result["skipped"])
+    assert (failed_lake / "runs" / F).is_dir() and len(left(failed_lake)) == 6
+    # a manifest that names another run (a copied folder) does not count as that run's record either
+    (failed_lake / "runs" / F / "pipeline_manifest.json").write_text(json.dumps({"run_id": C, "day": "2026-12-21", "status": "QA_FAILED", "steps": {"build": {"at": "2026-12-21T10:00:00+00:00"}}}))
+    assert purge(failed_lake, RECENT, dry_run=False)["partitions"] == [] and (failed_lake / "runs" / F).is_dir()
+
+
+def test_a_run_with_tables_but_no_manifest_and_no_state_is_unfinished_and_kept(failed_lake):
+    (failed_lake / f"work/2026-12-21/state-{F}.json").unlink()
+    run_tables(failed_lake, F)  # no manifest at all
+    run_tables(failed_lake, B, "2026-12-21", "PUBLISHED", "2026-12-21T12:00:00+00:00")
+    assert purge(failed_lake, RECENT, dry_run=False)["partitions"] == []
+    assert (failed_lake / "runs" / F).is_dir()
+
+
+def test_a_failed_run_is_kept_when_the_manifest_of_the_published_run_is_missing_or_has_no_times(failed_lake):
+    (failed_lake / f"work/2026-12-21/state-{F}.json").unlink()
+    (failed_lake / "work/2026-12-21/state.json").unlink()  # no record of B's own build time anywhere
+    run_tables(failed_lake, F, "2026-12-21", "QA_FAILED", "2026-12-21T10:00:00+00:00")
+    run_tables(failed_lake, B)
+    assert purge(failed_lake, RECENT, dry_run=False)["partitions"] == []
+    assert (failed_lake / "runs" / F).is_dir()
+
+
+def test_a_pending_run_built_after_the_published_run_is_kept_with_its_tables(failed_lake):
+    (failed_lake / f"work/2026-12-21/state-{F}.json").unlink()
+    run_tables(failed_lake, B, "2026-12-21", "PUBLISHED", "2026-12-21T12:00:00+00:00")
+    run_tables(failed_lake, C, "2026-12-21", "AWAITING_APPROVAL", "2026-12-22T09:00:00+00:00")  # a restate waiting for approval, newer than B
+    run_files(failed_lake, C)
+    assert purge(failed_lake, RECENT, dry_run=False)["partitions"] == []
+    assert (failed_lake / "runs" / C).is_dir() and f"run-{C}-0.parquet" in left(failed_lake)
+
+
+def test_run_tables_of_a_stale_run_go_but_gold_audit_release_records_and_aircraft_stay(failed_lake):
+    (failed_lake / f"work/2026-12-21/state-{F}.json").unlink()
+    run_tables(failed_lake, F, "2026-12-21", "QA_FAILED", "2026-12-21T10:00:00+00:00")
+    run_tables(failed_lake, B, "2026-12-21", "PUBLISHED", "2026-12-21T12:00:00+00:00")
+    for rel in (f"audit/{F}/audit_bundle.json", f"audit/{B}/audit_bundle.json", "gold/mart_leg_emissions_current/run-x.parquet", "silver/aircraft/map.parquet"):
+        (failed_lake / rel).parent.mkdir(parents=True, exist_ok=True)
+        (failed_lake / rel).write_bytes(b"keep")
+    before = {p.relative_to(failed_lake) for p in failed_lake.rglob("*") if p.is_file() and "runs" not in p.parts and "silver/positions" not in str(p)}
+    result = purge(failed_lake, RECENT, dry_run=True)
+    assert [p["path"] for p in result["partitions"] if p["kind"] == "stale_run_tables"] == [f"runs/{F}"]
+    assert (failed_lake / "runs" / F).exists()  # a dry run deletes nothing
+    purge(failed_lake, RECENT, dry_run=False)
+    assert not (failed_lake / "runs" / F).exists() and (failed_lake / "runs" / B).is_dir()
+    assert {p.relative_to(failed_lake) for p in failed_lake.rglob("*") if p.is_file() and "runs" not in p.parts and "silver/positions" not in str(p)} >= before - {Path(f"work/2026-12-21/state-{F}.json")}
+    assert (failed_lake / "gold/_releases/dep_date=2026-12-21" / f"release-{B}.json").is_file()
+
+
+def test_a_symlinked_or_stray_runs_entry_is_never_followed(day_lake, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "precious.txt").write_text("keep")
+    (day_lake / "runs").mkdir(exist_ok=True)
+    (day_lake / "runs" / A).symlink_to(outside, target_is_directory=True)  # a superseded run id, but a link
+    purge(day_lake, RECENT, dry_run=False)
+    assert (outside / "precious.txt").read_text() == "keep"
+    (day_lake / "runs" / A).unlink()
+    (day_lake / "runs" / A).write_text("a file, not a run folder")
+    assert purge(day_lake, RECENT, dry_run=False)["partitions"] == [] and (day_lake / "runs" / A).is_file()
+
+
+def test_a_runs_entry_that_links_to_gold_inside_the_lake_is_not_deleted_or_followed(day_lake):
+    (day_lake / "runs").mkdir(exist_ok=True)
+    (day_lake / "runs" / A).symlink_to(day_lake / "gold" / "mart_leg_emissions_current", target_is_directory=True)
+    result = purge(day_lake, RECENT, dry_run=False)
+    assert not any(p["kind"].endswith("_run_tables") for p in result["partitions"])
+    assert (day_lake / "gold/mart_leg_emissions_current/run-a.parquet").read_bytes() == b"gold"

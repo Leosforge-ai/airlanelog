@@ -22,10 +22,11 @@ of its day and nothing reads its positions: a rebuild re-reads the archive named
 download), never the old run's files. The rule deletes exactly those files, by run id, whatever their date. It keeps the
 files of every current run, of a run without a release record (pending AWAITING_APPROVAL, QA_FAILED or unfinished), and
 of a superseded run whose superseding run has no release record yet. It skips a day whose release records do not show
-exactly one current run, and a day with an unreadable record. The same holds for a failed or abandoned attempt (QA_FAILED,
+exactly one current run, and a day with an unreadable record. The run's own tables (``runs/<run>/``, the Parquet copies of its
+legs and fuel facts and its pipeline manifest) go with it: an audit bundle records everything needed to check a published run. The same holds for a failed or abandoned attempt (QA_FAILED,
 or set aside before approval) whose archived state names a day with a published run built after it: that attempt is stale
-(``stale_runs``). A failed run of a day with nothing published, or the day's current ``state.json``, stays until the date rule. Gold, release records, audit bundles, run tables
-(``runs/``), ``silver/aircraft`` and reference data are never touched.
+(``stale_runs``). A failed run of a day with nothing published, or the day's current ``state.json``, stays until the date rule. Gold, release records, audit bundles, the tables of current, pending and unfinished runs, ``silver/aircraft`` and
+reference data are never touched.
 """
 
 from __future__ import annotations
@@ -219,8 +220,8 @@ def _times(state: dict) -> list[str]:
 def stale_runs(root: Path, skipped: list) -> dict[str, dict]:
     """Abandoned or failed run id -> {"by": the published run that replaced it, "day": dep date}.
 
-    A run is stale when all of this holds: its archived state ``work/<day>/state-<run>.json`` names that day; it is in no release
-    record (neither published nor superseded) and is not the day's current ``state.json``; the day has exactly one current published
+    A run is stale when all of this holds: its archived state ``work/<day>/state-<run>.json`` or its ``runs/<run>/pipeline_manifest.json``
+    names that day; it is in no release record (neither published nor superseded) and is no day's current ``state.json``; the day has exactly one current published
     run; and that published run was built after the last step of the stale run. Anything missing or unreadable keeps the run (it is
     reported under ``skipped`` only when a record or state cannot be read), and a failed run of a day with nothing published stays
     until the date rule.
@@ -238,30 +239,49 @@ def stale_runs(root: Path, skipped: list) -> dict[str, dict]:
         now = [str(r["run_id"]) for r in records if r["run_id"] not in replaced]
         if len(now) == 1:
             current[day_dir.name.removeprefix("dep_date=")] = now[0]
-    out: dict[str, dict] = {}
-    work = root / "work"
+    # Every record of a run's day and steps: archived day states (work/<day>/state-<run>.json) and the pipeline manifests the runs
+    # wrote (runs/<run>/pipeline_manifest.json, the same fields). A record counts only when its file name, its run id and its day agree.
+    records: dict[str, dict] = {}
+    live: set[str] = set()
+    work, runs = root / "work", root / "runs"
     for day_dir in sorted(work.glob("*")) if work.is_dir() else []:
-        day = day_dir.name
-        if not _DAY.match(day) or day_dir.is_symlink() or day not in current:
+        if not _DAY.match(day_dir.name) or day_dir.is_symlink():
             continue
-        published = current[day]
         try:
             states = {p: json.loads(p.read_text()) for p in day_dir.glob("state*.json") if not p.is_symlink()}
         except (OSError, ValueError):
             skipped.append({"path": str(day_dir.relative_to(root)), "reason": "state file unreadable, failed runs of this day kept"})
-            continue
-        live = states.get(day_dir / "state.json", {}).get("run_id")
-        built = [s for s in states.values() if s.get("run_id") == published]
-        if not built or not _times(built[0]):
-            continue  # the build time of the published run is unknown: keep
-        published_at = min(_times(built[0]))
+            return {}
         for path, state in states.items():
-            m = re.match(rf"^state-({_RUN.pattern[1:-1]})\.json$", path.name)
-            if not m or m[1] in named or m[1] == live or state.get("run_id") != m[1] or state.get("day") != day:
+            if path.name == "state.json":
+                if state.get("run_id"):
+                    live.add(str(state["run_id"]))
+                    records.setdefault(str(state["run_id"]), {**state, "day": state.get("day", day_dir.name)})
                 continue
-            steps = _times(state)
-            if steps and steps[-1] < published_at:
-                out[m[1]] = {"by": published, "day": day, "status": state.get("status")}
+            m = re.match(rf"^state-({_RUN.pattern[1:-1]})\.json$", path.name)
+            if m and state.get("run_id") == m[1] and state.get("day") == day_dir.name:
+                records.setdefault(m[1], state)
+    for path in sorted(runs.glob("*/pipeline_manifest.json")) if runs.is_dir() else []:
+        if path.is_symlink() or path.parent.is_symlink() or not _RUN.match(path.parent.name):
+            continue
+        try:
+            manifest = json.loads(path.read_text())
+        except (OSError, ValueError):
+            skipped.append({"path": str(path.relative_to(root)), "reason": "pipeline manifest unreadable, its run kept"})
+            continue
+        if manifest.get("run_id") == path.parent.name and manifest.get("day"):
+            records.setdefault(path.parent.name, manifest)
+    out: dict[str, dict] = {}
+    for run, state in records.items():
+        day = state.get("day")
+        if run in named or run in live or day not in current or not _RUN.match(run):
+            continue
+        published = records.get(current[day])
+        steps = _times(state)
+        if not published or not _times(published) or not steps:
+            continue  # the build time of the published run, or the steps of this run, are unknown: keep
+        if steps[-1] < min(_times(published)):
+            out[run] = {"by": current[day], "day": day, "status": state.get("status")}
     return out
 
 
@@ -293,15 +313,23 @@ def _purge_superseded(root: Path, dry_run: bool, skipped: list, covered: set[Pat
         if base not in path.resolve().parents:
             continue
         files.append((m[1], f"{superseded[m[1]]['rule']}_state", path.parent.name, path))
+    for path in sorted(runs_dir.glob("*")) if (runs_dir := root / "runs").is_dir() else []:
+        if path.name not in superseded or path.is_symlink() or not path.is_dir() or base not in path.resolve().parents:
+            continue
+        files.append((path.name, f"{superseded[path.name]['rule']}_run_tables", superseded[path.name]["day"], path))
     for run, kind, day, path in files:
         out.append(
             {
-                "kind": kind, "date": day, "path": str(path.relative_to(root)), "bytes": path.stat().st_size,
+                "kind": kind, "date": day, "path": str(path.relative_to(root)),
+                "bytes": sum(f.stat().st_size for f in path.rglob("*") if f.is_file()) if path.is_dir() else path.stat().st_size,
                 "run_id": run, "superseded_by": superseded[run]["by"],
                 **({"status": superseded[run].get("status")} if superseded[run]["rule"] == "stale" else {}),
             }
         )
         if not dry_run:
+            if kind.endswith("_run_tables"):
+                shutil.rmtree(path)
+                continue
             path.unlink()
             if kind.endswith("_positions") and not any(path.parent.iterdir()):
                 path.parent.rmdir()
