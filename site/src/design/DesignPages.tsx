@@ -76,7 +76,7 @@ export function DesignSystem() {
       </Section>
 
       <Section id="type" title="Type">
-        <p>Atkinson Hyperlegible Next, made by the Braille Institute for readers with low vision: letters that cannot be mistaken for each other (0 and O, 1, l and I), which also matters for airport codes. One family, weights 400 to 800, tabular figures everywhere.</p>
+        <p>Text in Atkinson Hyperlegible Next, made by the Braille Institute for readers with low vision: letters that cannot be mistaken for each other (0 and O, 1, l and I), which also matters for airport codes. Headings and figures in Host Grotesk, the face of the Leosforge wordmarks. Weights 400 to 800, tabular figures everywhere.</p>
         <div className="card space-y-4">
           <p className="!m-0 text-figure font-extrabold">61 <span className="text-lead">kg</span></p>
           <p className="!m-0 text-title font-extrabold">Figure · Title 28–40px</p>

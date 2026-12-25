@@ -462,3 +462,7 @@ Owner decision: `group_threshold_pct` 25 % to 15 % (seed, site texts, docs, test
 ### First changes after the owner's reading of the live site (fix/site-owner-review-1, 2026-12-25; not merged)
 
 Route search matched any text containing the typed letters ("FRA" inside "San Francisco"): exact codes now win, other matches need the start of a word. Region filter (continent of both airports, or intercontinental) on the type and airline pages, worked out per region in the exporter with rule A and a differencing guard (`sitedata.region_cells`, `sitecheck`); window: Europe 9 types / 28 airlines, North America 16 / 21, Intercontinental 5 / 7 (all: 20 / 50). Credits shown once (sources page, same text as the attribution of the files, Form 41 added). English Impressum refers to the German one for the address.
+
+### Leosforge "Cut" identity (feat/leosforge-identity, 2026-12-25; not merged)
+
+Tokens, fonts, logo, favicons, manifest and social image from the brand kit; palette.ts and its tests follow tokens.css; DESIGN.md points at the kit. Open: "Airlanelog" (logo) against "AirLaneLog" (texts); one-line fix needed in the kit's tokens.css comment.

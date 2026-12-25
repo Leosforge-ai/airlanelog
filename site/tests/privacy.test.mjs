@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { join } from 'node:path'
+import { existsSync } from 'node:fs'
 import { REPO, SITE, text, walk } from './helpers.mjs'
 
 const sources = () => walk(join(SITE, 'src'), (p) => /\.(ts|tsx|css)$/.test(p)).map((p) => [p, text(p)])
@@ -16,7 +17,11 @@ test('no source file loads anything from another origin: fetches go to the data 
     assert.doesNotMatch(source, /@import\s+(?:url\()?['"]?https?:|url\(\s*['"]?https?:|<script[^>]*src=|<link[^>]*href=['"]?https?:|<iframe|<img[^>]*src=['"]https?:|from ['"]https?:/, path)
   }
   const html = text(join(SITE, 'index.html'))
-  assert.doesNotMatch(html, /https?:\/\/(?!www\.w3\.org)/)
+  // The share image of og:image and twitter:image has to be an absolute URL; it is this site's own, a file in public/, and a meta tag loads nothing.
+  const images = [...html.matchAll(/<meta (?:property|name)="(?:og|twitter):image" content="(https:\/\/airlanelog\.leosforge\.xyz\/([a-z0-9.-]+))"/g)]
+  assert.equal(images.length, 2, 'og:image and twitter:image')
+  for (const m of images) assert.ok(existsSync(join(SITE, 'public', m[2])), `${m[2]} is a self-hosted file`)
+  assert.doesNotMatch(html.replace(/<meta (?:property|name)="(?:og|twitter):image" content="[^"]*" \/>/g, ''), /https?:\/\/(?!www\.w3\.org)/)
 })
 
 test('the privacy notice lists no third-party host, and the CSP lets the page load from its own origin only', () => {

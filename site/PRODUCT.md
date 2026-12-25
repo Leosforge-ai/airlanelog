@@ -36,7 +36,7 @@ Static site (React 19, Vite 7, Tailwind 4, TypeScript, hand-written SVG charts) 
 
 ## Brand Commitments
 
-- Name: AirLaneLog. Favicon in site/public/favicon.svg.
+- Name: AirLaneLog. Logo, favicons and social image from the Leosforge brand kit (site/DESIGN.md).
 - Voice: plain, careful, honest about limits; no hype.
 
 ## Evidence on Hand

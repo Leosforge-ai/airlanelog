@@ -23,14 +23,14 @@ export default function Layout({ current, children }: { current: string; childre
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto grid max-w-[var(--container-frame)] gap-6 px-5 py-8 sm:grid-cols-[1fr_2fr] sm:px-8">
           <div>
-            <p className="!m-0 font-extrabold"><Logo size={22} tone="surface" /></p>
+            <p className="!m-0 font-extrabold"><Logo height={24} tone="surface" /></p>
             <nav aria-label="Legal" className="footer-nav mt-2 flex flex-wrap gap-x-4">
               {link('/impressum', 'Impressum')}{link('/datenschutz', 'Datenschutz')}{link('/sources', 'Sources and credits')}{link('/disclosures', 'Disclosures')}{import.meta.env.DEV && link('/design', 'Design system')}
             </nav>
           </div>
           <div className="space-y-2 text-small text-ink-2 [&_p]:m-0 [&_p]:max-w-[var(--container-read)]">
             <p><strong className="text-ink">A private preview.</strong> Figures are estimates, not a certified report and not for navigation.</p>
-            <p>Version {__APP_VERSION__}. The code is licensed under the PolyForm Noncommercial License 1.0.0: source-available, not open source. Data derived from adsb.lol are under ODbL-1.0 (see Sources). Font: Atkinson Hyperlegible Next, SIL Open Font License 1.1.</p>
+            <p>Version {__APP_VERSION__}. The code is licensed under the PolyForm Noncommercial License 1.0.0: source-available, not open source. Data derived from adsb.lol are under ODbL-1.0 (see Sources). Fonts: Atkinson Hyperlegible Next (Braille Institute) and Host Grotesk (Element Type), both under the SIL Open Font License 1.1, served from this site. Logo and colours: the Leosforge brand kit.</p>
             <p>Texts of this site were drafted with AI assistance (EU AI Act, Art. 50) and are not yet reviewed by the operator.</p>
           </div>
         </div>
