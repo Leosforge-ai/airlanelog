@@ -1,10 +1,19 @@
 # AirLaneLog design system
 
-Written 2026-12-25 on branch `design/visual-system`. The tokens live in `src/styles.css` (custom properties and the Tailwind `@theme`), the same colours in `src/lib/palette.ts` for the tests, the shared components in `src/components/ui.tsx`, `src/components/Comparison.tsx`, `src/components/Logo.tsx` and `src/components/parts.tsx`. `/design` shows the system; `/design/route` is the reference route page on a frozen copy of sample figures. Both exist only in the dev server (`npm run dev`), never in a published build, so frozen figures cannot be mistaken for current ones.
+Written 2026-12-25 on branch `design/visual-system`, identity swapped to the Leosforge kit on `feat/leosforge-identity`. The tokens live in `src/tokens.css` and `src/tailwind-theme.css` (from the kit) and `src/styles.css` (type scale, widths, radii), the same colours in `src/lib/palette.ts` for the tests, the shared components in `src/components/ui.tsx`, `src/components/Comparison.tsx`, `src/components/Logo.tsx` and `src/components/parts.tsx`. `/design` shows the system; `/design/route` is the reference route page on a frozen copy of sample figures. Both exist only in the dev server (`npm run dev`), never in a published build, so frozen figures cannot be mistaken for current ones.
 
-**Provisional identity.** The palette, the font and the logo wait for the Leosforge brand work. Each is in one place: colours in the `--c-*` custom properties (and `palette.ts`), the body font in `--font-sans`, headings, the headline figure and the route sign in `--font-display` (the same face for now), the `@font-face` rules, the logo in `components/Logo.tsx` (it shows `public/favicon.svg`; `tone` says whether it sits on the dark masthead or the themed footer). Layout, type scale, spacing, hierarchy and components do not depend on them.
+**Identity: the Leosforge "Cut" kit** (chosen by the owner on 2026-12-25; the kit is `leosforge-brand/kit/`, read `kit/BRAND.md`). Airlanelog's mark is the Leosforge block with a climbing cut (level, 45 degrees, level), in the project accent gold. What comes from the kit, and where it lives here:
 
-Swapping in a Leosforge direction (`leosforge-brand/<direction>/tokens.css`): copy its neutrals (`--lf-bg` … `--lf-focus`) into the matching `--c-*` values in both theme blocks and `palette.ts`; `--airlanelog-accent`/`-on` become `--c-sign`/`--c-sign-ink` and `--airlanelog-text` can become `--c-link`; its `--font-body` goes into `--font-sans` and `--font-display` into `--font-display`, with the woff2 files and their OFL texts copied to `public/fonts/` and the footer credit updated; its marks replace `public/favicon.svg` and the image in `Logo.tsx`. Outside the tokens there are only `<meta name="theme-color">` in `index.html` (the masthead colour) and the favicon. The brand files do not define the three group colours, their tints, `note` or `modelled`: keep the site's values or derive new ones, and `tests/palette.test.mjs` checks contrast and colour-vision distance for whatever is chosen.
+| Kit file | In this site |
+|---|---|
+| `tokens.css` | `src/tokens.css`: the colours (light, dark, `data-project`) and the `@font-face` rules. `index.html` sets `<html data-project="airlanelog">`. One edit to the kit's file: its header comment contained a star-slash that ended the comment early, which Tailwind rejects. |
+| `tailwind-theme.css` | `src/tailwind-theme.css`, imported by `src/styles.css`: the Tailwind names (`bg-surface`, `text-ink-2`, `font-display` ...). `styles.css` keeps this site's own type scale, widths and radii. |
+| `fonts/*` | `public/fonts/`: Host Grotesk (headings, `--font-display`) and Atkinson Hyperlegible Next (text, `--font-sans`), WOFF2 and the two `OFL-*.txt` licences, credited in the footer. |
+| `airlanelog/svg/*lockup-{dark,light}.svg` | `public/brand/`, drawn by `src/components/Logo.tsx` (dark on the masthead, light and dark in the footer by theme). |
+| `airlanelog/favicon/*`, `social/social-preview.png` | `public/` (favicon.ico and .svg, apple-touch-icon, icon-192/512, maskable icon, `site.webmanifest`, `social-preview.png`); `index.html` has the icon, manifest, `og:*` and `twitter:*` tags, the images pointing at this site's own `https://airlanelog.leosforge.xyz/social-preview.png`. |
+| `preview/palette.json` | not copied; `src/lib/palette.ts` holds the same colours for the tests. |
+
+To take a new version of the kit: copy `tokens.css`, `tailwind-theme.css`, the fonts and the files above, apply the one comment fix, update `palette.ts` and run `tests/palette.test.mjs`, which compares `palette.ts` with `tokens.css` value by value and tests every colour in it. The kit does not define the three group colours, their tints, `note` or `modelled`: those are this site's, carried through the kit file unchanged. Do not redraw, recolour or re-set the mark or the name (BRAND.md, "Do not").
 
 ## Direction
 
@@ -25,26 +34,30 @@ The world borrows from two things every reader knows: **airport wayfinding signs
 
 ## Colour
 
-Light theme (dark values in `styles.css` and `palette.ts`). Contrast is against the card (#ffffff) unless noted.
+Light theme (dark values in `tokens.css` and `palette.ts`). Contrast is against the card (#ffffff) unless noted.
 
 | Token | Light | Use | Contrast |
 |---|---|---|---|
-| `bg` | #f5f6f8 | page ground | |
+| `bg` | #f6f5f2 | page ground | |
 | `surface` | #ffffff | cards, tables | |
-| `sunken` | #eceff3 | table heads, segmented control, meter track | |
-| `ink` | #12161c | text, marks (median diamond, whiskers) | 16.8 on bg |
-| `ink-2` | #434b57 | secondary text | 8.2 on bg |
-| `ink-3` | #5b6472 | captions, chart labels (smallest text) | 5.5 on bg |
-| `line` / `line-strong` | #d9dee5 / #858e9b | hairlines / control borders, axis | line-strong 3.3 |
-| `frame` / `frame-ink` / `frame-ink-2` | #12161c / #f5f6f8 / #b9c0ca | masthead | 9.9 |
-| `sign` / `sign-ink` | #ffc72c / #12161c | route sign, selection, current-page bar, skip link | 11.6 |
+| `sunken` | #ecebe6 | table heads, segmented control, meter track | |
+| `ink` | #16171a | text, marks (median diamond, whiskers), the name in the logo | 16.4 on bg |
+| `ink-2` | #55575d | secondary text | 6.6 on bg |
+| `ink-3` | #66676a | captions, chart labels (smallest text) | 5.2 on bg |
+| `line` / `line-strong` | #e1e0db / #8c8c89 | hairlines / control borders, axis | line-strong 3.4 |
+| `frame` / `frame-ink` / `frame-ink-2` | #16171a / #f6f5f2 / #a2a3a6 | masthead | 7.1 |
+| `mark` / `mark-frame` | #b38700 / #e6b219 | the Airlanelog mark on the page / on the masthead (dark theme: #e6b219 for both) | 3.0 on bg, 9.2 on frame |
+| `accent-text` | #816200 (dark: #e6b219) | the accent as text | 5.2 on bg |
+| `sign` / `sign-ink` | #e6b219 / #16171a | route sign, selection, current-page bar, skip link | 9.2 |
 | `link` | #1a4fc4 | links, focus ring | 7.1 |
 | `lower` / `same` / `higher` | #0068a8 / #6a7380 / #c4520a | group symbols and bars only, never text | 5.9 / 4.8 / 4.6 |
 | `*-tint` | #e3eff8 / #eceef1 / #fbeadb | the "about the same" band; ink text on tints ≥ 4.5 | |
-| `note` | #fff5d1 (border #d9b443) | caution notes | ink 16.6 |
+| `note` | #fff5d1 (border #d9b443) | caution notes | ink 16.4 |
 | `modelled` | #8a6d00 | the filled-in stretch of the ocean-gap track | 4.9 |
 
-Strategy: restrained. Neutrals carry the page; yellow is the one accent and only ever a fill behind dark ink; blue is for links; the three group colours appear only in marks.
+`tokens.css` also carries the accents of the other four Leosforge projects (`--lf-*`); this site does not use them, and the tests check them anyway (contrast, and that the five marks stay apart for the three dichromacies).
+
+Strategy: restrained. Neutrals carry the page; the gold of the mark is the one accent and only ever a fill behind dark ink, or the mark itself, or (darker) text; blue is for links; the three group colours appear only in marks.
 
 ### Colour vision
 
@@ -69,7 +82,7 @@ The last row is why points 1 to 4 exist. `tests/palette.test.mjs` fails if any t
 
 ## Type
 
-**Atkinson Hyperlegible Next** (Braille Institute, SIL Open Font License 1.1, licence texts in `public/fonts/`), served from `/fonts/` (53 KB, two variable woff2 subsets, weights 200 to 800). Chosen for legibility first: characters that cannot be confused (0/O, 1/l/I), which matters for airport codes and figures. Tabular figures everywhere (`font-variant-numeric: tabular-nums` on the body). The zero is slashed by design.
+**Atkinson Hyperlegible Next** (Braille Institute) for text and **Host Grotesk** (Element Type) for headings, the headline figure and the route sign, both SIL Open Font License 1.1 (licence texts `public/fonts/OFL-*.txt`), served from `/fonts/` (two variable woff2 subsets each, about 85 KB for both). Atkinson is chosen for legibility first: characters that cannot be confused (0/O, 1/l/I), which matters for airport codes and figures. Tabular figures everywhere (`font-variant-numeric: tabular-nums` on the body). Host Grotesk is the face of the wordmarks in the kit, so headings and the logo match.
 
 | Token | Size | Line | Weight | Use |
 |---|---|---|---|---|

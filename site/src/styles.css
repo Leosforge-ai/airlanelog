@@ -1,115 +1,17 @@
 @import "tailwindcss";
 
-/*
- * AirLaneLog design system. site/DESIGN.md explains every token; site/src/lib/palette.ts holds the same colours for the
- * contrast and colour-vision tests (tests/palette.test.mjs). Change both together.
- *
- * The font is Atkinson Hyperlegible Next (Braille Institute, SIL Open Font License 1.1, public/fonts/OFL-*.txt),
- * served from this site: no request leaves it.
- */
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("/fonts/atkinson-hyperlegible-next-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("/fonts/atkinson-hyperlegible-next-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
+@import "./tailwind-theme.css";
 
-/* ---- Colour: raw values, light first, dark when the reader's system asks for it ---- */
-:root {
-  color-scheme: light dark;
-  --c-bg: #f5f6f8;
-  --c-surface: #ffffff;
-  --c-sunken: #eceff3;
-  --c-ink: #12161c;
-  --c-ink-2: #434b57;
-  --c-ink-3: #5b6472;
-  --c-line: #d9dee5;
-  --c-line-strong: #858e9b;
-  --c-frame: #12161c;
-  --c-frame-ink: #f5f6f8;
-  --c-frame-ink-2: #b9c0ca;
-  --c-sign: #ffc72c;
-  --c-sign-ink: #12161c;
-  --c-link: #1a4fc4;
-  --c-link-hover: #0f3590;
-  --c-focus: #1a4fc4;
-  --c-lower: #0068a8;
-  --c-lower-tint: #e3eff8;
-  --c-same: #6a7380;
-  --c-same-tint: #eceef1;
-  --c-higher: #c4520a;
-  --c-higher-tint: #fbeadb;
-  --c-note: #fff5d1;
-  --c-note-line: #d9b443;
-  --c-modelled: #8a6d00;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --c-bg: #0e1115;
-    --c-surface: #161a20;
-    --c-sunken: #1d222a;
-    --c-ink: #eceff3;
-    --c-ink-2: #b3bbc6;
-    --c-ink-3: #9aa3af;
-    --c-line: #2b313a;
-    --c-line-strong: #6a7380;
-    --c-frame: #08090c;
-    --c-frame-ink: #eceff3;
-    --c-frame-ink-2: #a9b1bc;
-    --c-link: #8db4ff;
-    --c-link-hover: #b9d0ff;
-    --c-focus: #8db4ff;
-    --c-lower: #5ab0ea;
-    --c-lower-tint: #13283a;
-    --c-same: #8d96a3;
-    --c-same-tint: #20252c;
-    --c-higher: #f08a3e;
-    --c-higher-tint: #3a2414;
-    --c-note: #2a2410;
-    --c-note-line: #7a6420;
-    --c-modelled: #e0b84a;
-  }
-}
+/*
+ * AirLaneLog design system. site/DESIGN.md explains the tokens; the colours and the two fonts come from the Leosforge brand kit ("Cut"):
+ * src/tokens.css (colours, light and dark, @font-face) and src/tailwind-theme.css (the Tailwind names). site/src/lib/palette.ts holds the same
+ * colours for the contrast and colour-vision tests (tests/palette.test.mjs). Change them together, and never by hand: copy the kit files.
+ * Fonts: Atkinson Hyperlegible Next (reading text) and Host Grotesk (headings), both SIL Open Font License 1.1 (public/fonts/OFL-*.txt), served from
+ * this site, no request leaves it.
+ */
 
 /* ---- Tailwind theme: utilities such as bg-surface, text-ink-2, border-line, text-display, max-w-read ---- */
 @theme inline {
-  --font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* Headings, the headline figure and the route sign. The same face for now; a brand with a display face changes only this line. */
-  --font-display: var(--font-sans);
-
-  --color-bg: var(--c-bg);
-  --color-surface: var(--c-surface);
-  --color-sunken: var(--c-sunken);
-  --color-ink: var(--c-ink);
-  --color-ink-2: var(--c-ink-2);
-  --color-ink-3: var(--c-ink-3);
-  --color-line: var(--c-line);
-  --color-line-strong: var(--c-line-strong);
-  --color-frame: var(--c-frame);
-  --color-frame-ink: var(--c-frame-ink);
-  --color-frame-ink-2: var(--c-frame-ink-2);
-  --color-sign: var(--c-sign);
-  --color-sign-ink: var(--c-sign-ink);
-  --color-link: var(--c-link);
-  --color-lower: var(--c-lower);
-  --color-lower-tint: var(--c-lower-tint);
-  --color-same: var(--c-same);
-  --color-same-tint: var(--c-same-tint);
-  --color-higher: var(--c-higher);
-  --color-higher-tint: var(--c-higher-tint);
-  --color-note: var(--c-note);
-  --color-note-line: var(--c-note-line);
-
   /* Type scale: a 1.25 ratio on a 17px body, the two top steps fluid between phone and desktop. */
   --text-figure: clamp(3rem, 2.2rem + 3.6vw, 4.5rem);
   --text-figure--line-height: 1;
@@ -301,3 +203,9 @@ details.chart-data summary { cursor: pointer; color: var(--c-link); min-height: 
 @media (min-width: 44rem) { .cmp-axis { grid-template-columns: 13rem 1fr 8.5rem; column-gap: 1rem; } .cmp-axis > svg { grid-column: 2; } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* ---- The logo: the footer carries both lockups and shows the one that suits the theme (the masthead is dark in both, and uses the dark one only) ---- */
+.logo-on-dark { display: none; }
+@media (prefers-color-scheme: dark) { :root:not(.theme-light) .logo-on-light { display: none; } :root:not(.theme-light) .logo-on-dark { display: block; } }
+:root.theme-dark .logo-on-light { display: none; }
+:root.theme-dark .logo-on-dark { display: block; }
