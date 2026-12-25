@@ -6,7 +6,7 @@
 | Claude Sonnet (Anthropic) | Implemented M5, M5b, M7, M7b and M8a and their fixes, after the owner moved implementation from Codex on 2026-12-22. A separate Claude reviewer reviews every branch and merges it. |
 | DeepSeek | Implemented part of M3 (reference loaders). Policy: simpler, isolated changes using only code and synthetic fixtures. |
 | Claude (Anthropic) | Independently review every milestone branch, including fixes, before merge. |
-| H-01, maintainer | Resolve escalations, approve factors, disclosures and releases, and authorise local merges. |
+| H-01, maintainer | Resolve escalations, approve factors, disclosures and releases, and authorise merges. |
 | H-02, legal and privacy review | Review publication, licensing and data protection before launch. |
 
 Never send DeepSeek protected information, personal data, credentials or real
@@ -14,11 +14,12 @@ data. Limit its workspace and prompt to code and synthetic fixtures. Exclude
 logs, local files and history containing protected material. If isolation is
 unavailable, assign the work to Codex.
 
-Use local milestone branches from main. There are no pull requests. After
-`make test` passes and the reviewing Claude approves the final revision, the maintainer
-can merge locally with `git merge --no-ff`. Record the actual contributors
-and results in the local merge commit message using these trailers. Repeat
-`Implemented-by:` if both contributed.
+Use milestone branches from main, push them to `Leosforge-ai/airlanelog` and
+open a pull request against main. After `make test` passes and the reviewing
+Claude approves the final revision, the pull request is merged with a merge
+commit (`git merge --no-ff`), only with the maintainer's approval. Record the
+actual contributors and results in the merge commit message using these
+trailers. Repeat `Implemented-by:` if both contributed.
 
 ```text
 Implemented-by: <actual implementer>
