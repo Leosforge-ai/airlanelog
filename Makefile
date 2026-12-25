@@ -3,7 +3,7 @@ DATA_DIR ?= data
 PURGE_TODAY ?=
 PURGE = uv run --locked airlanelog purge --data-dir $(DATA_DIR) $(if $(PURGE_TODAY),--today $(PURGE_TODAY))
 
-.PHONY: test purge purge-execute site-test site-data site-build site-preview site-wall-check site-deploy-preview site-deploy
+.PHONY: test purge purge-execute site-test site-data site-build site-preview site-public-check site-access-check site-deploy-preview site-deploy
 test: site-test
 	uv run --locked pytest
 	uv run --locked ruff check
@@ -16,8 +16,10 @@ site-test: site/node_modules
 
 # The static data of the site, from the published releases of DATA_DIR (Gold and static files only).
 SITE_DATA_DIR ?= data
+# The length of the window the site shows, when the data directory holds windows of several lengths for the newest day (daily publish passes it by itself).
+SITE_DAYS ?=
 site-data:
-	uv run --locked airlanelog site-data --data-dir $(SITE_DATA_DIR) --out site/public/data
+	uv run --locked airlanelog site-data --data-dir $(SITE_DATA_DIR) --out site/public/data $(if $(SITE_DAYS),--days $(SITE_DAYS))
 
 # Build and preview the site locally: `make site-preview SITE_DATA_DIR=data/candidate-2026-12-18`, then open http://127.0.0.1:4173.
 # The operator details of the Impressum come from site/.env.production.local (never in git); without them the preview shows marked placeholders.
@@ -36,13 +38,15 @@ purge:
 purge-execute:
 	$(PURGE) --execute
 
-# Upload the built site to Cloudflare Pages (project airlanelog, behind the Access wall) and check the wall on every address.
-# Build first for real: `make site-build SITE_DATA_DIR=... VITE_ALLOW_PLACEHOLDER_OPERATOR=` (set but empty: no placeholders).
-# Always run site-deploy-preview (branch wall-check) and see it pass before site-deploy (production, branch main).
-site-wall-check:
-	scripts/site_wall_check.sh $(HOSTS)
+# Upload the built site to Cloudflare Pages (project airlanelog). Build first for real: `make site-build SITE_DATA_DIR=... VITE_ALLOW_PLACEHOLDER_OPERATOR=`
+# (set but empty: no placeholders). site-deploy is production (branch main) and then checks the public site as a visitor sees it (site-public-check);
+# site-deploy-preview is a preview that only has to stay behind Cloudflare Access (site-access-check, a warning).
+site-public-check:
+	uv run --locked airlanelog check-public --dist site/dist
+site-access-check:
+	uv run --locked airlanelog check-access $(HOSTS)
 site-deploy-preview:
-	scripts/site_deploy.sh wall-check
+	scripts/site_deploy.sh preview
 site-deploy:
 	scripts/site_deploy.sh main
 
@@ -52,6 +56,6 @@ DAILY_DATA_DIR ?= data/candidate-2026-12-18
 # make daily-prepare [DAY=2026-12-24 | THROUGH=2026-12-30]: run to AWAITING_APPROVAL and write the morning summary (exit 3: archive not there yet, 4: QA failed, 5: nothing to do)
 daily-prepare:
 	uv run --locked airlanelog daily prepare --data-dir $(DAILY_DATA_DIR) $(if $(DAY),--day $(DAY)) $(if $(THROUGH),--through $(THROUGH))
-# make daily-publish DAYS="2026-12-24 2026-12-25" REF=TICKET: approve those days with one reference and publish behind the wall
+# make daily-publish DAYS="2026-12-24 2026-12-25" REF=TICKET: approve those days with one reference and publish (deploy, then the public check)
 daily-publish:
 	uv run --locked airlanelog daily publish --data-dir $(DAILY_DATA_DIR) --day $(DAYS) --approval-ref $(REF)

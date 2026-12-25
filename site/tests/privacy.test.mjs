@@ -6,9 +6,13 @@ import { REPO, SITE, text, walk } from './helpers.mjs'
 
 const sources = () => walk(join(SITE, 'src'), (p) => /\.(ts|tsx|css)$/.test(p)).map((p) => [p, text(p)])
 
-test('the site stores nothing in the browser and sends nothing but reads of its own files', () => {
-  const banned = /localStorage|sessionStorage|document\.cookie|indexedDB|navigator\.sendBeacon|XMLHttpRequest|WebSocket|EventSource|serviceWorker|\.postMessage\(|new Image\(|importScripts/
+test('the only thing the site stores in the browser is the theme choice, in localStorage, never a cookie; nothing is sent but reads of its own files', () => {
+  const banned = /sessionStorage|document\.cookie|indexedDB|navigator\.sendBeacon|XMLHttpRequest|WebSocket|EventSource|serviceWorker|\.postMessage\(|new Image\(|importScripts/
   for (const [path, source] of sources()) assert.doesNotMatch(source, banned, path)
+  // localStorage appears in the theme code and, in words, in the privacy notice, and nowhere else
+  const users = sources().filter(([, source]) => /localStorage/.test(source)).map(([path]) => path.slice(SITE.length + 1)).sort()
+  assert.deepEqual(users, [join('src', 'lib', 'theme.ts'), join('src', 'pages', 'Datenschutz.tsx')])
+  assert.doesNotMatch(text(join(SITE, 'public', 'theme-init.js')), /document\.cookie|sessionStorage|fetch|XMLHttpRequest/)
 })
 
 test('no source file loads anything from another origin: fetches go to the data base, links to other sites are plain <a> tags', () => {
@@ -50,6 +54,12 @@ test('the retention periods of the privacy notice are those of the code', () => 
   assert.match(notice, /gescheiterten oder abgebrochenen Laufs, sobald ein späterer Lauf desselben Tages veröffentlicht ist/)
   assert.match(notice, /failed or abandoned run once a later run of the same day is published/)
   assert.match(notice, /nie länger als 90 Tage/)
+  // the stored theme setting is named in both languages: where, what, and that it never leaves the device
+  assert.match(notice, /<code>localStorage<\/code>,\s*Schlüssel <code>airlanelog-theme<\/code>, Wert <code>light<\/code> oder <code>dark<\/code>/)
+  assert.match(notice, /wird nie an einen Server gesendet/)
+  assert.match(notice, /<code>localStorage<\/code>, key <code>airlanelog-theme<\/code>, value <code>light<\/code> or <code>dark<\/code>/)
+  assert.match(notice, /is never sent to a server/)
+  assert.match(notice, /§ 25 Abs\. 2 Nr\. 2 TDDDG/)
   assert.match(notice, new RegExp(`after ${bronze} days at the latest`))
   assert.match(notice, new RegExp(`kept ${silver} days`))
   assert.match(code, /BRONZE_DAYS\s*=\s*30/)

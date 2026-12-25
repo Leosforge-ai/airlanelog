@@ -27,7 +27,8 @@ test('the site builds, ships its own files only and has the headers and the fall
       const body = readFileSync(join(out, f), 'utf8')
       assert.doesNotMatch(body, /fetch\(["'`]https?:/, f)
       assert.doesNotMatch(body, /url\(["']?https?:/, f)
-      assert.doesNotMatch(body, /localStorage|sessionStorage|document\.cookie|indexedDB/, f)
+      assert.doesNotMatch(body, /sessionStorage|document\.cookie|indexedDB/, f)
+      if (f.endsWith('.js')) assert.ok((body.match(/localStorage/g) ?? []).length <= 4 && body.includes('airlanelog-theme'), 'localStorage only for the theme choice')
       assert.ok(statSync(join(out, f)).size < 600_000, `${f} is small`)
     }
     // the operator details given in the environment are in the build, none of them in git

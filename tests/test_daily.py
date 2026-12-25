@@ -172,7 +172,7 @@ def test_auto_approval_is_off_and_a_switched_on_seed_refuses_every_command(tmp_p
 # --- publish -----------------------------------------------------------------------------------------------------------------------------------
 
 
-def _fake_steps(calls, *, check=None, preview_walled=True, production_walled=True, final_wall=True, fail=None):
+def _fake_steps(calls, *, check=None, public=None, access=None, fail=None):
     def rec(name, value=None):
         def fn(*a):
             calls.append(name)
@@ -184,9 +184,9 @@ def _fake_steps(calls, *, check=None, preview_walled=True, production_walled=Tru
     return daily.Steps(
         approve=lambda root, d, ref: calls.append(f"approve {d} {ref}"), window=rec("window"), site_data=rec("site_data"),
         site_check=lambda root, end: (calls.append("site_check"), check or [])[1], purge=rec("purge", {"skipped": []}), build=rec("build"),
-        deploy_preview=lambda: (calls.append("deploy_preview"), {"walled": preview_walled, "hosts": ["p.airlanelog.pages.dev"], "deployment": "pre12345", "branch": "wall-check"})[1],
-        deploy_production=lambda: (calls.append("deploy_production"), {"walled": production_walled, "hosts": ["h.airlanelog.pages.dev"], "deployment": "abc12345"})[1],
-        wall_check=lambda hosts: (calls.append(f"wall_check {','.join(hosts)}"), final_wall)[1], rollback=lambda dep: (calls.append(f"rollback {dep['deployment']}"), "rolled back")[1],
+        deploy=lambda: (calls.append("deploy"), {"hosts": ["h.airlanelog.pages.dev"], "deployment": "abc12345", "branch": "main"})[1],
+        public_check=lambda dep: (calls.append("public_check"), public or {"ok": True, "problems": [], "data": {"start": "2026-12-18", "end": "2026-12-23", "updated_at": "2026-12-25T08:28:22+00:00"}})[1],
+        access_check=lambda dep: (calls.append("access_check"), access or [])[1], rollback=lambda dep: (calls.append(f"rollback {dep['deployment']}"), "rolled back")[1],
         keep_good=lambda production=None: calls.append("keep_good"),
     )
 
@@ -211,7 +211,7 @@ def test_publish_runs_the_steps_in_order_with_one_reference_for_all_days(prepare
     steps = _fake_steps(calls)
     steps.approve = lambda r, d, ref: (calls.append(f"approve {d} {ref}"), release_dir(r, d, "approved"))
     result = daily.publish(prepared, [DAY], "TICKET-9", steps)
-    assert calls == [f"approve {DAY} TICKET-9", "window", "site_data", "site_check", "purge", "build", "deploy_preview", "deploy_production", "wall_check h.airlanelog.pages.dev", "keep_good"]
+    assert calls == [f"approve {DAY} TICKET-9", "window", "site_data", "site_check", "purge", "build", "deploy", "public_check", "access_check", "keep_good"]
     assert result["deployed"] is True and result["end"] == DAY.isoformat() and result["steps"][0]["step"] == f"approve {DAY}"
     log = [json.loads(line) for line in (prepared / "daily" / "publish_log.jsonl").read_text().splitlines()]
     assert [e["status"] for e in log if e["step"] == "purge"] == ["start", "ok"]
@@ -224,7 +224,7 @@ def test_publish_stops_at_the_first_failing_step_and_says_which(prepared, failin
     steps.approve = lambda r, d, ref: (calls.append("approve"), release_dir(r, d, "approved"))
     with pytest.raises(SafeError, match=rf"stopped at step '{failing}': {failing} broke. Finished before it: approve") as error:
         daily.publish(prepared, [DAY], "T", steps)
-    order = ["approve", "window", "site_data", "site_check", "purge", "build", "deploy_preview"]
+    order = ["approve", "window", "site_data", "site_check", "purge", "build", "deploy"]
     assert calls == order[: order.index(failing) + 1], "nothing after the failing step ran"
     assert error.value.step == failing
 
@@ -238,24 +238,25 @@ def test_a_site_check_with_problems_stops_before_the_purge_and_the_deploy(prepar
     assert calls == ["approve", "window", "site_data", "site_check"]
 
 
-def test_a_preview_that_is_not_behind_the_wall_never_reaches_production(prepared):
+def test_a_failed_public_check_rolls_the_deployment_back_and_names_the_problems(prepared):
     calls: list = []
-    steps = _fake_steps(calls, preview_walled=False)
+    steps = _fake_steps(calls, public={"ok": False, "problems": ["/data/index.json: HTTP 404, expected 200", "/: sets a cookie"], "data": None})
     steps.approve = lambda r, d, ref: (calls.append("approve"), release_dir(r, d, "approved"))
-    with pytest.raises(SafeError, match="preview deployment; production was not touched; rolled back"):
+    with pytest.raises(SafeError, match=r"stopped at step 'public_check': the public site failed its check \(/data/index.json: HTTP 404.*sets a cookie\); rolled back") as error:
         daily.publish(prepared, [DAY], "T", steps)
-    # the preview that is not walled is rolled back (deleted) at once, production is never deployed (review)
-    assert "deploy_production" not in calls and calls[-1] == "rollback pre12345" and "keep_good" not in calls
+    assert calls[-2:] == ["public_check", "rollback abc12345"] and "keep_good" not in calls and "access_check" not in calls and error.value.step == "public_check"
 
 
-@pytest.mark.parametrize("which", ["production", "final"])
-def test_a_failed_wall_check_rolls_the_deployment_back(prepared, which):
+def test_a_private_address_that_is_no_longer_behind_access_is_a_warning_not_a_rollback(prepared):
     calls: list = []
-    steps = _fake_steps(calls, production_walled=which != "production", final_wall=which != "final")
+    steps = _fake_steps(calls, access=["airlanelog.pages.dev/ no longer asks for a sign-in (HTTP 200); it was meant to stay behind Cloudflare Access"])
     steps.approve = lambda r, d, ref: (calls.append("approve"), release_dir(r, d, "approved"))
-    with pytest.raises(SafeError, match="wall check failed.*rolled back"):
-        daily.publish(prepared, [DAY], "T", steps)
-    assert calls[-1] == "rollback abc12345" and "keep_good" not in calls
+    result = daily.publish(prepared, [DAY], "T", steps)
+    assert result["deployed"] is True and result["access_warnings"] and "rollback" not in " ".join(calls) and calls[-1] == "keep_good"
+    assert "no longer asks for a sign-in" in result["steps"][-1]["warning"]
+    log = [json.loads(line) for line in (prepared / "daily" / "publish_log.jsonl").read_text().splitlines()]
+    assert [e["status"] for e in log if e["step"] == "access_check"][-1] == "warning"
+    assert result["data"]["end"] == "2026-12-23" and result["data"]["updated_at"], "the report says which data date went live"
 
 
 def test_publish_without_deploy_stops_after_the_purge(prepared):
@@ -315,8 +316,8 @@ def test_publish_is_safe_to_run_again_with_the_real_approval_and_window(tmp_path
             raise SafeError("disk full")
 
     steps = daily.Steps(approve=approve, window=window, site_data=site_data, site_check=lambda r, e: [], purge=lambda r: {"skipped": []}, build=lambda r: None,
-                        deploy_preview=lambda: {"walled": True, "hosts": []}, deploy_production=lambda: {"walled": True, "hosts": ["h"], "deployment": "d"},
-                        wall_check=lambda h: True, rollback=lambda d: "")
+                        deploy=lambda: {"hosts": ["h"], "deployment": "d", "branch": "main"},
+                        public_check=lambda d: {"ok": True, "problems": [], "data": None}, access_check=lambda d: [], rollback=lambda d: "")
     with pytest.raises(SafeError, match="stopped at step 'site_data': disk full"):
         daily.publish(root, [DAY], "TICKET-1", steps)
     release = json.loads(next((root / "gold/_releases/dep_date=2026-12-18").iterdir()).read_text())
@@ -545,23 +546,6 @@ def test_a_misreported_deletion_is_impossible(rollback_env):
     assert "redeploying the last good build to main failed" in steps.rollback({"deployment": "deadbeef", "branch": "main"}) and wrangler.kinds() == ["deploy"]
 
 
-def test_a_failed_preview_is_deleted_without_a_kept_build_only_when_the_list_says_preview(rollback_env):
-    wrangler = Wrangler(listing=[("f33372d1", "Preview", "wall-check"), ("0a1b2c3d", "Production", "main")])
-    steps, _ = rollback_env(wrangler, keep=False)
-    text = steps.rollback({"deployment": "f33372d1", "branch": "wall-check"})
-    assert wrangler.kinds() == ["list", "delete", "list"] and wrangler.commands[1][-2:] == ["f33372d1", "--force"] and text == "the failed deployment f33372d1 was deleted"
-    # a row that the list calls Production is never force-deleted by the preview path, whatever the branch name says
-    wrangler = Wrangler(listing=[("f33372d1", "Production", "wall-check"), ("0a1b2c3d", "Production", "main")])
-    steps, _ = rollback_env(wrangler, keep=False)
-    assert "nothing was deleted" in steps.rollback({"deployment": "f33372d1", "branch": "wall-check"}) and "delete" not in wrangler.kinds()
-    wrangler = Wrangler(listing=[("0a1b2c3d", "Production", "main")])
-    steps, _ = rollback_env(wrangler, keep=False)
-    assert "nothing was deleted" in steps.rollback({"deployment": "f33372d1", "branch": "wall-check"}) and wrangler.kinds() == ["list"]
-    wrangler = Wrangler(listing=[("f33372d1", "Preview", "wall-check")], list_code=1)
-    steps, _ = rollback_env(wrangler, keep=False)
-    assert "nothing was deleted" in steps.rollback({"deployment": "f33372d1", "branch": "wall-check"}) and "delete" not in wrangler.kinds()
-
-
 def test_publish_hands_the_production_deployment_to_keep_good(prepared):
     seen: list = []
     calls: list = []
@@ -569,4 +553,19 @@ def test_publish_hands_the_production_deployment_to_keep_good(prepared):
     steps.approve = lambda r, d, ref: (calls.append("approve"), release_dir(r, d, "approved"))
     steps.keep_good = lambda production=None: seen.append(production)
     daily.publish(prepared, [DAY], "T", steps)
-    assert seen == [{"walled": True, "hosts": ["h.airlanelog.pages.dev"], "deployment": "abc12345"}]
+    assert seen == [{"hosts": ["h.airlanelog.pages.dev"], "deployment": "abc12345", "branch": "main"}]
+
+def test_the_real_deploy_step_does_not_run_the_public_check_itself_so_a_failed_check_can_roll_back(tmp_path, monkeypatch):
+    """Review: scripts/site_deploy.sh runs check-public under set -e; called from the deploy step, a failing check made the deploy step fail, publish stopped
+    there and the rollback of the public_check step never ran. The deploy step calls wrangler itself and leaves the checks to the next steps."""
+    commands: list = []
+
+    def fake_run(cmd, check, cwd, capture_output, text, timeout, env=None):
+        commands.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "✨ Deployment complete! Take a peek over at https://0a1b2c3d.airlanelog.pages.dev", "")
+
+    monkeypatch.setattr(daily.subprocess, "run", fake_run)
+    steps = daily.real_steps(root=tmp_path / "lake", repo=tmp_path, airports=tmp_path, desnz=tmp_path, airlines=tmp_path, routes=None, load_priors=tmp_path)
+    assert steps.deploy() == {"deployment": "0a1b2c3d", "branch": "main", "hosts": ["0a1b2c3d.airlanelog.pages.dev"]}
+    assert commands == [["npx", "--yes", "wrangler@4", "pages", "deploy", "site/dist", "--project-name", "airlanelog", "--branch", "main"]]
+    assert not any("site_deploy.sh" in " ".join(c) or "check-public" in " ".join(c) for c in commands)

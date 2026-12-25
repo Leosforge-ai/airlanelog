@@ -109,7 +109,7 @@ export function DesignSystem() {
             { key: 'c', label: 'Embraer E175', flights: 20, days: 6, aircraft: 17, median: 79.4, p25: 78.3, p75: 81, bandPct: 15.8, group: 'higher', vsRoutePct: 30.1 },
           ]} />
         <h3>Notes and disclosures</h3>
-        <Note title="Private preview.">The fuel model was checked against what US airlines report per flight hour, not against measured fuel of single flights.</Note>
+        <Note title="Read this first.">The fuel model was checked against what US airlines report per flight hour, not against measured fuel of single flights.</Note>
         <Note tone="plain">An aside that does not limit the figures.</Note>
         <Disclosure summary="How this was estimated">
           <p>The detail behind a figure goes here. It is closed by default only when the figure itself already carries its uncertainty and filled-in shares.</p>

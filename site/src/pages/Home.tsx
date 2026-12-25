@@ -33,8 +33,8 @@ export default function Home() {
             <p className="text-small text-ink-2" data-testid="data-range">
               <strong className="text-ink">Data: {dayRange(meta.window.start, meta.window.end)}</strong> ({meta.window.included_days.length} of the last {meta.window.days} days{meta.window.missing_days.length > 0 && <>; {meta.window.missing_days.length} left out, see {link('/coverage#days', 'which and why')}</>}). Last updated {updatedAt(meta.window.updated_at)}.
             </p>
-            <Note title="Private preview.">
-              The fuel model was checked against what US airlines report per flight hour, not against measured fuel of single flights. Do not use the figures as a certified emissions report or for navigation.
+            <Note title="Read this first.">
+              These are modelled estimates. The fuel model was checked against what US airlines report per flight hour, not against measured fuel of single flights. Do not use the figures as a certified emissions report or for navigation.
             </Note>
 
             <h2>Busiest routes seen</h2>

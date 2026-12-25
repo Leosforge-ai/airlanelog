@@ -8,7 +8,9 @@
   airlanelog purge --data-dir data             # dry run
   airlanelog purge --data-dir data --execute   # delete expired partitions
   airlanelog daily prepare [--day D | --through D]   # run the day(s) to AWAITING_APPROVAL and write the morning summary
-  airlanelog daily publish --day D [D ...] --approval-ref REF   # approve, window, site data, check, purge, deploy behind the wall
+  airlanelog daily publish --day D [D ...] --approval-ref REF   # approve, window, site data, check, purge, deploy, public check
+  airlanelog check-public [--dist site/dist]    # the public site as a visitor sees it, against the build
+  airlanelog check-access [HOST ...]            # warn if the pages.dev addresses stopped asking for a sign-in
 """
 
 from __future__ import annotations
@@ -107,7 +109,7 @@ def main(argv=None) -> int:
     daily = sub.add_parser("daily", help="daily operation: prepare a day for approval, publish approved days (R5)")
     daily_sub = daily.add_subparsers(dest="daily_command", required=True)
     for name, text in (("prepare", "run the newest available day (or --day, or every day up to --through) to AWAITING_APPROVAL and write the summary"),
-                       ("publish", "approve the named prepared days with one reference, then window, site data, check, purge, deploy and wall check")):
+                       ("publish", "approve the named prepared days with one reference, then window, site data, check, purge, deploy and public check")):
         d = daily_sub.add_parser(name, help=text)
         d.add_argument("--data-dir", type=Path, default=Path("data/candidate-2026-12-18"), help="the standard data directory")
         d.add_argument("--airports", type=Path, default=Path("data/reference/airports.csv"))
@@ -124,6 +126,12 @@ def main(argv=None) -> int:
             d.add_argument("--approval-ref", required=True, help="the human approval reference")
             d.add_argument("--airlines", type=Path, default=Path("data/reference/airlines.dat"))
             d.add_argument("--no-deploy", action="store_true", help="stop after the purge: approve, window, site data, check, purge")
+    public = sub.add_parser("check-public", help="fetch the public site as a visitor and compare it with site/dist: 200, headers, no cookie, the file just built (exit 1 if not)")
+    public.add_argument("--dist", type=Path, default=Path("site/dist"))
+    public.add_argument("--host", default=None, help="default: airlanelog.leosforge.xyz")
+    public.add_argument("--wait", type=float, default=90.0, help="seconds to wait for the new build to arrive")
+    access = sub.add_parser("check-access", help="warn if a pages.dev address no longer asks for a Cloudflare Access sign-in (never fails the run)")
+    access.add_argument("hosts", nargs="*", help="deployment addresses; the project address airlanelog.pages.dev is always checked")
     purge = sub.add_parser("purge", help="delete expired Bronze (7 d default, 30 at most) and Silver position (7 d default, 90 at most) partitions")
     purge.add_argument("--data-dir", type=Path, default=Path("data"))
     purge.add_argument("--execute", action="store_true", help="actually delete, the default is a dry run")
@@ -145,6 +153,22 @@ def main(argv=None) -> int:
             )
         elif args.command == "daily":
             return _daily(args)
+        elif args.command == "check-public":
+            from . import publiccheck
+
+            result = publiccheck.check_public(args.dist, host=args.host or publiccheck.PUBLIC_HOST, headers_file=args.dist / "_headers", wait=args.wait)
+            print(json.dumps(result, indent=1, sort_keys=True))
+            if not result["ok"]:
+                print("airlanelog check-public: the public site is NOT as built; roll back (see README)", file=sys.stderr)
+            return 0 if result["ok"] else 1
+        elif args.command == "check-access":
+            from . import publiccheck
+
+            warnings = publiccheck.check_access([*publiccheck.ACCESS_HOSTS, *args.hosts])
+            for w in warnings:
+                print(f"WARNING {w}", file=sys.stderr)
+            print(json.dumps({"warnings": warnings}, indent=1))
+            return 0
         elif args.command == "build-priors":
             from .loadpriors import build_file
 

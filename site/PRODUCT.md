@@ -24,7 +24,7 @@ Every figure is an estimate from observed flights, and every filled-in value is 
 
 ## Operating Context
 
-Static site (React 19, Vite 7, Tailwind 4, TypeScript, hand-written SVG charts) behind a strict CSP (default-src 'self'); no third-party requests, no CDN fonts. Private preview behind an access wall.
+Static site (React 19, Vite 7, Tailwind 4, TypeScript, hand-written SVG charts) behind a strict CSP (default-src 'self'); no third-party requests, no CDN fonts. Public at airlanelog.leosforge.xyz; the pages.dev addresses stay behind Cloudflare Access for the operator. Light, dark or system theme, chosen with a switch in the header and remembered in localStorage only.
 
 ## Capabilities and Constraints
 
