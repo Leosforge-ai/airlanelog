@@ -747,7 +747,7 @@ def test_static_files_and_gold_sidecars_carry_the_disclosure_block(db, world, tm
 def test_the_sql_conditions_and_the_registry_cover_the_same_kinds():
     from airlanelog import disclosure
 
-    assert len(set(disclosure.CODES)) == len(disclosure.CODES) == 16
+    assert len(set(disclosure.CODES)) == len(disclosure.CODES) == 17
     sql = disclosure.fill_kinds_sql()
     assert all(f"'{c}'" in sql for c in disclosure.CODES)
 
@@ -1464,4 +1464,91 @@ def test_a_scaled_type_and_a_not_comparable_type_are_flagged_widened_and_listed(
     assert {k["code"]: k["legs"] for k in block["kinds"]}["FUEL_CALIBRATED"] == 1
     assert {k["code"]: k["legs"] for k in block["kinds"]}["NOT_COMPARABLE"] == 1
     assert block["fuel_models"]["types"][0]["type"] == "PAX1" and block["fuel_models"]["types"][0]["legs"] == 3
+    assert disclosure.verify_gold(db) == []
+
+
+# --- R2: legs between Europe and North America are a region of their own for gate 2 -------------------------------------------------------------
+
+
+def region_rows(db):
+    return dict(db.execute("SELECT leg_key, region FROM control.leg_region").fetchall())
+
+
+def test_a_leg_between_europe_and_north_america_belongs_to_eu_na_in_both_directions(db, world):
+    run, build = world
+    legs_ = {
+        "east": ("NA", "EU"),
+        "west": ("EU", "NA"),
+        "inside_eu": ("EU", "EU"),
+        "inside_na": ("NA", "NA"),
+        "asia": ("EU", "AS"),
+        "south": ("NA", "SA"),
+        "unlabelled": ("EU", None),
+    }
+    keys = {}
+    for name, (o, d) in legs_.items():
+        keys[name] = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
+        stitch(db, build, keys[name], o, d)
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    got = region_rows(db)
+    assert {n: got[k] for n, k in keys.items()} == {
+        "east": "EU_NA", "west": "EU_NA", "inside_eu": "EU", "inside_na": "NA", "asia": "INTERREGIONAL", "south": "INTERREGIONAL", "unlabelled": "UNKNOWN"}
+    assert db.execute("SELECT count(*) FROM silver_star.dim_region_pair").fetchone() == (2,)
+
+
+def eu_na_fleet(db, world, n, unknown):
+    """n legs between Europe and North America, `unknown` of them with no known origin airport, plus ten fully known European legs."""
+    run, build = world
+    for i in range(n):
+        key = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, origin=-1 if i < unknown else 1)
+        stitch(db, build, key, "EU", "NA")
+    for _ in range(10):
+        stitch(db, build, leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0), "EU", "EU")
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    run_qa(db, run)
+    return {r[0]: r[1:] for r in db.execute("SELECT region, legs, pct_observed, passed, threshold_pct FROM silver_star.fact_region_gate").fetchall()}
+
+
+@pytest.mark.parametrize("unknown, opens", [(3, True), (4, False)])
+def test_the_eu_na_region_is_judged_at_the_same_limit_as_every_other_region(db, world, unknown, opens):
+    got = eu_na_fleet(db, world, 20, unknown)  # 3 of 20 is exactly 15%: open, 4 of 20 is 20%: closed
+    assert got["EU_NA"][0] == 20 and got["EU_NA"][2] is opens
+    assert {v[3] for v in got.values()} == {15.0}  # one limit for all regions, not a looser one for this one
+    assert got["EU"] == (10, 0.0, True, 15.0)  # the European legs are not touched by the new region
+
+
+def test_a_closed_eu_na_region_is_not_published_and_an_open_one_is(db, world):
+    got = eu_na_fleet(db, world, 20, 4)
+    assert got["EU_NA"][2] is False
+    db.execute("UPDATE silver_star.dim_run_manifest SET run_status='APPROVED'")
+    db.execute("INSERT INTO silver_star.current_release VALUES (20000101, ?)", [world[0]])
+    assert db.execute("SELECT count(*) FROM gold.mart_leg_emissions_current").fetchone() == (10,)
+
+
+def test_the_ocean_gap_share_is_a_filled_in_value_that_widens_the_uncertainty(db, world, tmp_path):
+    from airlanelog import disclosure, publish
+
+    run, build = world
+    keys = {}
+    for name, share in (("none", 0.0), ("half", 50.0), ("most", 90.0), ("european", None)):
+        keys[name] = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
+        stitch(db, build, keys[name], "EU", "EU" if share is None else "NA")
+        db.execute("UPDATE silver_star.fact_flight_leg SET ocean_gap_share_pct = ? WHERE leg_key = ?", [share, keys[name]])
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    run_qa(db, run)
+    publish.approve(db, run, "TICKET-1")
+    got = {
+        n: db.execute("SELECT fill_kinds, fuel_rel_uncertainty_pct, ocean_gap_share_pct FROM gold.mart_leg_flags_current WHERE leg_key = ?", [k]).fetchone()
+        for n, k in keys.items()
+    }
+    assert "OCEAN_GAP" not in got["none"][0] and "OCEAN_GAP" not in got["european"][0] and "NOT_COMPARABLE" not in got["none"][0]
+    assert "OCEAN_GAP" in got["half"][0] and "NOT_COMPARABLE" not in got["half"][0]
+    assert "OCEAN_GAP" in got["most"][0] and "NOT_COMPARABLE" in got["most"][0]  # above 80 percent: not comparable
+    assert got["none"][2] == 0.0 and got["half"][2] == 50.0 and got["european"][2] is None
+    # The error grows with the share filled in, beyond the 40 percent the measurement reaches (extrapolated, see fuel_uncertainty.toml).
+    assert got["european"][1] <= got["none"][1] < got["half"][1] < got["most"][1]
+    block = disclosure.block(db, run)
+    assert block["ocean_gap"] == {
+        "legs": 3, "legs_with_gap": 2, "median_share_pct": 50.0, "p95_share_pct": pytest.approx(86.0), "not_comparable_over_pct": 80.0, "legs_not_comparable": 1}
+    assert {k["code"]: k["legs"] for k in block["kinds"]}["OCEAN_GAP"] == 2
     assert disclosure.verify_gold(db) == []

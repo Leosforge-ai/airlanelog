@@ -2,7 +2,7 @@
 # medium or large OurAirports facility with an ICAO code. A leg whose two ends
 # share a region belongs to it, any other leg is INTERREGIONAL, a leg with an
 # unlabelled end is UNKNOWN. These are geographic groups, not EU membership.
-version = "m5b-2"
+version = "r2-1"
 threshold_pct = 15.0
 # Which share the 15% threshold judges: OBSERVED or OBSERVED_PLUS_INFERRED.
 gate_basis = "OBSERVED_PLUS_INFERRED"
@@ -31,3 +31,16 @@ region = "OC"
 [[regions]]
 continent = "AN"
 region = "AN"
+
+# Legs between Europe and North America form a region of their own (R2): measured on 18 to 22 December, 643 to 1,200 legs a day, 6% to 12% with an
+# unknown airport (judged basis) against the same limit as every other region. They were INTERREGIONAL before, which no gate opened.
+[[pairs]]
+continents = ["EU", "NA"]
+region = "EU_NA"
+
+# Legs of such a pair carry the share of their distance with no positions received (mostly the ocean). A leg above this share is marked not comparable:
+# less than a fifth of its track was received, the rest is a great circle between the last and the next position, and wind and routing are unknown.
+# Chosen from the data of 18 to 22 December (4,217 legs): median share 54%, 95th percentile 79%, 99th 85%; above 80% are 3.6% of the legs.
+[ocean_gap]
+not_comparable_over_pct = 80.0
+

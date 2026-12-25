@@ -248,6 +248,12 @@ ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS bad_poin
 ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS origin_region VARCHAR;
 ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS dest_region VARCHAR;
 ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS gap_durations_s DOUBLE[];
+ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS gap_km DOUBLE;
+-- Two continents whose legs form a region of their own for gate 2 (seeds/regions.toml, [[pairs]]); both directions are stored.
+CREATE TABLE IF NOT EXISTS silver_star.dim_region_pair (continent_a VARCHAR NOT NULL, continent_b VARCHAR NOT NULL, region VARCHAR NOT NULL, PRIMARY KEY (continent_a, continent_b));
+-- The share of the distance of a leg between two paired continents with no positions received (filled in on a great circle), percent. NULL on every other leg.
+ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS gap_km DOUBLE;
+ALTER TABLE silver_star.fact_flight_leg ADD COLUMN IF NOT EXISTS ocean_gap_share_pct DOUBLE;
 ALTER TABLE silver_stg.flight_legs_stitched ADD COLUMN IF NOT EXISTS split_reason VARCHAR;
 
 -- Each admitted type gets a distance fallback key, including unsupported

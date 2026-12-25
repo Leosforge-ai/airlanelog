@@ -218,7 +218,8 @@ alone. For diagnostics only, label each end by the continent of the nearest
 medium or large OurAirports facility with an ICAO code. Use the first and
 last observed position, including unknown airport endpoints. Only the
 continent is returned. A leg belongs to EU, NA or another continent when
-both ends have that label, otherwise INTERREGIONAL or UNKNOWN. These are
+both ends have that label, EU_NA when one end is Europe and the other North America (either direction, `[[pairs]]` in `seeds/regions.toml`, judged at the same 15% as every other region),
+otherwise INTERREGIONAL or UNKNOWN. These are
 geographical groups, independent of EU membership. GLOBAL includes them
 all. Publication still requires the unchanged global gate.
 

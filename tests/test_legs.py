@@ -713,3 +713,55 @@ def test_slow_readings_at_a_high_airport_are_the_ground_roll_not_spoofing(tmp_pa
         (pct, reason), = db.execute("SELECT bad_point_pct, fallback_reason FROM silver_star.fact_leg_fuel_estimate").fetchall()
     assert (reason == "IMPLAUSIBLE_SPEED") is flagged
     assert (pct > 5) is flagged
+
+
+def great_circle(a, b, fractions):
+    """Points at the given fractions of the great circle from a to b (degrees)."""
+    p, q = (np.array([np.cos(np.radians(x)) * np.cos(np.radians(y)), np.cos(np.radians(x)) * np.sin(np.radians(y)), np.sin(np.radians(x))]) for x, y in (a, b))
+    angle = np.arccos(np.clip(p @ q, -1, 1))
+    out = []
+    for f in fractions:
+        v = (np.sin((1 - f) * angle) * p + np.sin(f * angle) * q) / np.sin(angle)
+        out.append((float(np.degrees(np.arcsin(v[2]))), float(np.degrees(np.arctan2(v[1], v[0])))))
+    return out
+
+
+def build_transatlantic(tmp_path, keep):
+    """EGLL to KJFK, a position every 120 s on the fractions of the way for which `keep` is true; the stitched leg and its ocean gap share."""
+    heathrow, kennedy = (51.470748, -0.459909), (40.639447, -73.779317)
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    start = trace()["timestamp"] - 30000
+    fractions = [f for f in np.linspace(0, 1, 188) if keep(f)]
+    rows = [
+        [round(f * 187 * 120), lat, lon, 1500 if i in (0, len(fractions) - 1) else 36000, 440, 270, 0, 0, {"flight": "DLH400"}, "adsb_icao"]
+        for i, (f, (lat, lon)) in enumerate(zip(fractions, great_circle(heathrow, kennedy, fractions), strict=True))
+    ]
+    root = tmp_path / "local"
+    ingest(DAY, parts(tmp_path, pack([trace(timestamp=start, trace=rows)])), root)
+    with duckdb.connect() as db:
+        legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
+        return db.execute(
+            "SELECT s.origin_region, s.dest_region, s.gap_km, s.track_dist_km, l.ocean_gap_share_pct FROM silver_stg.flight_legs_stitched s "
+            "JOIN silver_star.fact_flight_leg l USING (leg_key)"
+        ).fetchone()
+
+
+def test_a_transatlantic_leg_carries_the_share_of_its_distance_with_no_positions(tmp_path):
+    whole = build_transatlantic(tmp_path / "a", lambda f: True)
+    assert whole[:2] == ("EU", "NA") and whole[2] == 0 and whole[4] == 0.0  # positions all the way: a share of zero, not an unknown share
+    gapped = build_transatlantic(tmp_path / "b", lambda f: f <= 0.2 or f >= 0.8)  # the middle 60 percent was never received
+    assert gapped[0:2] == ("EU", "NA")
+    # The share is the distance across the gap over the distance of the track, computed from the positions themselves.
+    assert gapped[4] == pytest.approx(100 * gapped[2] / gapped[3], abs=0.06) and gapped[4] == pytest.approx(60, abs=3)
+
+
+def test_a_leg_inside_one_region_has_no_ocean_gap_share(tmp_path):
+    start = trace()["timestamp"] - 14400
+    positions = [(0, 50.026706, 8.55835, 1500), (600, 50.2, 8.1, 22000), (7800, 51.2, 0.2, 22000), (8400, 51.470748, -0.459909, 1500)]
+    rows = [[t, x, y, z, 300, 270, 0, 0, {"flight": "DLH123"}, "adsb_icao"] for t, x, y, z in positions]
+    root = tmp_path / "local"
+    ingest(DAY, parts(tmp_path, pack([trace(timestamp=start, trace=rows)])), root)
+    with duckdb.connect() as db:
+        legs.build(db, root, DAY, AIRPORTS, partial=True, shards=1)
+        gap_km, share = db.execute("SELECT s.gap_km, l.ocean_gap_share_pct FROM silver_stg.flight_legs_stitched s JOIN silver_star.fact_flight_leg l USING (leg_key)").fetchone()
+        assert gap_km > 100 and share is None  # the gap is recorded for every leg, the share only where two continents are paired

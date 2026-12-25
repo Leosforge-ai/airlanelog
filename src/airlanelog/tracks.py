@@ -396,6 +396,8 @@ def summarize(df, day):
             c("km_step").slice(1).sum().alias("track_dist_km"),
             c("dt_s").slice(1).max().alias("max_gap_s"),
             (c("dt_s").slice(1) > 300).sum().alias("gap_count"),
+            # Distance flown between two positions more than 300 s apart: the stretch with no positions received, bridged on a great circle.
+            c("km_step").slice(1).filter(c("dt_s").slice(1) > 300).sum().alias("gap_km"),
             c("dt_s")
             .slice(1)
             .filter(c("dt_s").slice(1) > 300)

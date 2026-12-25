@@ -321,6 +321,7 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
         "withheld": disclosure.withheld(db, run),
         "load_cell_rule": disclosure.load_cell_rule(db, run),
         "fuel_models": disclosure.fuel_models(db, run),
+        "ocean_gap": disclosure.ocean_gap(db, run),
         "row_counts": counts,
         "exports": exported["files"],
         "attribution": attribution(db, run),

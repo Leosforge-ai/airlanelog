@@ -9,7 +9,7 @@ export const grams = (v: number | null | undefined) => (v == null ? 'n/a' : `${n
 
 /** Short, readable form of a region code. */
 export const REGION_NAMES: Record<string, string> = {
-  EU: 'Europe', NA: 'North America', AS: 'Asia', AF: 'Africa', OC: 'Oceania', SA: 'South America', INTERREGIONAL: 'Between regions',
+  EU: 'Europe', NA: 'North America', EU_NA: 'Europe to North America', AS: 'Asia', AF: 'Africa', OC: 'Oceania', SA: 'South America', INTERREGIONAL: 'Between regions',
 }
 export const regionName = (code: string) => REGION_NAMES[code] ?? code
 
