@@ -609,6 +609,10 @@ A leg is a stretch of airborne readings of one aircraft. Three rules in `tracks.
 
 Fuel is accounted exactly: the legs that disappear were never flights, and their modelled take-off and landing fuel disappears with them. 2026-12-18 before and after: 310 legs removed (31.7 t modelled fuel, 77 of them without a fuel estimate), 29 flights that had no OpenAP estimate (fallback reason `MODEL_DOMAIN`, the flicker readings were outside the model's domain) now have one (+564.9 t), the other matched legs change by -8.6 t in total as arrivals move to the last real airborne reading, and one leg of 37.0 t starts more than 15 minutes from its old match. Total +561.6 t on 347,122 t. No matched leg lost its estimate and none was counted twice.
 
+### Positions of superseded runs
+
+Cleaned positions are a working input of one run, not an archive. When a restated run of a day is published, the release record names the run it supersedes. From then on the positions that run wrote (`silver/positions/.../run-<run>-*.parquet`) and its archived day state are deleted by `airlanelog purge`, whatever their date, because no calculation reads them again: a rebuild starts from the archive recorded in the audit bundle. The same applies to a failed or abandoned attempt (QA failed, or set aside before approval) whose archived day state names a day with a published run built after it. Files of the current run, of the day's current attempt, of a failed run of a day with nothing published, and of any run whose dates or day cannot be established are kept. Gold, release records and audit bundles keep everything needed to check a published figure. The deletion is logged in `retention_log.jsonl`.
+
 ### Spoofed or jammed positions (feat/followups)
 
 On 2026-12-18, 122 of the 233 same-airport legs were at Moscow Sheremetyevo (UUEE), from six operators and nine types. Their airborne readings had a ground speed of 54.1 kt at the median (10th to 90th percentile of the leg medians 54.0 to 54.3) while the barometric altitude had a median of 8,190 ft (up to 22,000 ft) and climb and descent rates were normal;

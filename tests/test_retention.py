@@ -298,3 +298,219 @@ def test_the_compaction_swap_is_atomic(tmp_path, monkeypatch):
     assert not list(path.parent.glob("*.compact*"))
     with duckdb.connect(str(path), read_only=True) as db:
         assert db.execute("SELECT count(*) FROM silver_stg.track_points_clean").fetchone() == (40000,)
+
+
+# Superseded runs: the positions and working files of a run that a published release record supersedes.
+A, B, C = ("a" * 8 + "-0000-4000-8000-" + "0" * 12, "b" * 8 + "-0000-4000-8000-" + "0" * 12, "c" * 8 + "-0000-4000-8000-" + "0" * 12)
+RECENT = date(2026, 12, 21)
+
+
+def release(root, day, run, supersedes=None):
+    d = root / "gold/_releases" / f"dep_date={day}"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"release-{run}.json").write_text(json.dumps({"run_id": run, "supersedes_run_id": supersedes}))
+
+
+def run_files(root, run, days=("2026-12-20", "2026-12-21", "2026-12-22")):
+    for day in days:
+        path = root / f"silver/positions/flight_date={day}"
+        path.mkdir(parents=True, exist_ok=True)
+        (path / f"run-{run}-0.parquet").write_bytes(b"x" * 100)
+
+
+def state_file(root, day, run):
+    path = root / "work" / day
+    path.mkdir(parents=True, exist_ok=True)
+    (path / f"state-{run}.json").write_text("{}")
+    return path / f"state-{run}.json"
+
+
+def left(root):
+    return sorted(p.name for p in (root / "silver/positions").rglob("run-*.parquet"))
+
+
+@pytest.fixture
+def day_lake(tmp_path):
+    """Day 2026-12-21: run A was superseded by the published run B. Gold, audit and aircraft files sit beside."""
+    root = tmp_path / "lake"
+    release(root, "2026-12-21", A)
+    release(root, "2026-12-21", B, supersedes=A)
+    run_files(root, A)
+    run_files(root, B)
+    state_file(root, "2026-12-21", A)
+    (root / "silver/aircraft").mkdir(parents=True)
+    (root / "silver/aircraft/map.parquet").write_bytes(b"identity")
+    (root / "audit" / A).mkdir(parents=True)
+    (root / "audit" / A / "audit_bundle.json").write_text("{}")
+    (root / "gold/mart_leg_emissions_current").mkdir(parents=True)
+    (root / "gold/mart_leg_emissions_current/run-a.parquet").write_bytes(b"gold")
+    return root
+
+
+def test_superseded_and_published_is_deleted_current_is_kept(day_lake):
+    before = {p.relative_to(day_lake) for p in day_lake.rglob("*") if p.is_file()}
+    result = purge(day_lake, RECENT, dry_run=False)
+    assert left(day_lake) == [f"run-{B}-0.parquet"] * 3
+    kinds = sorted(p["kind"] for p in result["partitions"])
+    assert kinds == ["superseded_positions"] * 3 + ["superseded_state"]
+    assert all(p["run_id"] == A and p["superseded_by"] == B for p in result["partitions"])
+    assert not list((day_lake / "work/2026-12-21").glob("state-*"))
+    after = {p.relative_to(day_lake) for p in day_lake.rglob("*") if p.is_file()}
+    removed = before - after
+    assert all(str(p).startswith(("silver/positions", "work")) for p in removed)
+    assert result["bytes"] == 300 + 2
+    log = [json.loads(line) for line in (day_lake / "retention_log.jsonl").read_text().splitlines()]
+    assert len(log) == 1 and log[0]["partitions"][0]["kind"].startswith("superseded")
+
+
+def test_gold_release_records_audit_aircraft_are_never_touched(day_lake):
+    purge(day_lake, RECENT, dry_run=False)
+    assert (day_lake / "silver/aircraft/map.parquet").read_bytes() == b"identity"
+    assert (day_lake / "gold/mart_leg_emissions_current/run-a.parquet").read_bytes() == b"gold"
+    assert (day_lake / "audit" / A / "audit_bundle.json").is_file()
+    assert len(list((day_lake / "gold/_releases/dep_date=2026-12-21").glob("release-*.json"))) == 2
+
+
+def test_superseded_but_superseding_run_still_pending_is_kept(tmp_path):
+    root = tmp_path / "lake"
+    release(root, "2026-12-21", A)  # A is the one published run, B (pending, AWAITING_APPROVAL) has no record yet
+    run_files(root, A)
+    run_files(root, B)
+    state_file(root, "2026-12-21", A)
+    result = purge(root, RECENT, dry_run=False)
+    assert result["partitions"] == []
+    assert left(root) == sorted([f"run-{A}-0.parquet"] * 3 + [f"run-{B}-0.parquet"] * 3)
+    assert (root / "work/2026-12-21" / f"state-{A}.json").is_file()
+
+
+def test_restate_chain_deletes_all_superseded_and_keeps_only_the_current_run(tmp_path):
+    root = tmp_path / "lake"
+    release(root, "2026-12-21", A)
+    release(root, "2026-12-21", B, supersedes=A)
+    release(root, "2026-12-21", C, supersedes=B)
+    for run in (A, B, C):
+        run_files(root, run)
+    result = purge(root, RECENT, dry_run=False)
+    assert left(root) == [f"run-{C}-0.parquet"] * 3
+    assert {p["run_id"] for p in result["partitions"]} == {A, B}
+
+
+def test_run_without_a_release_record_is_kept_even_when_failed(day_lake):
+    run_files(day_lake, C)  # QA_FAILED or unfinished: no record, not superseded
+    purge(day_lake, RECENT, dry_run=False)
+    assert f"run-{C}-0.parquet" in left(day_lake)
+
+
+def test_dry_run_lists_and_deletes_nothing_and_logs_nothing(day_lake):
+    before = sorted(str(p) for p in day_lake.rglob("*"))
+    result = purge(day_lake, RECENT)
+    assert result["dry_run"] is True and len(result["partitions"]) == 4 and result["bytes"] == 302
+    assert sorted(str(p) for p in day_lake.rglob("*")) == before
+    assert not (day_lake / "retention_log.jsonl").exists()
+
+
+def test_a_second_purge_finds_nothing_and_an_empty_partition_directory_goes(tmp_path):
+    root = tmp_path / "lake"
+    release(root, "2026-12-21", A)
+    release(root, "2026-12-21", B, supersedes=A)
+    run_files(root, A, days=("2026-12-19",))  # only A has points on this date
+    run_files(root, B)
+    purge(root, RECENT, dry_run=False)
+    assert not (root / "silver/positions/flight_date=2026-12-19").exists()
+    assert purge(root, RECENT, dry_run=False)["partitions"] == []
+
+
+def test_a_day_without_exactly_one_current_run_is_skipped(tmp_path):
+    root = tmp_path / "lake"
+    release(root, "2026-12-21", A, supersedes=B)  # a cycle: no current run
+    release(root, "2026-12-21", B, supersedes=A)
+    run_files(root, A)
+    run_files(root, B)
+    result = purge(root, RECENT, dry_run=False)
+    assert result["partitions"] == [] and "0 current runs" in result["skipped"][0]["reason"]
+    assert len(left(root)) == 6
+
+
+def test_an_unreadable_release_record_keeps_the_runs_of_that_day(day_lake):
+    (day_lake / "gold/_releases/dep_date=2026-12-21" / f"release-{C}.json").write_text("{not json")
+    result = purge(day_lake, RECENT, dry_run=False)
+    assert result["partitions"] == [] and "unreadable" in result["skipped"][0]["reason"]
+    assert len(left(day_lake)) == 6
+
+
+def test_a_partition_the_date_rule_deletes_is_not_counted_twice(day_lake):
+    old = day_lake / "silver/positions/flight_date=2026-12-20"
+    result = purge(day_lake, date(2026, 12, 30), dry_run=True)  # 7 days later: 12-20 and 12-21 expire by date
+    by_kind = {p["path"]: p["kind"] for p in result["partitions"]}
+    assert by_kind[str(old.relative_to(day_lake))] == "silver_positions"
+    assert not any(p["kind"] == "superseded_positions" and p["date"] in ("2026-12-20", "2026-12-21") for p in result["partitions"])
+    assert result["bytes"] == sum(p["bytes"] for p in result["partitions"])
+
+
+# Failed or abandoned attempts (review extension): stale once a later run of the same day is published.
+F = "f" * 8 + "-0000-4000-8000-" + "0" * 12
+
+
+def write_state(root, day, run, status, at, archived=True):
+    path = root / "work" / day
+    path.mkdir(parents=True, exist_ok=True)
+    name = f"state-{run}.json" if archived else "state.json"
+    (path / name).write_text(json.dumps({"run_id": run, "day": day, "status": status, "steps": {"build": {"at": at}, "qa": {"at": at}}}))
+    return path / name
+
+
+@pytest.fixture
+def failed_lake(tmp_path):
+    """Day 2026-12-21: attempt F failed QA at 10:00, set aside; run B was built at 12:00 and published (no supersedes, the day's first release)."""
+    root = tmp_path / "lake"
+    release(root, "2026-12-21", B)
+    run_files(root, F)
+    run_files(root, B)
+    write_state(root, "2026-12-21", F, "QA_FAILED", "2026-12-21T10:00:00+00:00")
+    write_state(root, "2026-12-21", B, "PUBLISHED", "2026-12-21T12:00:00+00:00", archived=False)
+    (root / "audit" / B).mkdir(parents=True)
+    (root / "audit" / B / "audit_bundle.json").write_text("{}")
+    return root
+
+
+def test_a_failed_attempt_replaced_by_a_later_published_run_is_stale(failed_lake):
+    result = purge(failed_lake, RECENT, dry_run=False)
+    assert left(failed_lake) == [f"run-{B}-0.parquet"] * 3
+    assert sorted(p["kind"] for p in result["partitions"]) == ["stale_positions"] * 3 + ["stale_state"]
+    assert all(p["run_id"] == F and p["superseded_by"] == B and p["status"] == "QA_FAILED" for p in result["partitions"])
+    assert (failed_lake / "work/2026-12-21/state.json").exists() and (failed_lake / "audit" / B / "audit_bundle.json").exists()
+
+
+def test_a_failed_run_of_a_day_with_nothing_published_stays(failed_lake):
+    for f in (failed_lake / "gold/_releases").rglob("*.json"):
+        f.unlink()
+    result = purge(failed_lake, RECENT, dry_run=False)
+    assert result["partitions"] == [] and len(left(failed_lake)) == 6
+
+
+def test_the_current_attempt_and_a_failure_after_the_published_run_stay(failed_lake):
+    # the day's own state.json is the failed run (a restate attempt that may be repeated): kept
+    write_state(failed_lake, "2026-12-21", F, "QA_FAILED", "2026-12-21T10:00:00+00:00", archived=False)
+    (failed_lake / f"work/2026-12-21/state-{F}.json").unlink()
+    write_state(failed_lake, "2026-12-21", B, "PUBLISHED", "2026-12-21T12:00:00+00:00")
+    assert purge(failed_lake, RECENT, dry_run=False)["partitions"] == []
+    # an archived failure that came after the published run (a later restate attempt, set aside) is not replaced by it: kept
+    write_state(failed_lake, "2026-12-21", B, "PUBLISHED", "2026-12-21T12:00:00+00:00", archived=False)
+    write_state(failed_lake, "2026-12-21", F, "QA_FAILED", "2026-12-21T15:00:00+00:00")
+    assert purge(failed_lake, RECENT, dry_run=False)["partitions"] == []
+    assert len(left(failed_lake)) == 6
+
+
+def test_a_failed_attempt_is_kept_when_its_day_or_the_published_build_time_is_unknown(failed_lake):
+    state = failed_lake / f"work/2026-12-21/state-{F}.json"
+    state.write_text(json.dumps({**json.loads(state.read_text()), "day": "2026-12-20"}))  # the archive names another day
+    assert purge(failed_lake, RECENT)["partitions"] == []
+    state.write_text(json.dumps({**json.loads(state.read_text()), "day": "2026-12-21"}))
+    (failed_lake / "work/2026-12-21/state.json").write_text(json.dumps({"run_id": B, "day": "2026-12-21", "status": "PUBLISHED", "steps": {}}))
+    assert purge(failed_lake, RECENT)["partitions"] == []  # no build time of the published run: nothing proves the failure is older
+
+
+def test_a_run_named_in_any_release_record_is_never_stale(failed_lake):
+    release(failed_lake, "2026-12-21", F)  # F becomes a published run too: two current runs, the day is skipped, nothing deleted
+    result = purge(failed_lake, RECENT, dry_run=False)
+    assert result["partitions"] == [] and len(left(failed_lake)) == 6
