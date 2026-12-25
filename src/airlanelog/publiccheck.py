@@ -80,9 +80,30 @@ def _sha(body: bytes) -> str:
     return hashlib.sha256(body).hexdigest()
 
 
-def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], Response]) -> list[str]:
-    """Every problem found in one pass over the site."""
+# Cloudflare's bot detection on the zone (Bot Fight Mode / JavaScript detections) appends one inline script to every HTML answer, just before </body>.
+# It is not part of the build, it differs on every request, and the site's CSP (script-src 'self') blocks it. Only this one script is removed before an HTML
+# page is compared, and only when ALL of this holds: it is the complete, literal text of the script as Cloudflare sent it on 2026-12-25 (the only things that may
+# differ are the ray id, 16 hex digits, which appears twice and must be the same both times, and the base64 timestamp token), it is a single script, and it
+# stands directly before the final </body></html> of the page. A script with other statements, another path, a second copy, a changed template or any other
+# place is not recognised, so the page differs from the build and the check fails. If Cloudflare changes its script the check fails too (safe); update _CF_PIECES
+# from a real answer then, after looking at what the new script does.
+_CF_PIECES = ('<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement(\'script\');d.innerHTML="window.__CF$cv$params={r:\'', "',t:'", "'};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=", '\',a=document.createElement(\'script\');a.src=o?new URL(u,o).href:u;document.getElementsByTagName(\'head\')[0].appendChild(a);";b.getElementsByTagName(\'head\')[0].appendChild(d)}}if(document.body){var a=document.createElement(\'iframe\');a.height=1;a.width=1;a.style.position=\'absolute\';a.style.top=0;a.style.left=0;a.style.border=\'none\';a.style.visibility=\'hidden\';document.body.appendChild(a);if(\'loading\'!==document.readyState)c();else if(window.addEventListener)document.addEventListener(\'DOMContentLoaded\',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);\'loading\'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script>')
+_CF_INJECTION = re.compile(
+    (re.escape(_CF_PIECES[0]) + r"(?P<ray>[0-9a-f]{16})" + re.escape(_CF_PIECES[1]) + r"[A-Za-z0-9+/]{8,64}={0,2}" + re.escape(_CF_PIECES[2]) + r"(?P=ray)"
+     + re.escape(_CF_PIECES[3]) + r"(?=</body>\s*</html>\s*\Z)").encode()
+)
+
+
+def strip_cloudflare_injection(body: bytes) -> tuple[bytes, bool]:
+    """The HTML without Cloudflare's bot-detection script, and whether it was there."""
+    out, n = _CF_INJECTION.subn(b"", body, count=1)
+    return out, bool(n)
+
+
+def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], Response], notes: set[str] | None = None) -> list[str]:
+    """Every problem found in one pass over the site. ``notes`` collects things worth knowing that are not problems."""
     problems: list[str] = []
+    notes = notes if notes is not None else set()
     built_index = (dist / "index.html").read_bytes()
     asset = re.search(rb'/assets/index-[A-Za-z0-9_-]+\.js', built_index)
     built_data = (dist / "data" / "index.json").read_bytes()
@@ -110,7 +131,12 @@ def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], 
         if r.status != 200:
             problems.append(f"{path}: HTTP {r.status}, expected 200")
             continue
-        if _sha(r.body) != _sha(built):
+        body = r.body
+        if built is built_index:
+            body, injected = strip_cloudflare_injection(body)
+            if injected:
+                notes.add("Cloudflare appends its bot-detection script to every HTML page (a zone setting); the CSP blocks it, and it is ignored in the comparison")
+        if _sha(body) != _sha(built):
             problems.append(f"{path}: not the file just built (an older deployment or a cache is answering)")
         if "set-cookie" in r.headers:
             problems.append(f"{path}: sets a cookie")
@@ -139,10 +165,11 @@ def check_public(
     expected = expected_headers(headers_file or dist / "_headers")
     start = clock()
     while True:
-        problems = _once(host, dist, expected, get)
+        notes: set[str] = set()
+        problems = _once(host, dist, expected, get, notes)
         waiting = problems and all("not the file just built" in p for p in problems)
         if not problems or not waiting or clock() - start >= wait:
-            return {"ok": not problems, "problems": problems, "host": host, "data": data_date(dist), "waited": round(clock() - start, 1)}
+            return {"ok": not problems, "problems": problems, "host": host, "data": data_date(dist), "waited": round(clock() - start, 1), "notes": sorted(notes)}
         sleep(interval)
 
 
