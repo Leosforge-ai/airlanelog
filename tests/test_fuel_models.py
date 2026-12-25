@@ -166,8 +166,15 @@ def test_a_short_flight_is_corrected_less_than_a_long_one(pool):
         assert eff[800] - eff[7000] > 0.03, (code, eff)  # at least three points between a short and a long flight
 
 
-def test_climb_and_cruise_are_told_apart_by_the_vertical_speed_alone():
+def test_climb_and_cruise_are_told_apart_by_the_vertical_speed_alone(pool):
+    """Through the solver: a slow climb of 301 ft/min is left alone, 300 ft/min counts as level flight and is scaled."""
     assert fuel.CLIMB_FPM == 300.0
-    weights = np.where(np.array([2500.0, 301.0, 300.0, 0.0, -500.0, -1800.0]) > fuel.CLIMB_FPM, 1.0, 0.7)
-    assert weights.tolist() == [1.0, 1.0, 0.7, 0.7, 0.7, 0.7]
+    for vs, scaled_expected in ((301.0, False), (300.0, True)):
+        alt = 30000.0 + vs * 0.5 * np.arange(40)  # 30 s steps at that vertical speed
+        values = np.stack([np.zeros(40), np.full(40, 30.0), np.full(40, 450.0), alt, np.full(40, vs)])
+        plain, scaled = burns(pool, "B772", values, 1.0)[0], burns(pool, "B772", values, 0.7)[0]
+        if scaled_expected:
+            assert 0.69 < scaled / plain < 0.73, vs
+        else:
+            assert scaled == pytest.approx(plain, rel=1e-12), vs
 

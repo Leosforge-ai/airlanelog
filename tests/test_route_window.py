@@ -237,3 +237,33 @@ def test_the_two_directions_of_a_route_are_two_cells_with_one_direction_free_key
     _, rows, names = cells(tmp_path, D0 + timedelta(days=2), 3)
     routes = {(r[names.index("origin_icao")], r[names.index("dest_icao")]): r[names.index("route_key")] for r in rows if r[names.index("level")] == "ROUTE"}
     assert routes == {("EDDF", "EGLL"): "EDDF-EGLL", ("EGLL", "EDDF"): "EDDF-EGLL"}
+
+
+def test_a_suppressed_cell_cannot_be_computed_back_from_the_route_minus_its_shown_siblings(tmp_path):
+    """Route of 15 flights: 12 by A320 (shown on its own) and 3 by one B738. Without complementary suppression the route total minus the A320 cell
+    would give the B738's flights and CO2e; so the A320 cell is suppressed as well, and the route keeps its own total."""
+    root = tmp_path / "lake"
+    for i in range(3):
+        day, run = D0 + timedelta(days=i), f"{i:08d}-0000-4000-8000-000000000000"
+        legs = [leg(day, run, typ="A320", aircraft=1 + j % 2) for j in range(4)] + [leg(day, run, typ="B738", aircraft=9, wtw=12000.0, operator="DLH")]
+        publish(root, day, run, legs)
+    manifest, rows, names = cells(root, D0 + timedelta(days=2), 3)
+    got = [dict(zip(names, r, strict=True)) for r in rows]
+    assert [(c["level"], c["flights"]) for c in got if c["level"] == "ROUTE"] == [("ROUTE", 15)]
+    assert [c for c in got if c["level"] == "ROUTE_TYPE"] == []  # A320 suppressed with the B738, so nothing can be subtracted
+    assert manifest["cells_suppressed"]["ROUTE_TYPE"]["complementary"] == 1 and manifest["cells_suppressed"]["ROUTE_TYPE"]["too_few_aircraft"] == 1
+    # one operator for all 15 flights: the operator cell equals the route, and nothing is hidden behind it
+    assert [(c["operator_icao"], c["flights"]) for c in got if c["level"] == "ROUTE_OPERATOR"] == [("DLH", 15)]
+
+
+def test_a_remainder_that_meets_the_rule_on_its_own_needs_no_complementary_cell(tmp_path):
+    root = tmp_path / "lake"
+    for i in range(3):
+        day, run = D0 + timedelta(days=i), f"{i:08d}-0000-4000-8000-000000000000"
+        legs = ([leg(day, run, typ="A320", aircraft=1 + j % 2) for j in range(4)] + [leg(day, run, typ=t, aircraft=10 + k) for k, t in enumerate(("B738", "B738", "A20N", "A20N"))])
+        publish(root, day, run, legs)
+    manifest, rows, names = cells(root, D0 + timedelta(days=2), 3)
+    got = [dict(zip(names, r, strict=True)) for r in rows]
+    # B738 and A20N: 6 flights each, both suppressed; together 12 flights, 3 days, 4 aircraft: the remainder meets the rule, the A320 cell stays
+    assert sorted((c["doc8643_typecode"], c["flights"]) for c in got if c["level"] == "ROUTE_TYPE") == [("A320", 12)]
+    assert manifest["cells_suppressed"]["ROUTE_TYPE"]["complementary"] == 0 and manifest["cells_suppressed"]["ROUTE_TYPE"]["cells"] == 2

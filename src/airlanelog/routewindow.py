@@ -142,10 +142,13 @@ def compute(paths: list[Path]) -> tuple[list[dict], list[str], dict]:
     cur = db.execute(_cells_sql(paths))
     names = [d[0] for d in cur.description]
     cells = [dict(zip(names, row, strict=True)) for row in cur.fetchall()]
-    shown, suppressed = [], {lv: {"cells": 0, "flights": 0, "too_few_flights": 0, "too_few_days": 0, "too_few_aircraft": 0} for lv in LEVELS}
+    shown, suppressed = [], {lv: {"cells": 0, "flights": 0, "too_few_flights": 0, "too_few_days": 0, "too_few_aircraft": 0, "complementary": 0} for lv in LEVELS}
+    complementary = _complementary(db, cells, r)
     for cell in cells:
         why = [k for k, ok in (("too_few_flights", cell["flights"] >= r["min_flights"]), ("too_few_days", cell["days"] >= r["min_days"]),
                                ("too_few_aircraft", cell["aircraft"] >= r["min_aircraft"])) if not ok]
+        if not why and _key(cell) in complementary:
+            why = ["complementary"]
         if why:
             s = suppressed[cell["level"]]
             s["cells"] += 1
@@ -161,6 +164,49 @@ def compute(paths: list[Path]) -> tuple[list[dict], list[str], dict]:
                     cell[k] = None
         shown.append(cell)
     return shown, [*names, "comparison_shown"], suppressed
+
+
+def _key(cell: dict) -> tuple:
+    return (cell["level"], cell["origin_icao"], cell["dest_icao"], cell["doc8643_typecode"], cell["operator_icao"])
+
+
+def _meets(flights: int, days: int, aircraft: int, r: dict) -> bool:
+    return flights >= r["min_flights"] and days >= r["min_days"] and aircraft >= r["min_aircraft"]
+
+
+def _complementary(db, cells: list[dict], r: dict) -> set[tuple]:
+    """Cells that must be suppressed as well so that a suppressed cell cannot be computed back from the shown route minus its shown siblings.
+
+    Within a shown route, the flights and the CO2e of the suppressed type (or operator) cells together equal the route minus the shown cells. That
+    remainder must itself meet the display rule (flights, days and distinct aircraft of the remainder's legs); while it does not, the smallest shown
+    sibling is suppressed too. A route whose sub-cells are all suppressed shows only its own total, which meets the rule.
+    """
+    out: set[tuple] = set()
+    routes = {(c["origin_icao"], c["dest_icao"]) for c in cells if c["level"] == "ROUTE" and _meets(c["flights"], c["days"], c["aircraft"], r)}
+    for level, col in (("ROUTE_TYPE", "doc8643_typecode"), ("ROUTE_OPERATOR", "operator_icao")):
+        by_route: dict[tuple, list[dict]] = {}
+        for c in cells:
+            if c["level"] == level and (c["origin_icao"], c["dest_icao"]) in routes:
+                by_route.setdefault((c["origin_icao"], c["dest_icao"]), []).append(c)
+        for (origin, dest), subs in by_route.items():
+            hidden = [c for c in subs if not _meets(c["flights"], c["days"], c["aircraft"], r)]
+            visible = sorted((c for c in subs if c not in hidden), key=lambda c: (c["flights"], str(c[col])))
+            # legs of the route that sit in no sub-cell of this level (no type or no operator) are part of the remainder as well
+            def remainder(group, origin=origin, dest=dest, col=col):
+                keys = [c[col] for c in group]
+                return db.execute(
+                    f"""SELECT count(*), count(DISTINCT dep_date), count(DISTINCT aircraft_sk) FROM legs
+                        WHERE origin_icao = ? AND dest_icao = ? AND ({col} IS NULL OR list_contains(?, {col}))""",
+                    [origin, dest, keys],
+                ).fetchone()
+            group = list(hidden)
+            if not group and remainder([])[0] == 0:
+                continue
+            while visible and not _meets(*remainder(group), r):
+                extra = visible.pop(0)
+                group.append(extra)
+                out.add(_key(extra))
+    return out
 
 
 def verify_window(parquet: Path, manifest: dict) -> list[str]:
