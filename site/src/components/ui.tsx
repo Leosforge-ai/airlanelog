@@ -73,7 +73,7 @@ export function RouteSign({ from, to, fromCity, toCity, both = false, size = 'la
 function SignEnd({ code, city, large }: { code: string; city?: string; large: boolean }) {
   return (
     <span className="flex flex-col justify-center leading-none">
-      <span className={`font-extrabold tracking-[0.02em] ${large ? 'text-[1.75rem] sm:text-[2.25rem]' : 'text-[0.95rem]'}`}>{code}</span>
+      <span className={`font-display font-extrabold tracking-[0.02em] ${large ? 'text-[1.75rem] sm:text-[2.25rem]' : 'text-[0.95rem]'}`}>{code}</span>
       {city && large && <span className="mt-1 text-caption font-semibold opacity-80">{city}</span>}
     </span>
   )

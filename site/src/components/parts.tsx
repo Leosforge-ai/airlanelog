@@ -62,10 +62,10 @@ export function FilledIn({ cell, meta, heading = 'Filled in' }: { cell: Cell; me
     <details className="disclosure-strip" open>
       <summary>{heading}: {rows.length} kinds, and what the loads come from</summary>
       {every.length > 0 && (
-        <>
-          <p className="general !mb-0"><strong className="text-ink">Assumed for every flight of the site</strong>: part of the method, not gaps in the data</p>
-          <ul>{every.map((r) => item(r.title, r.pct, meta.kinds.find((k) => k.code === r.code)?.text, r.code))}</ul>
-        </>
+        <p className="general">
+          <strong className="text-ink">Assumed for every flight of the site</strong>, part of the method and not gaps in the data:{' '}
+          {every.map((r, i) => <span key={r.code} title={meta.kinds.find((k) => k.code === r.code)?.text}>{i ? '; ' : ''}{r.title.charAt(0).toLowerCase() + r.title.slice(1)} <strong className="text-ink tabular-nums">{pct(r.pct)}</strong></span>)}.
+        </p>
       )}
       <p className="general !mb-0"><strong className="text-ink">Filled in here</strong>: share of these flights</p>
       <ul>

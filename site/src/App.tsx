@@ -44,8 +44,9 @@ export default function App() {
     case '/sources': page = <Sources />; break
     case '/impressum': page = <Impressum />; break
     case '/datenschutz': page = <Datenschutz />; break
-    case '/design': page = <DesignSystem />; break
-    case '/design/route': page = <DesignRoute />; break
+    // The design pages show the system on a frozen copy of sample figures: for local previews only, never in a build that is published.
+    case '/design': if (import.meta.env.DEV) { page = <DesignSystem />; break } // falls through
+    case '/design/route': if (import.meta.env.DEV) { page = <DesignRoute />; break } // falls through
     default: page = <main className="doc" id="main"><h1>Page not found</h1><p>There is no such page. Start at the <a href="/">home page</a>.</p></main>
   }
   return <Layout current={match.name === 'route' ? '/' : match.name === 'type' ? '/types' : match.name === 'airline' ? '/airlines' : match.name}>{page}</Layout>

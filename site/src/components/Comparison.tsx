@@ -123,16 +123,18 @@ export function ComparisonBlock({ items, routeMedian, thresholdPct, unit, unitSh
   )
 }
 
-function Row({ item: r, scale, route, t, id, unitShort, compact }: { item: CmpItem; scale: Scale; route: number | null; t: number; id: string; unitShort: string; compact: boolean }) {
+function Row({ item: r, scale, route, t, id, unitShort, compact, rank = false }: { item: CmpItem; scale: Scale; route: number | null; t: number; id: string; unitShort: string; compact: boolean; rank?: boolean }) {
   const lo = r.bandPct == null ? null : r.median * (1 - r.bandPct / 100)
   const hi = r.bandPct == null ? null : r.median * (1 + r.bandPct / 100)
   const fill = r.group === 'lower' ? 'var(--c-lower)' : r.group === 'higher' ? `url(#${id}-higher)` : `url(#${id}-same)`
   const stroke = r.group ? `var(--c-${r.group})` : 'var(--c-ink-2)'
   const h = compact ? 30 : 36
   const mid = h / 2
-  const vs = r.vsRoutePct == null ? '' : `${r.vsRoutePct > 0 ? '+' : r.vsRoutePct < 0 ? '−' : '±'}${Math.abs(Math.round(r.vsRoutePct))}% against the route`
+  // A difference that rounds to the threshold itself gets a decimal, so that "−25%" never stands under "more than 25% below".
+  const off = r.vsRoutePct == null ? '' : Math.round(Math.abs(r.vsRoutePct)) === t && t > 0 ? Math.abs(r.vsRoutePct).toFixed(1) : `${Math.abs(Math.round(r.vsRoutePct))}`
+  const vs = r.vsRoutePct == null ? '' : `${r.vsRoutePct > 0 ? '+' : r.vsRoutePct < 0 ? '−' : '±'}${off}% against the route`
   return (
-    <div className="cmp-row">
+    <div className={rank ? 'cmp-row cmp-rank' : 'cmp-row'}>
       <div className="cmp-name">
         {r.href ? <a href={r.href} onClick={r.onNavigate ? (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); r.onNavigate!(r.href!) } : undefined}>{r.label}</a> : r.label}
       </div>
@@ -156,10 +158,10 @@ function Row({ item: r, scale, route, t, id, unitShort, compact }: { item: CmpIt
             </g>
           )}
           {r.p25 != null && r.p75 != null && (
-            <rect x={`${scale.x(r.p25)}%`} width={`${Math.max(0.6, scale.x(r.p75) - scale.x(r.p25))}%`} y={mid - 6} height="12" rx="2" fill={fill} stroke={stroke} strokeWidth="1.5" />
+            <rect x={`${scale.x(r.p25)}%`} width={`${Math.max(0.6, scale.x(r.p75) - scale.x(r.p25))}%`} y={mid - 7} height="14" rx="2" fill={fill} stroke={stroke} strokeWidth="1.5" />
           )}
           <svg x={`${scale.x(r.median)}%`} y={mid} overflow="visible">
-            <path d="M0 -9 L7 0 L0 9 L-7 0 Z" fill="var(--c-ink)" stroke="var(--c-surface)" strokeWidth="2" />
+            <path d="M0 -8 L4.5 0 L0 8 L-4.5 0 Z" fill="var(--c-ink)" stroke="var(--c-surface)" strokeWidth="1.5" />
           </svg>
         </svg>
       </div>
@@ -217,13 +219,13 @@ export function RankBlock({ items, unit, unitShort, label }: { items: CmpItem[];
         {items.map((r, i) => (
           <li key={r.key} className="!m-0 !max-w-none relative">
             <span className="sr-only">{i + 1}. </span>
-            <Row item={r} scale={scale} route={null} t={0} id={id} unitShort={unitShort} compact />
+            <Row item={r} scale={scale} route={null} t={0} id={id} unitShort={unitShort} compact rank />
           </li>
         ))}
       </ol>
       <Axis scale={scale} unit={unit} />
       <div className="legend" aria-label="How to read the chart">
-        <span><svg width="16" height="18" aria-hidden="true"><path d="M8 0 L15 9 L8 18 L1 9 Z" fill="var(--c-ink)" /></svg>median of the flights</span>
+        <span><svg width="16" height="18" aria-hidden="true"><path d="M8 1 L12.5 9 L8 17 L3.5 9 Z" fill="var(--c-ink)" /></svg>median of the flights</span>
         <span><svg width="26" height="12" aria-hidden="true"><rect x="1" y="1" width="24" height="10" rx="2" fill={`url(#${id}-same)`} stroke="var(--c-ink-2)" strokeWidth="1.5" /></svg>middle half of the flights</span>
         <span><svg width="26" height="12" aria-hidden="true"><g stroke="var(--c-ink)" strokeWidth="1.5"><line x1="1" x2="25" y1="6" y2="6" /><line x1="1" x2="1" y1="0" y2="12" /><line x1="25" x2="25" y1="0" y2="12" /></g></svg>uncertainty of the method</span>
       </div>
@@ -234,7 +236,7 @@ export function RankBlock({ items, unit, unitShort, label }: { items: CmpItem[];
 function CmpLegend({ id, thresholdPct }: { id: string; thresholdPct: number }) {
   return (
     <div className="legend" aria-label="How to read the chart">
-      <span><svg width="16" height="18" aria-hidden="true"><path d="M8 0 L15 9 L8 18 L1 9 Z" fill="var(--c-ink)" /></svg>median of the flights</span>
+      <span><svg width="16" height="18" aria-hidden="true"><path d="M8 1 L12.5 9 L8 17 L3.5 9 Z" fill="var(--c-ink)" /></svg>median of the flights</span>
       <span><svg width="26" height="12" aria-hidden="true"><rect x="1" y="1" width="24" height="10" rx="2" fill={`url(#${id}-same)`} stroke="var(--c-same)" strokeWidth="1.5" /></svg>middle half of the flights</span>
       <span><svg width="26" height="12" aria-hidden="true"><g stroke="var(--c-ink)" strokeWidth="1.5"><line x1="1" x2="25" y1="6" y2="6" /><line x1="1" x2="1" y1="0" y2="12" /><line x1="25" x2="25" y1="0" y2="12" /></g></svg>uncertainty of the method</span>
       <span><svg width="26" height="14" aria-hidden="true"><rect width="26" height="14" fill="var(--c-same-tint)" /><line x1="13" x2="13" y1="0" y2="14" stroke="var(--c-ink-3)" strokeWidth="1.5" strokeDasharray="3 3" /></svg>route median and ±{thresholdPct}%</span>
@@ -269,7 +271,7 @@ export function HeadlineFigure({ value, unit, qualifier, p25, p75, bandPct, fact
     <div className="card">
       <p className="!m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         {prefix && <span className="text-lead font-bold text-ink-2">{prefix}</span>}
-        <span className="text-figure font-extrabold text-ink">{fmt(value)}</span>
+        <span className="font-display text-figure font-extrabold text-ink">{fmt(value)}</span>
         <span className="text-lead font-bold text-ink leading-tight">{unit}</span>
         {suffix && <span className="text-small font-semibold text-ink-2">{suffix}</span>}
       </p>

@@ -35,7 +35,7 @@ export function OverviewBody({ kind, file, meta }: { kind: Kind; file: RankFile;
       <div className="tabs" role="group" aria-label="Distance band">
         {(Object.keys(BAND_NAMES) as Band[]).map((b) => <button key={b} aria-pressed={band === b} onClick={() => setBand(b)}>{BAND_NAMES[b]}</button>)}
       </div>
-      <Figure id={kind === 'type' ? 'rank-types' : 'rank-airlines'} open>
+      <Figure id={kind === 'type' ? 'rank-types' : 'rank-airlines'} level={2} open>
         <p className="!mt-0 text-ink-2">Ranked from the lowest to the highest median in the band. Differences under {meta.window.group_threshold_pct}% are within what the method can tell apart: treat neighbours as about the same.</p>
         {ranked.length ? (
           <>

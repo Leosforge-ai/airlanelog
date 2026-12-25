@@ -1,8 +1,10 @@
 # AirLaneLog design system
 
-Written 2026-12-25 on branch `design/visual-system`. The tokens live in `src/styles.css` (custom properties and the Tailwind `@theme`), the same colours in `src/lib/palette.ts` for the tests, the shared components in `src/components/ui.tsx`, `src/components/Comparison.tsx`, `src/components/Logo.tsx` and `src/components/parts.tsx`. `/design` shows the system with real figures; `/design/route` is the reference route page on sample data.
+Written 2026-12-25 on branch `design/visual-system`. The tokens live in `src/styles.css` (custom properties and the Tailwind `@theme`), the same colours in `src/lib/palette.ts` for the tests, the shared components in `src/components/ui.tsx`, `src/components/Comparison.tsx`, `src/components/Logo.tsx` and `src/components/parts.tsx`. `/design` shows the system; `/design/route` is the reference route page on a frozen copy of sample figures. Both exist only in the dev server (`npm run dev`), never in a published build, so frozen figures cannot be mistaken for current ones.
 
-**Provisional identity.** The palette, the font and the logo wait for the Leosforge brand work. Each is in one place: colours in the `--c-*` custom properties (and `palette.ts`), the font in `--font-sans` and the `@font-face` rules, the logo in `components/Logo.tsx` (it shows `public/favicon.svg`). Layout, type scale, spacing, hierarchy and components do not depend on them.
+**Provisional identity.** The palette, the font and the logo wait for the Leosforge brand work. Each is in one place: colours in the `--c-*` custom properties (and `palette.ts`), the body font in `--font-sans`, headings, the headline figure and the route sign in `--font-display` (the same face for now), the `@font-face` rules, the logo in `components/Logo.tsx` (it shows `public/favicon.svg`; `tone` says whether it sits on the dark masthead or the themed footer). Layout, type scale, spacing, hierarchy and components do not depend on them.
+
+Swapping in a Leosforge direction (`leosforge-brand/<direction>/tokens.css`): copy its neutrals (`--lf-bg` … `--lf-focus`) into the matching `--c-*` values in both theme blocks and `palette.ts`; `--airlanelog-accent`/`-on` become `--c-sign`/`--c-sign-ink` and `--airlanelog-text` can become `--c-link`; its `--font-body` goes into `--font-sans` and `--font-display` into `--font-display`, with the woff2 files and their OFL texts copied to `public/fonts/` and the footer credit updated; its marks replace `public/favicon.svg` and the image in `Logo.tsx`. Outside the tokens there are only `<meta name="theme-color">` in `index.html` (the masthead colour) and the favicon. The brand files do not define the three group colours, their tints, `note` or `modelled`: keep the site's values or derive new ones, and `tests/palette.test.mjs` checks contrast and colour-vision distance for whatever is chosen.
 
 ## Direction
 
@@ -63,7 +65,7 @@ The colours themselves were checked with the Machado, Oliveira and Fernandes (20
 | tritanopia | 0.08 | 0.29 | 0.22 |
 | no colour vision | 0.05 | 0.06 | 0.01 |
 
-The last row is why points 1 to 4 exist. `tests/palette.test.mjs` fails if any text pair drops under 4.5:1, any mark or control border under 3:1, any group pair under 0.07 for the three dichromacies (both themes), if two groups share a symbol, pattern, word or side, or if `styles.css` and `palette.ts` disagree.
+The last row is why points 1 to 4 exist. `tests/palette.test.mjs` fails if any text pair drops under 4.5:1 (including the link hover colour and the modelled colour, which labels the ocean gap), any mark, control border or the focus ring under 3:1, any group pair under 0.07 for the three dichromacies (both themes), if two groups share a symbol, pattern, word or side, or if `styles.css` and `palette.ts` disagree, including a `--c-*` colour in `styles.css` that `palette.ts` does not list.
 
 ## Type
 
@@ -93,7 +95,7 @@ Widths: `--container-read` 42rem (about 68 characters) for all running text, als
 - **HeadlineFigure** (`Comparison.tsx`): one figure, prefix and suffix ("About", "(an estimate)"), the qualifier sentence, a strip with the middle half (box), the method uncertainty (whisker with caps) and the median (diamond), then the facts and, inside the same card, the filled-in label. `stats` shows the middle half and the uncertainty as two labelled values when no sentence says them.
 - **FilledIn** (`parts.tsx`, live data) and **FilledInLabel** (`ui.tsx`, generic): the facts label. Kinds assumed for every flight of the window (share 100% in the method block: assumed mass, ground speed as airspeed, modelled load) are listed first as method; everything else follows with its share and a meter, **even at 100%** for this cell (a type flown entirely on a similar model shows 100%). Partial flights and the ocean gap are rows of the same list. Load and seat sources follow in words. Open by default.
 - **ComparisonBlock** (`Comparison.tsx`): rows grouped under the three group headings (an empty group says "None of the aircraft types on this route", so the structure never moves); each row has the name (link), flights, days, aircraft and difference to the route, a plot on a shared axis (band, route median, middle half with the group pattern, method whisker, median diamond), the value in kg per passenger with g per km under it, and the row's largest filled-in shares on a line of their own. One axis and a legend at the bottom. `compact` for airlines. Every row's SVG has an aria-label with its numbers and group in words.
-- **RankBlock** (`Comparison.tsx`): the same rows in the order given, with gridlines instead of the route band, for rankings within a distance band.
+- **RankBlock** (`Comparison.tsx`): the same rows in the order given, with gridlines instead of the route band, for rankings within a distance band. From 704px the facts sentence of a row runs under the whole row instead of in the narrow name column.
 - **NotCompared** (`Comparison.tsx`) and the "listed apart" sections: a dashed-border box, name and flights on the left, the reason on the right; never on the chart axis.
 - **OceanGap** (`ui.tsx`): a track drawn seen, filled in (dashed, in the `modelled` colour), seen, with the share written on it, and the explanation.
 - **Note** (`ui.tsx`, class `.note`): full border and tint, never a stripe down one side; `tone="plain"` for asides.
@@ -106,7 +108,7 @@ Widths: `--container-read` 42rem (about 68 characters) for all running text, als
 
 ## Charts
 
-Hand-written SVG, styled from the tokens through classes (`.chart text`, `.axis`, `.grid`, `.muted-text`) and `var(--c-*)` fills, so light and dark work without code changes. Positions in percent so a chart fills its column at any width; markers are nested SVGs at the percentage position so they keep their shape. A bridge in `styles.css` maps the old dark-theme attribute colours (`#071526`, `#f8fafc`, `#e2e8f0`, `#0072B2`) to tokens for any chart not yet converted. Axes start at zero. Labels never under 12px. Every chart has a role, an aria-label in words, and its numbers in a table behind it.
+Hand-written SVG, styled from the tokens through classes (`.chart text`, `.axis`, `.grid`, `.muted-text`) and `var(--c-*)` fills, so light and dark work without code changes. No colour is written into a chart. Positions in percent so a chart fills its column at any width; markers are nested SVGs at the percentage position so they keep their shape. The median diamond is narrow (9px) and the middle-half bar 14px high, so a short bar still shows its group pattern on both sides of the diamond. Axes start at zero. Labels never under 12px. Every chart has a role, an aria-label in words, and its numbers in a table behind it.
 
 ## Applying it to the pages of `feat/route-comparison-site`
 

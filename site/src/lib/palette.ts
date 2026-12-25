@@ -18,6 +18,8 @@ export interface Theme {
   sign: string
   signInk: string
   link: string
+  linkHover: string
+  focus: string
   lower: string
   lowerTint: string
   same: string
@@ -25,46 +27,21 @@ export interface Theme {
   higher: string
   higherTint: string
   note: string
+  noteLine: string
   modelled: string
 }
 
 export const LIGHT: Theme = {
   bg: '#f5f6f8', surface: '#ffffff', sunken: '#eceff3', ink: '#12161c', ink2: '#434b57', ink3: '#5b6472', line: '#d9dee5', lineStrong: '#858e9b',
-  frame: '#12161c', frameInk: '#f5f6f8', frameInk2: '#b9c0ca', sign: '#ffc72c', signInk: '#12161c', link: '#1a4fc4',
-  lower: '#0068a8', lowerTint: '#e3eff8', same: '#6a7380', sameTint: '#eceef1', higher: '#c4520a', higherTint: '#fbeadb', note: '#fff5d1', modelled: '#8a6d00',
+  frame: '#12161c', frameInk: '#f5f6f8', frameInk2: '#b9c0ca', sign: '#ffc72c', signInk: '#12161c', link: '#1a4fc4', linkHover: '#0f3590', focus: '#1a4fc4',
+  lower: '#0068a8', lowerTint: '#e3eff8', same: '#6a7380', sameTint: '#eceef1', higher: '#c4520a', higherTint: '#fbeadb', note: '#fff5d1', noteLine: '#d9b443', modelled: '#8a6d00',
 }
 
 export const DARK: Theme = {
   bg: '#0e1115', surface: '#161a20', sunken: '#1d222a', ink: '#eceff3', ink2: '#b3bbc6', ink3: '#9aa3af', line: '#2b313a', lineStrong: '#6a7380',
-  frame: '#08090c', frameInk: '#eceff3', frameInk2: '#a9b1bc', sign: '#ffc72c', signInk: '#12161c', link: '#8db4ff',
-  lower: '#5ab0ea', lowerTint: '#13283a', same: '#8d96a3', sameTint: '#20252c', higher: '#f08a3e', higherTint: '#3a2414', note: '#2a2410', modelled: '#e0b84a',
+  frame: '#08090c', frameInk: '#eceff3', frameInk2: '#a9b1bc', sign: '#ffc72c', signInk: '#12161c', link: '#8db4ff', linkHover: '#b9d0ff', focus: '#8db4ff',
+  lower: '#5ab0ea', lowerTint: '#13283a', same: '#8d96a3', sameTint: '#20252c', higher: '#f08a3e', higherTint: '#3a2414', note: '#2a2410', noteLine: '#7a6420', modelled: '#e0b84a',
 }
-
-/** Kept for older imports: the light theme's page, card and text colours. */
-export const PAGE = LIGHT.bg
-export const PANEL = LIGHT.surface
-export const TEXT = LIGHT.ink
-export const MUTED = LIGHT.ink2
-
-/** The Okabe and Ito palette, for reference. Charts use CHART below, which keeps only colours with 3:1 on both grounds. */
-export const OKABE = {
-  blue: '#56B4E9',
-  orange: '#E69F00',
-  green: '#009E73',
-  yellow: '#F0E442',
-  vermillion: '#D55E00',
-  purple: '#CC79A7',
-  deepBlue: '#0072B2',
-} as const
-
-/** Categorical chart colours that hold 3:1 against the light and the dark card, drawn from Okabe and Ito. */
-export const CHART = {
-  blue: '#0072B2',
-  vermillion: '#D55E00',
-  green: '#009E73',
-  purple: '#B5629A',
-  grey: '#7A8492',
-} as const
 
 /**
  * The comparison groups: each is a word, a drawn symbol, a bar pattern and a side of the route median, and only then a colour
@@ -75,14 +52,6 @@ export const GROUP_STYLE = {
   same: { words: 'about the same', symbol: 'ring', pattern: 'hatched', side: 'inside the shaded band' },
   higher: { words: 'clearly higher', symbol: 'triangle-up', pattern: 'dotted', side: 'right of the route median' },
 } as const
-
-/** Quality grades A (best) to D, with a pattern each. */
-export const GRADE_STYLE: Record<string, { color: string; pattern: 'solid' | 'dots' | 'stripes' | 'cross' }> = {
-  A: { color: CHART.blue, pattern: 'solid' },
-  B: { color: CHART.green, pattern: 'dots' },
-  C: { color: CHART.purple, pattern: 'stripes' },
-  D: { color: CHART.vermillion, pattern: 'cross' },
-}
 
 function channel(v: number): number {
   const c = v / 255

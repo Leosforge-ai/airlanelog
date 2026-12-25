@@ -33,7 +33,7 @@ export function EntityBody({ kind, file, meta }: { kind: 'type' | 'airline'; fil
           <p>Its flights are in the totals of the routes where they fly. They are not compared with other {kind === 'type' ? 'types' : 'airlines'}, and they never appear in a ranking.</p>
         </Box>
       )}
-      <Figure id="entity-bands" open>
+      <Figure id="entity-bands" level={2} open>
         {bands.length ? (
           <>
             <RankBlock label={`CO2e per passenger-km by distance band, ${file.name ?? file.code}`} unit="g CO2e per passenger-km (estimate)" unitShort="g/pkm"

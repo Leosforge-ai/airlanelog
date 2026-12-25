@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { join } from 'node:path'
-import { CHART, DARK, GRADE_STYLE, GROUP_STYLE, LIGHT, contrast, distance } from '../src/lib/palette.ts'
+import { DARK, GROUP_STYLE, LIGHT, contrast, distance } from '../src/lib/palette.ts'
 import { SITE, text } from './helpers.mjs'
 
 const THEMES = { light: LIGHT, dark: DARK }
@@ -9,19 +9,20 @@ const ratio = (fg, bg) => contrast(fg, bg).toFixed(2)
 
 test('text has at least 4.5:1 on every ground it sits on, in light and dark (WCAG AA)', () => {
   for (const [name, t] of Object.entries(THEMES)) {
-    for (const bg of ['bg', 'surface', 'sunken']) for (const fg of ['ink', 'ink2', 'ink3', 'link']) assert.ok(contrast(t[fg], t[bg]) >= 4.5, `${name}: ${fg} on ${bg} ${ratio(t[fg], t[bg])}`)
+    for (const bg of ['bg', 'surface', 'sunken']) for (const fg of ['ink', 'ink2', 'ink3', 'link', 'linkHover']) assert.ok(contrast(t[fg], t[bg]) >= 4.5, `${name}: ${fg} on ${bg} ${ratio(t[fg], t[bg])}`)
     for (const fg of ['ink', 'ink2']) assert.ok(contrast(t[fg], t.note) >= 4.5, `${name}: ${fg} on note`)
     for (const fg of ['frameInk', 'frameInk2']) assert.ok(contrast(t[fg], t.frame) >= 4.5, `${name}: ${fg} on the masthead`)
     assert.ok(contrast(t.signInk, t.sign) >= 7, `${name}: text on the route sign`)
+    // The ocean-gap track writes "filled in, N%" in the modelled colour on the card.
+    for (const bg of ['bg', 'surface']) assert.ok(contrast(t.modelled, t[bg]) >= 4.5, `${name}: modelled text on ${bg} ${ratio(t.modelled, t[bg])}`)
     for (const fg of ['ink', 'ink2']) for (const bg of ['lowerTint', 'sameTint', 'higherTint']) assert.ok(contrast(t[fg], t[bg]) >= 4.5, `${name}: ${fg} on ${bg}`)
   }
 })
 
-test('marks, borders of controls and chart colours have at least 3:1 against the card and the page (WCAG 1.4.11)', () => {
+test('marks, borders of controls and the focus ring have at least 3:1 against the card and the page (WCAG 1.4.11)', () => {
   for (const [name, t] of Object.entries(THEMES)) {
     for (const bg of ['bg', 'surface']) {
-      for (const fg of ['lower', 'same', 'higher', 'modelled', 'lineStrong']) assert.ok(contrast(t[fg], t[bg]) >= 3, `${name}: ${fg} on ${bg} ${ratio(t[fg], t[bg])}`)
-      for (const [c, v] of Object.entries(CHART)) assert.ok(contrast(v, t[bg]) >= 3, `${name}: chart ${c} on ${bg} ${ratio(v, t[bg])}`)
+      for (const fg of ['lower', 'same', 'higher', 'modelled', 'lineStrong', 'focus']) assert.ok(contrast(t[fg], t[bg]) >= 3, `${name}: ${fg} on ${bg} ${ratio(t[fg], t[bg])}`)
     }
   }
 })
@@ -37,30 +38,27 @@ test('the group colours stay apart for protanopia, deuteranopia and tritanopia, 
   }
 })
 
-test('without colour vision the groups still differ by words, symbol, pattern and side; so do the grades', () => {
+test('without colour vision the groups still differ by words, symbol, pattern and side', () => {
   // Achromatopsia: colours alone would merge (checked here so that the test fails if they ever look safe enough to drop the other carriers).
   assert.ok(distance(LIGHT.same, LIGHT.higher, 'achromatopsia') < 0.07)
   for (const field of ['words', 'symbol', 'pattern', 'side']) {
     const values = Object.values(GROUP_STYLE).map((g) => g[field])
     assert.equal(new Set(values).size, values.length, field)
   }
-  const patterns = Object.values(GRADE_STYLE).map((s) => s.pattern)
-  assert.equal(new Set(patterns).size, patterns.length)
 })
 
-test('the custom properties of styles.css are the colours tested here', () => {
+test('the custom properties of styles.css are the colours tested here, and every one of them is tested', () => {
   const css = text(join(SITE, 'src', 'styles.css'))
   const dark = css.slice(css.indexOf('@media (prefers-color-scheme: dark)'))
   const light = css.slice(0, css.indexOf('@media (prefers-color-scheme: dark)'))
-  const prop = (k) => `--c-${k.replace(/([A-Z0-9])/g, (m) => `-${m.toLowerCase()}`).replace(/ink-(\d)/, 'ink-$1')}`
-  for (const [block, t] of [[light, LIGHT], [dark, DARK]]) {
-    for (const [k, v] of Object.entries(t)) {
-      const m = new RegExp(`${prop(k)}:\\s*(#[0-9a-f]{6})`, 'i').exec(block)
-      if (block === dark && !m) continue // the dark block repeats only what changes
-      assert.ok(m, `${prop(k)} in styles.css`)
-      assert.equal(m[1].toLowerCase(), v.toLowerCase(), prop(k))
-    }
-  }
+  const prop = (k) => `--c-${k.replace(/([A-Z0-9])/g, (m) => `-${m.toLowerCase()}`)}`
+  const value = (block, k) => new RegExp(`${prop(k)}:\\s*(#[0-9a-f]{6})`, 'i').exec(block)?.[1].toLowerCase()
+  for (const [k, v] of Object.entries(LIGHT)) assert.equal(value(light, k), v.toLowerCase(), `light ${prop(k)}`)
+  // The dark block repeats only what changes; what it leaves out is the light value, and that must be the dark value tested.
+  for (const [k, v] of Object.entries(DARK)) assert.equal(value(dark, k) ?? value(light, k), v.toLowerCase(), `dark ${prop(k)}`)
+  const tested = new Set(Object.keys(LIGHT).map(prop))
+  const shipped = new Set([...css.matchAll(/(--c-[a-z0-9-]+):\s*#/g)].map((m) => m[1]))
+  assert.deepEqual([...shipped].filter((p) => !tested.has(p)), [], 'a colour in styles.css that no test checks')
 })
 
 test('contrast is symmetric and 21:1 for black and white', () => {

@@ -84,6 +84,8 @@
 /* ---- Tailwind theme: utilities such as bg-surface, text-ink-2, border-line, text-display, max-w-read ---- */
 @theme inline {
   --font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Headings, the headline figure and the route sign. The same face for now; a brand with a display face changes only this line. */
+  --font-display: var(--font-sans);
 
   --color-bg: var(--c-bg);
   --color-surface: var(--c-surface);
@@ -143,7 +145,7 @@
   body {
     margin: 0; min-height: 100vh; background: var(--c-bg); color: var(--c-ink);
     font-family: var(--font-sans); font-size: var(--text-body); line-height: 1.6;
-    font-variant-numeric: tabular-nums; text-rendering: optimizeLegibility;
+    font-variant-numeric: tabular-nums; text-rendering: optimizeLegibility; overflow-wrap: break-word;
   }
   ::selection { background: var(--c-sign); color: var(--c-sign-ink); }
   :focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; border-radius: 3px; }
@@ -152,7 +154,7 @@
   strong, b { font-weight: 700; }
   code { font-size: 0.92em; background: var(--c-sunken); border-radius: 4px; padding: 0.05em 0.3em; }
   button { cursor: pointer; font: inherit; }
-  h1, h2, h3 { text-wrap: balance; color: var(--c-ink); }
+  h1, h2, h3 { text-wrap: balance; color: var(--c-ink); font-family: var(--font-display); }
   p { text-wrap: pretty; }
 }
 
@@ -222,7 +224,7 @@ figure.figure > figcaption > h3 { font-size: 1.125rem; line-height: 1.35; font-w
 @media (min-width: 40rem) { .disclosure-strip ul { grid-template-columns: 1fr 1fr; } }
 .disclosure-strip li { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; border-bottom: 1px solid var(--c-line); padding: 0.4rem 0; margin: 0; max-width: none; }
 .disclosure-strip li span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
-.disclosure-strip .general { margin: 0.6rem 0 0; color: var(--c-ink-2); max-width: var(--container-read); }
+.disclosure-strip .general { margin: 0.6rem 1rem 0; color: var(--c-ink-2); max-width: var(--container-read); }
 
 /* ---- Tables: hairlines, numbers right-aligned in tabular figures, a sticky head ---- */
 .table-wrap { overflow: auto; max-height: 34rem; border: 1px solid var(--c-line); border-radius: var(--radius-control); background: var(--c-surface); }
@@ -246,7 +248,7 @@ table.data th button:hover { color: var(--c-ink); text-decoration: underline; }
 .tabs button[aria-pressed="true"] { background: var(--c-surface); color: var(--c-ink); border-color: var(--c-line); font-weight: 750; box-shadow: 0 1px 2px rgb(18 22 28 / 0.08); }
 input.search, select.field, .field {
   min-height: 48px; border-radius: var(--radius-control); border: 1px solid var(--c-line-strong); background: var(--c-surface); color: var(--c-ink);
-  padding: 0 0.9rem; font-size: 1.0625rem; width: 100%;
+  padding: 0 0.9rem; font-size: 1.0625rem; font-weight: 400; width: 100%;
 }
 input.search::placeholder { color: var(--c-ink-3); }
 input.search:hover, .field:hover { border-color: var(--c-ink-3); }
@@ -274,12 +276,6 @@ input.search:focus-visible, .field:focus-visible { outline: 3px solid var(--c-fo
 .chart .mark { fill: var(--c-ink); }
 .chart .mark-line { stroke: var(--c-ink); }
 .chart .mark-halo { stroke: var(--c-surface); }
-/* Bridge for charts that still carry the colours of the old dark theme in attributes (CSS beats SVG presentation attributes). */
-.chart [fill="#071526"] { fill: var(--c-surface); }
-.chart [stroke="#071526"] { stroke: var(--c-surface); }
-.chart [fill="#f8fafc"], .chart [fill="#e2e8f0"] { fill: var(--c-ink); }
-.chart [stroke="#f8fafc"], .chart [stroke="#e2e8f0"] { stroke: var(--c-ink); }
-.chart [fill="#0072B2"] { fill: var(--c-lower); }
 .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; font-size: var(--text-caption); color: var(--c-ink-2); margin: 0.6rem 0; }
 .legend span { display: inline-flex; align-items: center; gap: 0.45rem; }
 .legend svg { flex: none; }
@@ -291,6 +287,9 @@ details.chart-data summary { cursor: pointer; color: var(--c-link); min-height: 
 .cmp-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name value" "meta meta" "plot plot" "fills fills"; column-gap: 1rem; row-gap: 0.2rem; padding: 0.75rem 0; border-top: 1px solid var(--c-line); }
 @media (min-width: 44rem) {
   .cmp-row { grid-template-columns: 13rem 1fr 8.5rem; grid-template-areas: "name plot value" "meta plot value" "fills fills fills"; align-items: center; row-gap: 0; padding: 0.6rem 0; }
+  /* In a ranking the facts under the name are a sentence: give it the whole width instead of a narrow column. */
+  .cmp-row.cmp-rank { grid-template-areas: "name plot value" "meta meta meta" "fills fills fills"; }
+  .cmp-row.cmp-rank .cmp-meta { margin-top: 0.15rem; }
 }
 .cmp-fills { grid-area: fills; font-size: var(--text-caption); color: var(--c-ink-3); line-height: 1.4; margin-top: 0.3rem; }
 .cmp-name { grid-area: name; font-weight: 700; line-height: 1.3; }

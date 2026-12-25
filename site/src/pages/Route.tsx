@@ -5,7 +5,7 @@ import Figure from '../components/Figure.tsx'
 import { ChartData } from '../components/charts.tsx'
 import { ComparisonBlock, HeadlineFigure, cmpItems } from '../components/Comparison.tsx'
 import { Facts, FilledIn } from '../components/parts.tsx'
-import { Note, OceanGap, RouteSign } from '../components/ui.tsx'
+import { GROUP_WORDS, Note, OceanGap, RouteSign } from '../components/ui.tsx'
 import { go, link } from '../nav.tsx'
 import { airlinePath, typePath } from '../lib/router.ts'
 import { airportName, perPassengerKg, routeView } from '../lib/view.ts'
@@ -111,7 +111,7 @@ function Direction({ route, meta, index }: { route: RouteFile; meta: Meta; index
               <ComparisonBlock items={types} routeMedian={routeAxis} thresholdPct={threshold} unit={unit} unitShort={unitShort}
                 label={`CO2e per passenger by aircraft type, ${origin} to ${dest}`} />
               <ChartData caption="Aircraft types on this route, from the lowest to the highest estimate" head={['Type', 'Flights', 'Days', 'Aircraft', 'g/pkm median', 'p25', 'p75', 'Method ±%', 'Against the route']}
-                rows={view.compared.map((t) => [t.name ?? t.type, t.flights, t.days, t.aircraft, dec(t.g_per_pkm.median, 0), dec(t.g_per_pkm.p25, 0), dec(t.g_per_pkm.p75, 0), dec(t.method_band_pct, 0), `${t.group ?? ''} ${t.vs_route_pct != null ? `(${t.vs_route_pct > 0 ? '+' : ''}${dec(t.vs_route_pct, 0)}%)` : ''}`])} />
+                rows={view.compared.map((t) => [t.name ?? t.type, t.flights, t.days, t.aircraft, dec(t.g_per_pkm.median, 0), dec(t.g_per_pkm.p25, 0), dec(t.g_per_pkm.p75, 0), dec(t.method_band_pct, 0), `${t.group ? GROUP_WORDS[t.group].short : ''} ${t.vs_route_pct != null ? `(${t.vs_route_pct > 0 ? '+' : ''}${dec(t.vs_route_pct, 0)}%)` : ''}`])} />
             </>
           ) : <p>No aircraft type has enough comparable flights on this direction to be shown.</p>}
           {view.notCompared.length > 0 && (
@@ -138,7 +138,7 @@ function Direction({ route, meta, index }: { route: RouteFile; meta: Meta; index
               <ComparisonBlock compact items={airlines} routeMedian={routeAxis} thresholdPct={threshold} unit={unit} unitShort={unitShort}
                 label={`CO2e per passenger by airline, ${origin} to ${dest}`} />
               <ChartData caption="Operated by, from the lowest to the highest estimate" head={['Airline', 'Flights', 'Days', 'Aircraft', 'g/pkm median', 'p25', 'p75', 'Method ±%', 'Against the route']}
-                rows={view.airlines.map((o) => [o.name ?? o.operator, o.flights, o.days, o.aircraft, dec(o.g_per_pkm.median, 0), dec(o.g_per_pkm.p25, 0), dec(o.g_per_pkm.p75, 0), dec(o.method_band_pct, 0), `${o.group ?? ''} ${o.vs_route_pct != null ? `(${o.vs_route_pct > 0 ? '+' : ''}${dec(o.vs_route_pct, 0)}%)` : ''}`])} />
+                rows={view.airlines.map((o) => [o.name ?? o.operator, o.flights, o.days, o.aircraft, dec(o.g_per_pkm.median, 0), dec(o.g_per_pkm.p25, 0), dec(o.g_per_pkm.p75, 0), dec(o.method_band_pct, 0), `${o.group ? GROUP_WORDS[o.group].short : ''} ${o.vs_route_pct != null ? `(${o.vs_route_pct > 0 ? '+' : ''}${dec(o.vs_route_pct, 0)}%)` : ''}`])} />
             </>
           ) : <p>No airline has enough comparable flights on this direction to be shown.</p>}
           {view.airlinesNotCompared.length > 0 && <p className="text-small text-ink-2">Not compared (too few comparable flights): {view.airlinesNotCompared.map((o) => `${o.name ?? o.operator} (${o.flights})`).join(', ')}.</p>}
@@ -148,11 +148,11 @@ function Direction({ route, meta, index }: { route: RouteFile; meta: Meta; index
   )
 }
 
-/** The three largest filled-in shares of a row, leaving out the kinds assumed for every flight of the window, written out next to the row, never only in a footnote. */
+/** The four largest filled-in shares of a row, leaving out the kinds assumed for every flight of the window, written out next to the row, never only in a footnote. */
 function smallFills(cell: TypeCell | OperatorCell, meta: Meta): string {
   const titles = Object.fromEntries(meta.kinds.map((k) => [k.code, k.title]))
   const universal = new Set(meta.kinds.filter((k) => k.window_pct >= 99.95).map((k) => k.code))
-  const top = Object.entries(cell.fills).filter(([k]) => !universal.has(k)).sort((a, b) => b[1] - a[1]).slice(0, 3)
+  const top = Object.entries(cell.fills).filter(([k]) => !universal.has(k)).sort((a, b) => b[1] - a[1]).slice(0, 4)
   const parts = top.map(([k, v]) => `${(titles[k] ?? k).toLowerCase()} ${pct(v, 0)}`)
   if (cell.pct_partial_legs) parts.push(`partial flights ${pct(cell.pct_partial_legs, 0)}`)
   if (cell.ocean_gap_share_pct?.median != null) parts.push(`ocean gap ${pct(cell.ocean_gap_share_pct.median, 0)}`)
