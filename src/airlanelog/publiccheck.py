@@ -80,11 +80,18 @@ def _sha(body: bytes) -> str:
     return hashlib.sha256(body).hexdigest()
 
 
-# Cloudflare's bot detection on the zone (Bot Fight Mode / JavaScript detections) appends one inline script to every HTML answer, just before </body>,
-# with a different ray id each time: it loads /cdn-cgi/challenge-platform/... and sets window.__CF$cv$params. It is not part of the build, it changes on every
-# request, and the site's CSP (script-src 'self') blocks it. Only exactly this script, in exactly that place, is removed before an HTML page is compared;
-# any other difference still fails the check. Seen on airlanelog.leosforge.xyz on 2026-12-25 (review).
-_CF_INJECTION = re.compile(rb"<script>\(function\(\)\{[^<]*?window\.__CF\$cv\$params=[^<]*?/cdn-cgi/challenge-platform/[^<]*?\}\)\(\);</script>(?=</body>)")
+# Cloudflare's bot detection on the zone (Bot Fight Mode / JavaScript detections) appends one inline script to every HTML answer, just before </body>.
+# It is not part of the build, it differs on every request, and the site's CSP (script-src 'self') blocks it. Only this one script is removed before an HTML
+# page is compared, and only when ALL of this holds: it is the complete, literal text of the script as Cloudflare sent it on 2026-12-25 (the only things that may
+# differ are the ray id, 16 hex digits, which appears twice and must be the same both times, and the base64 timestamp token), it is a single script, and it
+# stands directly before the final </body></html> of the page. A script with other statements, another path, a second copy, a changed template or any other
+# place is not recognised, so the page differs from the build and the check fails. If Cloudflare changes its script the check fails too (safe); update _CF_PIECES
+# from a real answer then, after looking at what the new script does.
+_CF_PIECES = ('<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement(\'script\');d.innerHTML="window.__CF$cv$params={r:\'', "',t:'", "'};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=", '\',a=document.createElement(\'script\');a.src=o?new URL(u,o).href:u;document.getElementsByTagName(\'head\')[0].appendChild(a);";b.getElementsByTagName(\'head\')[0].appendChild(d)}}if(document.body){var a=document.createElement(\'iframe\');a.height=1;a.width=1;a.style.position=\'absolute\';a.style.top=0;a.style.left=0;a.style.border=\'none\';a.style.visibility=\'hidden\';document.body.appendChild(a);if(\'loading\'!==document.readyState)c();else if(window.addEventListener)document.addEventListener(\'DOMContentLoaded\',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);\'loading\'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script>')
+_CF_INJECTION = re.compile(
+    (re.escape(_CF_PIECES[0]) + r"(?P<ray>[0-9a-f]{16})" + re.escape(_CF_PIECES[1]) + r"[A-Za-z0-9+/]{8,64}={0,2}" + re.escape(_CF_PIECES[2]) + r"(?P=ray)"
+     + re.escape(_CF_PIECES[3]) + r"(?=</body>\s*</html>\s*\Z)").encode()
+)
 
 
 def strip_cloudflare_injection(body: bytes) -> tuple[bytes, bool]:

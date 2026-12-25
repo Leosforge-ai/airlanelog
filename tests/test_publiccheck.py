@@ -139,16 +139,91 @@ def test_the_command_line_exits_1_for_a_failed_public_check_and_0_for_the_access
 CF_INJECTION = '<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement(\'script\');d.innerHTML="window.__CF$cv$params={r:\'a6f993e7ceb24256\',t:\'MTc5ODIxOTg2OQ==\'};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=\'\'}}var u=\'/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f993e7ceb24256\',a=document.createElement(\'script\');a.src=o?new URL(u,o).href:u;document.getElementsByTagName(\'head\')[0].appendChild(a);";b.getElementsByTagName(\'head\')[0].appendChild(d)}}if(document.body){var a=document.createElement(\'iframe\');a.height=1;a.width=1;a.style.position=\'absolute\';a.style.top=0;a.style.left=0;a.style.border=\'none\';a.style.visibility=\'hidden\';document.body.appendChild(a);if(\'loading\'!==document.readyState)c();else if(window.addEventListener)document.addEventListener(\'DOMContentLoaded\',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);\'loading\'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script>'
 
 
-def test_cloudflares_bot_detection_script_before_body_end_is_ignored_and_reported_anything_else_still_fails(dist):
-    page = '<html><body><script src="/assets/index-AbC123.js"></script></body></html>'
-    (dist / "index.html").write_text(page)
-    injected = page.replace("</body>", CF_INJECTION + "</body>").encode()
-    html = {p: Response(200, {k: [v] for k, v in HEADERS.items()}, injected) for p in ("/", "/impressum", "/datenschutz", "/route/EDDF-EGLL")}
-    result = run(dist, Site(dist, override=html))
+PAGE = '<html><body><script src="/assets/index-AbC123.js"></script>\n</body>\n</html>\n'
+
+
+def inject(page=PAGE, script=CF_INJECTION):
+    return page.replace("</body>", script + "</body>")
+
+
+def pages(dist, body, paths=("/", "/impressum", "/datenschutz", "/route/EDDF-EGLL"), headers=None):
+    (dist / "index.html").write_text(PAGE)
+    return {p: Response(200, {k: [v] for k, v in (headers or HEADERS).items()}, body.encode() if isinstance(body, str) else body) for p in paths}
+
+
+def test_cloudflares_bot_detection_script_before_the_end_of_the_page_is_ignored_and_reported(dist):
+    result = run(dist, Site(dist, override=pages(dist, inject())))
     assert result["ok"], result["problems"]
     assert any("bot-detection script" in n for n in result["notes"])
-    # the same script anywhere else, another inline script, or a changed page is still a failure
-    for body in (page.replace("<body>", "<body>" + CF_INJECTION), page.replace("</body>", "<script>alert(1)</script></body>"), injected.decode().replace("index-AbC123", "index-Old999")):
-        bad = {p: Response(200, {k: [v] for k, v in HEADERS.items()}, body.encode()) for p in html}
-        assert not run(dist, Site(dist, override=bad), wait=0)["ok"]
-    assert publiccheck.strip_cloudflare_injection(injected) == (page.encode(), True)
+    # it differs on every request: another ray id and token are the same script
+    other = CF_INJECTION.replace("a6f993e7ceb24256", "0123456789abcdef").replace("MTc5ODIxOTg2OQ==", "QUJDREVGR0hJSktM")
+    assert run(dist, Site(dist, override=pages(dist, inject(script=other))))["ok"]
+    assert publiccheck.strip_cloudflare_injection(inject().encode()) == (PAGE.encode(), True)
+    assert publiccheck.strip_cloudflare_injection(PAGE.encode()) == (PAGE.encode(), False)
+
+
+def _lookalikes():
+    ray = "a6f993e7ceb24256"
+    return {
+        "the same markers around other code": '<script>(function(){alert(1);window.__CF$cv$params={r:\'x\'};var u=\'/cdn-cgi/challenge-platform/\';})();</script>',
+        "one character of the real script changed": CF_INJECTION.replace("o=\'\'}}", "o=\'x\'}}", 1),
+        "an extra statement inside": CF_INJECTION.replace("(function(){", "(function(){fetch(\'//evil.example\');", 1),
+        "two different ray ids": CF_INJECTION.replace(ray, "0123456789abcdef", 1),
+        "a ray id that is not 16 hex digits": CF_INJECTION.replace(ray, "XYZ"),
+        "another script path": CF_INJECTION.replace("scripts/jsd/main.js", "scripts/jsd/evil.js"),
+        "a script tag with an attribute": CF_INJECTION.replace("<script>", '<script nonce="1">', 1),
+        "a script that is not closed in place": CF_INJECTION.replace("</script>", "</script ><b>"),
+    }
+
+
+@pytest.mark.parametrize("name", list(_lookalikes()))
+def test_a_lookalike_of_the_cloudflare_script_is_not_ignored(dist, name):
+    script = _lookalikes()[name]
+    result = run(dist, Site(dist, override=pages(dist, inject(script=script))), wait=0)
+    assert not result["ok"] and "/: not the file just built (an older deployment or a cache is answering)" in result["problems"] and result["notes"] == []
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["two copies", "after <body>", "in the head", "other content before </body>", "content after </html>", "a second script before </body>", "a changed page", "a stale build"],
+)
+def test_the_real_script_in_the_wrong_place_or_with_anything_else_is_not_ignored(dist, case):
+    if case == "two copies":
+        body = inject(script=CF_INJECTION + CF_INJECTION)
+    elif case == "after <body>":
+        body = PAGE.replace("<body>", "<body>" + CF_INJECTION)
+    elif case == "in the head":
+        body = PAGE.replace("<html>", "<html><head>" + CF_INJECTION + "</head>")
+    elif case == "other content before </body>":
+        body = inject().replace("</body>", "<p>hello</p></body>")
+    elif case == "content after </html>":
+        body = inject() + "<!-- extra -->"
+    elif case == "a second script before </body>":
+        body = inject(script=CF_INJECTION + "<script>alert(1)</script>")
+    elif case == "a changed page":
+        body = inject().replace("index-AbC123", "index-Other9")
+    else:
+        body = inject().replace("<html>", "<html><!-- an older build -->")
+    result = run(dist, Site(dist, override=pages(dist, body)), wait=0)
+    assert not result["ok"] and "/: not the file just built (an older deployment or a cache is answering)" in result["problems"]
+
+
+def test_the_script_is_ignored_only_on_html_pages_and_does_not_hide_a_missing_header_or_a_cookie(dist):
+    # on a data file or the program file the same text is a difference
+    (dist / "data" / "meta.json").write_text('{"meta":1}')
+    data = Response(200, {k: [v] for k, v in HEADERS.items()}, b'{"meta":1}' + CF_INJECTION.encode())
+    assert "/data/meta.json: not the file just built (an older deployment or a cache is answering)" in run(dist, Site(dist, override={**pages(dist, inject()), "/data/meta.json": data}), wait=0)["problems"]
+    asset = Response(200, {k: [v] for k, v in HEADERS.items()}, b"console.log(1)" + CF_INJECTION.encode())
+    assert any(p.startswith("/assets/index-AbC123.js: not the file") for p in run(dist, Site(dist, override={**pages(dist, inject()), "/assets/index-AbC123.js": asset}), wait=0)["problems"])
+    # a header that is missing, or a cookie, still fails while the injection is ignored
+    no_header = {k: v for k, v in HEADERS.items() if k != "referrer-policy"}
+    assert "/: header referrer-policy is missing" in run(dist, Site(dist, override=pages(dist, inject(), headers=no_header)), wait=0)["problems"]
+    cookie = {p: Response(200, {**{k: [v] for k, v in HEADERS.items()}, "set-cookie": ["__cf_bm=1"]}, inject().encode()) for p in ("/",)}
+    result = run(dist, Site(dist, override={**pages(dist, inject()), **cookie}), wait=0)
+    assert "/: sets a cookie" in result["problems"] and not result["ok"]
+
+
+def test_the_note_about_the_cloudflare_script_reaches_the_publish_report(dist):
+    assert run(dist, Site(dist, override=pages(dist, inject())))["notes"] == [
+        "Cloudflare appends its bot-detection script to every HTML page (a zone setting); the CSP blocks it, and it is ignored in the comparison"
+    ]

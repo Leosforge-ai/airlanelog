@@ -453,6 +453,8 @@ def publish(root: Path, days: list[date], approval_ref: str, steps: Steps, *, de
         _log(root, {"step": "public_check", "status": "rolled_back", "text": text})
         raise PublishStopped("public_check", text, done)
     done[-1]["data"] = result.get("data")
+    if result.get("notes"):
+        done[-1]["notes"] = result["notes"]
     warnings = step("access_check", steps.access_check, production)
     if warnings:
         done[-1]["warning"] = "; ".join(warnings[:3])
