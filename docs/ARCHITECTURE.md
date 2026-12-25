@@ -292,6 +292,8 @@ of the adsb.lol release and manifest of every input day, airport snapshot, route
 the digest of every seed, the run manifest, any warnings of the run (`warnings`, for example `NO_LOAD_PRIORS`), all 14 gate results, the gate 2 result of every region, row
 counts, the exported files with digests, the approval, and the attribution text.
 
+**Retention of superseded runs.** Besides the date rule, `airlanelog purge` deletes the cleaned positions (`silver/positions/flight_date=*/run-<run>-*.parquet`, three dates per run) and the `work/<day>/state-<run>.json` archive of every run that a release record supersedes (`retention.superseded_runs`, read from `gold/_releases` only). It keeps current runs, runs without a release record (pending AWAITING_APPROVAL, QA_FAILED, unfinished) and a superseded run whose superseding run is not published yet. A day whose records do not show exactly one current run, or whose record cannot be read, is skipped and reported. A rebuild never needs these files (it re-reads Bronze or downloads the archive named in the audit bundle). Gold, release records, audit bundles, `runs/`, `silver/aircraft` and reference data are untouched. Entries have kind `superseded_positions` or `superseded_state` with `run_id` and `superseded_by`, and go to `retention_log.jsonl` like the date rule.
+
 **Retention.** `airlanelog purge` enforces "never older than the configured period" (Bronze 7 days by default, 30 at most) and "never older than 90 days"
 (Silver positions) by partition date. A partition named for a UTC date holds points from 00:00 of that date,
 so at a purge on day T the partition dated T-N is already N days old and is deleted: `d <= T - N`. What

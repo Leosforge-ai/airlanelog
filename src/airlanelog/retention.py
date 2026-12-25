@@ -15,6 +15,15 @@ Day workspaces (``work/<day>/workspace.duckdb``) hold Silver legs and aircraft v
 pipeline drops their cleaned positions right after the Parquet copy and rewrites the file, and
 the purge deletes a whole workspace file once its departure day is as old as the Silver position period, and rewrites any
 younger one that still holds an expired position.
+Superseded runs (owner rule: stale data is deleted once no longer needed). Every run writes its own cleaned positions to
+``silver/positions/flight_date=D/run-<run>-<i>.parquet`` (three dates per run) and a restated day keeps the old attempt's
+``work/<day>/state-<run>.json``. Once a release record that supersedes a run exists, that run is no longer a current run
+of its day and nothing reads its positions: a rebuild re-reads the archive named in the audit bundle (Bronze or a fresh
+download), never the old run's files. The rule deletes exactly those files, by run id, whatever their date. It keeps the
+files of every current run, of a run without a release record (pending AWAITING_APPROVAL, QA_FAILED or unfinished), and
+of a superseded run whose superseding run has no release record yet. It skips a day whose release records do not show
+exactly one current run, and a day with an unreadable record. Gold, release records, audit bundles, run tables
+(``runs/``), ``silver/aircraft`` and reference data are never touched.
 """
 
 from __future__ import annotations
@@ -44,6 +53,7 @@ BRONZE_DEFAULT_DAYS = 7
 SILVER_POSITION_DEFAULT_DAYS = 7
 _PART = re.compile(r"^(?:dt|flight_date)=(\d{4}-\d{2}-\d{2})$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_RUN = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
 @dataclass(frozen=True)
@@ -169,6 +179,75 @@ def _purge_workspaces(root: Path, today: date, config: RetentionConfig, dry_run:
     return out
 
 
+def superseded_runs(root: Path, skipped: list) -> dict[str, dict]:
+    """Superseded run id -> {"by": superseding run id, "day": dep date}, from the release records only.
+
+    A day counts only when every record is readable with valid run ids and exactly one of its records is current (no other
+    record supersedes it). Anything else is reported under ``skipped`` and the runs of that day are kept.
+    """
+    out: dict[str, dict] = {}
+    base = root / "gold" / "_releases"
+    for day_dir in sorted(base.glob("dep_date=*")) if base.is_dir() else []:
+        if day_dir.is_symlink() or not day_dir.is_dir():
+            continue
+        records = []
+        try:
+            for f in sorted(day_dir.glob("release-*.json")):
+                r = json.loads(f.read_text())
+                if not _RUN.match(str(r["run_id"])) or not (r.get("supersedes_run_id") is None or _RUN.match(str(r["supersedes_run_id"]))):
+                    raise ValueError("run id")
+                records.append(r)
+        except (OSError, ValueError, KeyError, TypeError):
+            skipped.append({"path": str(day_dir.relative_to(root)), "reason": "release record unreadable, runs of this day kept"})
+            continue
+        replaced = {r["supersedes_run_id"]: r["run_id"] for r in records if r.get("supersedes_run_id")}
+        current = [r["run_id"] for r in records if r["run_id"] not in replaced]
+        if records and len(current) != 1:
+            skipped.append({"path": str(day_dir.relative_to(root)), "reason": f"{len(current)} current runs, runs of this day kept"})
+            continue
+        for old, new in replaced.items():
+            out[old] = {"by": new, "day": day_dir.name.removeprefix("dep_date=")}
+    return out
+
+
+def _purge_superseded(root: Path, dry_run: bool, skipped: list, covered: set[Path]) -> list:
+    """Delete the positions and working files of superseded runs. ``covered`` are partitions the date rule deletes anyway."""
+    superseded = superseded_runs(root, skipped)
+    out = []
+    if not superseded:
+        return out
+    base = root.resolve()
+    run_pattern = _RUN.pattern[1:-1]
+    files = []
+    for path in sorted((root / "silver" / "positions").glob("*/run-*.parquet")):
+        m = re.match(rf"^run-({run_pattern})-\d+\.parquet$", path.name)
+        part = _PART.match(path.parent.name)
+        if not m or not part or path.is_symlink() or path.parent.is_symlink() or not path.is_file() or m[1] not in superseded:
+            continue
+        if base not in path.resolve().parents or path.parent in covered:
+            continue
+        files.append((m[1], "superseded_positions", part[1], path))
+    for path in sorted((root / "work").glob("*/state-*.json")) if (root / "work").is_dir() else []:
+        m = re.match(rf"^state-({run_pattern})\.json$", path.name)
+        if not m or m[1] not in superseded or path.is_symlink() or not path.is_file() or not _DAY.match(path.parent.name):
+            continue
+        if base not in path.resolve().parents:
+            continue
+        files.append((m[1], "superseded_state", path.parent.name, path))
+    for run, kind, day, path in files:
+        out.append(
+            {
+                "kind": kind, "date": day, "path": str(path.relative_to(root)), "bytes": path.stat().st_size,
+                "run_id": run, "superseded_by": superseded[run]["by"],
+            }
+        )
+        if not dry_run:
+            path.unlink()
+            if kind == "superseded_positions" and not any(path.parent.iterdir()):
+                path.parent.rmdir()
+    return out
+
+
 def purge(
     root: Path,
     today: date | None = None,
@@ -203,6 +282,9 @@ def purge(
                 shutil.rmtree(path)
     deleted += _purge_workspaces(root, today, config, dry_run, skipped)
     freed += sum(p["bytes"] for p in deleted if p["kind"].startswith("workspace"))
+    superseded = _purge_superseded(root, dry_run, skipped, {path for items in plan.values() for _, path in items})
+    deleted += superseded
+    freed += sum(p["bytes"] for p in superseded)
     result = {
         "today": today.isoformat(),
         "dry_run": dry_run,
@@ -211,7 +293,10 @@ def purge(
         "partitions": deleted,
         "skipped": skipped,
         "bytes": freed,
-        "retained": ["silver/aircraft (while Gold exists)", "gold (no fixed end)"],
+        "retained": [
+            "silver/aircraft (while Gold exists)", "gold (no fixed end)", "release records and audit bundles",
+            "positions of current, pending and unfinished runs",
+        ],
     }
     if not dry_run and (deleted or skipped):
         with (root / "retention_log.jsonl").open("a") as log:
