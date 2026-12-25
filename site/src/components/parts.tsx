@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Cell, Group, Meta } from '../lib/types.ts'
 import { GroupSymbol, Meter } from './ui.tsx'
-import { GROUPS, fillPhrases } from '../lib/view.ts'
+import { ALL_REGIONS, GROUPS, fillPhrases } from '../lib/view.ts'
 import { dec, int, pct } from '../lib/format.ts'
 
 /** A group is a symbol and words together; colour carries nothing. */
@@ -85,3 +85,18 @@ export function Box({ title, children }: { title: string; children: ReactNode })
 }
 
 export { int }
+
+/**
+ * The region filter of the type and airline pages. Words and a mark, not colour: the pressed option has a tick and a heavier weight (see .tabs in styles.css),
+ * and each option says how many types or airlines it shows. Only regions that have figures are offered.
+ */
+export function RegionFilter({ regions, kind, value, onChange }: { regions: Meta['regions']; kind: 'type' | 'airline'; value: string; onChange: (region: string) => void }) {
+  return (
+    <div className="tabs" role="group" aria-label="Region">
+      <button aria-pressed={value === ALL_REGIONS} onClick={() => onChange(ALL_REGIONS)}>All regions</button>
+      {regions.filter((r) => (kind === 'type' ? r.types : r.airlines) > 0).map((r) => (
+        <button key={r.region} aria-pressed={value === r.region} onClick={() => onChange(r.region)}>{r.label} ({kind === 'type' ? r.types : r.airlines})</button>
+      ))}
+    </div>
+  )
+}

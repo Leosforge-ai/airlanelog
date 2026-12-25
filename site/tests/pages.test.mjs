@@ -137,3 +137,82 @@ test('the methodology page states the group threshold of the seed, and no other'
   assert.doesNotMatch(page, /more than 25% away/)
   assert.equal(f.meta.window.group_threshold_pct, Number(t))
 })
+
+test('the search box lists only the routes that match what is typed, and says so when none does', () => {
+  const search = {
+    schema: 2,
+    airports: [
+      { icao: 'EDDF', iata: 'FRA', name: 'Frankfurt Airport', city: 'Frankfurt am Main', country: 'DE' },
+      { icao: 'EGLL', iata: 'LHR', name: 'London Heathrow Airport', city: 'London', country: 'GB' },
+      { icao: 'KSFO', iata: 'SFO', name: 'San Francisco International Airport', city: 'San Francisco', country: 'US' },
+      { icao: 'KLAX', iata: 'LAX', name: 'Los Angeles International Airport', city: 'Los Angeles', country: 'US' },
+    ],
+    routes: [
+      { key: 'EDDF-EGLL', origin: 'EDDF', dest: 'EGLL', flights: 40, days: 6, compared: true },
+      { key: 'KLAX-KSFO', origin: 'KSFO', dest: 'KLAX', flights: 300, days: 6, compared: true },
+    ],
+  }
+  const html = render(h(RouteSearch, { search, initial: ['FRA', ''] }))
+  assert.match(html, /href="\/route\/EDDF-EGLL"/)
+  assert.doesNotMatch(html, /KLAX-KSFO/, 'FRA does not list San Francisco')
+  assert.match(textOf(render(h(RouteSearch, { search, initial: ['San Fran', ''] }))), /San Francisco \(SFO\) ⇄ Los Angeles \(LAX\)|Los Angeles \(LAX\) ⇄ San Francisco \(SFO\)/)
+  assert.match(textOf(render(h(RouteSearch, { search, initial: ['FRA', 'LAX'] }))), /No route with enough flights matches/)
+})
+
+test('the region filter offers only the regions with figures, with the number of types or airlines each shows, and works in words', () => {
+  const types = textOf(render(h(OverviewBody, { kind: 'type', file: f.types, meta: f.meta })))
+  assert.match(types, /All regions.*Europe \(1\).*Intercontinental \(1\)/)
+  assert.doesNotMatch(types, /Oceania|North America \(/, 'a region without figures is not offered')
+  const airlines = textOf(render(h(OverviewBody, { kind: 'airline', file: f.operators, meta: f.meta })))
+  assert.match(airlines, /Europe \(2\).*Intercontinental \(1\)/)
+  assert.match(types, /A region is the continent of both airports of a route; intercontinental is a route whose two airports are on different continents/)
+  const html = render(h(OverviewBody, { kind: 'type', file: f.types, meta: f.meta }))
+  assert.match(html, /<button[^>]*aria-pressed="true"[^>]*>All regions<\/button>/, 'the choice is in aria-pressed, shown with a tick in the style sheet, not by colour alone')
+  assert.match(text(join(SITE, 'src', 'styles.css')), /aria-pressed="true"\]::before \{ content: "\\2713/)
+})
+
+test('a region page shows that region only; an intercontinental figure says how much of the distance was filled in over the ocean', () => {
+  const inter = textOf(render(h(OverviewBody, { kind: 'type', file: f.types, meta: f.meta, initialRegion: 'intercontinental' })))
+  assert.match(inter, /Intercontinental/)
+  // intercontinental flights are all long: the page opens the long band instead of saying the short band has nothing (review)
+  assert.doesNotMatch(inter, /Nothing has enough flights in this band in Intercontinental/)
+  assert.match(inter, /Boeing 777-300ER/)
+  assert.match(inter, /Listed apart, never ranked.*Airbus A320neo/)
+  const entity = textOf(render(h(EntityBody, { kind: 'type', file: f.type('B77W'), meta: f.meta, initialRegion: 'intercontinental' })))
+  assert.match(entity, /of the distance filled in over the ocean/)
+  const europe = textOf(render(h(EntityBody, { kind: 'type', file: f.type('B77W'), meta: f.meta, initialRegion: 'europe' })))
+  assert.match(europe, /No distance band has enough comparable flights for a figure in Europe/)
+})
+
+test('the English Impressum does not repeat the operator address or email and points to the German one; the German one has them', async () => {
+  const { default: Impressum } = await import('../src/pages/Impressum.tsx')
+  const { operator } = await import('../src/operator.tsx')
+  const html = render(h(Impressum))
+  const cut = html.indexOf('lang="en"><h1>Impressum (legal notice), English version')
+  assert.ok(cut > 0, 'the English version is its own block')
+  const german = html.slice(0, cut)
+  const english = html.slice(cut)
+  assert.ok(german.includes(operator.street) && german.includes(operator.city) && german.includes('mailto:'), 'the German Impressum carries the address and the email')
+  for (const value of [operator.street, operator.city, operator.name, 'mailto:']) assert.ok(!english.includes(value), `the English text repeats ${value}`)
+  assert.match(textOf(english), /The name, address and email of the operator are those given above, in the German Impressum, which is the legally required text/)
+  assert.match(textOf(english), /Liability for content/, 'the rest is translated')
+})
+
+test('every source is credited once, on the sources page, with the same words as in the published files, and the ODbL credit is complete', async () => {
+  const { default: Sources, ENTRIES } = await import('../src/pages/Sources.tsx')
+  const seed = text(join(REPO, 'src', 'airlanelog', 'seeds', 'attribution.toml'))
+  const norm = (s) => s.replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim()
+  const credits = ENTRIES.flatMap((g) => g.rows.map((r) => norm(r.credit)))
+  const texts = [...seed.matchAll(/^text = "(.*)"$/gm)].map((m) => m[1].replace(/\\"/g, '"'))
+  assert.ok(texts.length >= 12)
+  for (const t of texts) assert.ok(credits.some((c) => c.includes(norm(t))), `credit missing on the sources page: ${t.slice(0, 60)}`)
+  const html = render(h(Sources))
+  const page = textOf(html)
+  assert.doesNotMatch(page, /The credits of the published data/, 'no second list of credits')
+  for (const t of texts) assert.equal(page.split(norm(t)).length - 1, 1, `credited twice: ${t.slice(0, 50)}`)
+  assert.match(html, /href="https:\/\/github\.com\/adsblol\/globe_history_2026"/)
+  assert.match(html, /<a href="https:\/\/opendatacommons\.org\/licenses\/odbl\/1-0\/"[^>]*>ODbL-1\.0<\/a>/, 'the licence is a link')
+  assert.match(page, /Flight tracks derived from adsb\.lol, licensed under ODbL-1\.0 \(https:\/\/opendatacommons\.org\/licenses\/odbl\/1-0\/\)/)
+  assert.match(page, /Form 41 Schedules P-5\.1 and P-5\.2/)
+  assert.doesNotMatch(page, /OpenSky/i)
+})

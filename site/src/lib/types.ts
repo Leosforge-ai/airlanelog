@@ -59,9 +59,11 @@ export interface BandFigures {
   co2e_per_flight_kg: number | null
   method_band_pct: number | null
   pct_partial_legs: number | null
+  /** Intercontinental cells only: the median share of the distance of the flights that was filled in over the ocean. */
+  ocean_gap_share_pct?: number | null
 }
 
-export interface RankBand extends Spread { method_band_pct: number | null; flights: number; days: number; aircraft: number }
+export interface RankBand extends Spread { method_band_pct: number | null; flights: number; days: number; aircraft: number; ocean_gap_share_pct?: number | null }
 export interface RankRow {
   code: string
   name: string | null
@@ -69,6 +71,8 @@ export interface RankRow {
   flights: number
   not_ranked_reason: string | null
   bands: Partial<Record<Band, RankBand>>
+  /** The same figures worked out per region by the exporter (never filtered from the global ones in the browser). */
+  regions: Record<string, Partial<Record<Band, RankBand>>>
 }
 export interface RankFile { schema: 2; rows: RankRow[] }
 
@@ -81,6 +85,7 @@ export interface EntityFile {
   pct_not_comparable: number | null
   not_ranked_reason: string | null
   bands: Partial<Record<Band, BandFigures>>
+  regions: Record<string, Partial<Record<Band, BandFigures>>>
   fills: Record<string, number>
   routes: { route_key: string; origin: string; dest: string; flights: number; g_per_pkm_median: number | null }[]
   /** Types the airline flies on its shown routes, each meeting the display rule on its own; no counts (they would let a smaller group be computed back). */
@@ -114,6 +119,8 @@ export interface Kind { code: string; title: string; text: string; window_pct: n
 
 export interface Meta {
   schema: 2
+  /** The regions of the filter that have figures, with how many types and airlines each shows. */
+  regions: { region: string; label: string; types: number; airlines: number }[]
   window: {
     end: string
     days: number

@@ -84,6 +84,81 @@ def check(root: Path, site: Path) -> list[str]:
                 problems.append(f"operators/{path.name}: the type mix carries {sorted(set(t) - {'type', 'name'})}")
             if not ok(stats("operator_icao = ? AND doc8643_typecode = ?", (body["code"], t["type"]))):
                 problems.append(f"operators/{path.name}: type {t['type']} is under the rule on all its legs")
+    # Regions of the type and airline pages: every region cell passes the rule, a type that is not ranked has none, and the flights of a band that
+    # no shown region accounts for (the global cell minus the shown regions) are none or enough to pass the rule themselves.
+    for folder in ("types", "operators"):
+        for path in sorted((site / folder).glob("*.json")):
+            body = json.loads(path.read_text())
+            for row in body["rows"] if path.name == "index.json" else [body]:
+                if row["not_ranked_reason"] and row["regions"]:
+                    problems.append(f"{folder}/{path.name} {row.get('code')}: a type or airline that is not ranked has region cells")
+                for band, g in row["bands"].items():
+                    cells = [(rg, cs[band]) for rg, cs in row["regions"].items() if band in cs]
+                    for rg, c in cells:
+                        if not all(x >= y for x, y in zip((c["flights"], c["days"], c["aircraft"]), lim, strict=True)):
+                            problems.append(f"{folder}/{path.name} {row.get('code')} {rg} {band}: a region cell under the rule")
+                    left = g["flights"] - sum(c["flights"] for _, c in cells)
+                    if cells and 0 < left < lim[0]:
+                        problems.append(f"{folder}/{path.name} {row.get('code')} {band}: the global cell minus the shown regions leaves {left} flights, computable")
+                for rg, cs in row["regions"].items():
+                    for band in cs:
+                        if band not in row["bands"]:
+                            problems.append(f"{folder}/{path.name} {row.get('code')} {rg} {band}: a region cell without a global cell")
+    problems += _check_regions_from_gold(db, site, rules, lim)
+    return problems
+
+
+def _check_regions_from_gold(db, site: Path, rules: dict, lim: tuple) -> list[str]:
+    """Region cells of the type and airline pages recomputed from Gold, independently of the exporter.
+
+    The legs are those of the shown route-by-type (or route-by-airline) cells of the route files; band and region come from the route file
+    (its distance and the continents of its two airports). For every band with a global cell: each shown region cell must have the counts of
+    Gold and pass the rule, and the comparable, fully observed legs outside the shown regions must be none or pass the rule (flights, days and
+    aircraft), else a held-back region could be computed as the global cell minus the shown ones.
+    """
+    problems: list[str] = []
+    limits = rules["band_limits_km"]
+    cont = {"EU": "europe", "NA": "north_america", "SA": "south_america", "AS": "asia", "AF": "africa", "OC": "oceania", "AN": "antarctica"}
+    db.execute("CREATE OR REPLACE TEMP TABLE shown_cells(origin VARCHAR, dest VARCHAR, col VARCHAR, code VARCHAR, band VARCHAR, region VARCHAR)")
+    rows = []
+    for path in sorted((site / "routes").glob("*.json")):
+        r = json.loads(path.read_text())
+        km = r.get("distance_km")
+        band = None if km is None else "short" if km < limits[0] else "medium" if km < limits[1] else "long"
+        a, b = (r["airports"].get(k, {}).get("continent") for k in r["route_key"].split("-"))
+        region = "unknown" if not cont.get(a or "") or not cont.get(b or "") else cont[a] if a == b else "intercontinental"
+        for d in r["directions"]:
+            rows += [(d["origin"], d["dest"], "doc8643_typecode", c["type"], band, region) for c in d["types"]]
+            rows += [(d["origin"], d["dest"], "operator_icao", c["operator"], band, region) for c in d["operators"]]
+    if rows:
+        db.executemany("INSERT INTO shown_cells VALUES (?, ?, ?, ?, ?, ?)", rows)
+    for folder, col in (("types", "doc8643_typecode"), ("operators", "operator_icao")):
+        db.execute(
+            f"""CREATE OR REPLACE TEMP TABLE region_legs AS SELECT l.{col} AS code, s.band, s.region, l.dep_date, l.aircraft_sk
+                FROM legs l JOIN shown_cells s ON s.col = '{col}' AND s.origin = l.origin_icao AND s.dest = l.dest_icao AND s.code = l.{col}
+                WHERE l.comparable AND l.fuel_track_coverage = 'FULL_LEG'"""
+        )
+        for path in sorted((site / folder).glob("*.json")):
+            if path.name == "index.json":
+                continue
+            body = json.loads(path.read_text())
+            for band, g in body["bands"].items():
+                total = db.execute("SELECT count(*) FROM region_legs WHERE code = ? AND band = ?", [body["code"], band]).fetchone()[0]
+                if total != g["flights"]:
+                    problems.append(f"{folder}/{path.name} {band}: global cell {g['flights']} flights, Gold {total}")
+                shown = [rg for rg, cells in body.get("regions", {}).items() if band in cells]
+                for rg in shown:
+                    c = body["regions"][rg][band]
+                    s = db.execute("SELECT count(*), count(DISTINCT dep_date), count(DISTINCT aircraft_sk) FROM region_legs WHERE code = ? AND band = ? AND region = ?",
+                                   [body["code"], band, rg]).fetchone()
+                    if (c["flights"], c["days"], c["aircraft"]) != s or not all(x >= y for x, y in zip(s, lim, strict=True)):
+                        problems.append(f"{folder}/{path.name} {rg} {band}: region cell {(c['flights'], c['days'], c['aircraft'])} against Gold {s}, or under the rule")
+                if shown:
+                    rest = db.execute(
+                        "SELECT count(*), count(DISTINCT dep_date), count(DISTINCT aircraft_sk) FROM region_legs WHERE code = ? AND band = ? AND NOT list_contains(?, region)",
+                        [body["code"], band, shown]).fetchone()
+                    if rest[0] and not all(x >= y for x, y in zip(rest, lim, strict=True)):
+                        problems.append(f"{folder}/{path.name} {band}: the global cell minus the shown regions {rest} can be computed back")
     return problems
 
 

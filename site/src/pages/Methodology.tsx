@@ -55,6 +55,10 @@ export default function Methodology() {
         On a route each aircraft type and each airline is compared with the route as a whole: more than 15% away is <em>clearly lower</em> or <em>clearly higher</em>, closer is <em>about the same</em>. These are groups, not rankings, and the uncertainty of the method is of that size.
       </p>
 
+      <p>
+        The pages of aircraft types and airlines can be limited to a region: the continent of both airports of a route, or <em>intercontinental</em> when the two airports are on different continents (today Europe to North America). Each region is worked out on its own from the flights of that region, never cut out of the global figure in the browser, and shown only with at least 10 flights on 3 different days flown by 2 different aircraft. When a region is held back, the flights left over outside the shown regions must meet the same rule, otherwise the smallest shown region is held back too, so that a hidden region cannot be computed as the global figure minus the shown ones. Types and airlines that are not compared stay unranked in every region, and intercontinental figures show how much of the distance was filled in over the ocean.
+      </p>
+
       <h2 id="accuracy">Accuracy, and what is not known</h2>
       <ul>
         <li><strong>No measured fuel of single flights exists in this project.</strong> The check against US airlines&rsquo; fleet figures says how the average of a type per flight hour compares; it does not validate any one flight.</li>
