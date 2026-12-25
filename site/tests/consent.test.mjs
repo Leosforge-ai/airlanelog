@@ -132,7 +132,7 @@ test('text in the page language (English app, German legal pages, English versio
   assert.match(text, /Accept[\s\S]*Decline/)
   assert.match(text, /anonymous page visits, referrer, device and browser type, country and page load performance/)
   assert.match(text, /No cookies/)
-  assert.match(await page.locator('#consent .consent-state').innerText(), /not allowed.*next page load/)
+  assert.match(await page.locator('#consent .consent-state').innerText(), /not allowed.*Decline reloads the page/)
   assert.equal(await page.evaluate(() => document.activeElement.id), 'consent')
   assert.equal(await page.locator('#consent a').getAttribute('href'), '/datenschutz#english')
   // the app navigates without a reload: the open panel follows the page language
@@ -153,6 +153,29 @@ test('text in the page language (English app, German legal pages, English versio
   await v2.ctx.close()
 })
 
+test('withdrawing while the beacon runs reloads the page: the app navigates without page loads, so the beacon would keep counting', { skip }, async () => {
+  const { ctx, page, hits } = await visit('/')
+  await page.locator('#consent [data-consent=accept]').click()
+  await page.waitForTimeout(300)
+  assert.equal(hits.length, 1)
+  await page.locator('footer a[href="/datenschutz"]').click() // in-app navigation, same document
+  await page.locator('footer [data-consent-open]').click()
+  await Promise.all([page.waitForEvent('load'), page.locator('#consent [data-consent=decline]').click()])
+  await page.waitForLoadState('networkidle')
+  assert.equal(await page.locator('script[data-cf-beacon]').count(), 0)
+  assert.equal(new URL(page.url()).pathname, '/datenschutz')
+  await page.locator('footer a[href="/impressum"]').click()
+  await page.waitForTimeout(300)
+  assert.equal(hits.length, 1)
+  // declining when nothing runs does not reload
+  await page.locator('footer [data-consent-open]').click()
+  await page.evaluate(() => { window.__same = true })
+  await page.locator('#consent [data-consent=decline]').click()
+  await page.waitForTimeout(300)
+  assert.equal(await page.evaluate(() => window.__same), true)
+  await ctx.close()
+})
+
 test('Accept and Decline are identical in size and styling', { skip }, async () => {
   const { ctx, page } = await visit('/')
   const style = (sel) => page.locator(sel).evaluate((e) => { const c = getComputedStyle(e), r = e.getBoundingClientRect()
@@ -163,7 +186,7 @@ test('Accept and Decline are identical in size and styling', { skip }, async () 
 
 test('static: consent.js has both languages and names only the pinned beacon URL; the CSP names the analytics hosts once each; index.html never carries the beacon', () => {
   const code = readFileSync(join(SITE, 'public', 'consent.js'), 'utf8')
-  for (const word of ['Akzeptieren', 'Ablehnen', 'Accept', 'Decline', 'Datenschutzerklärung', 'Privacy notice', 'next page load', 'nächsten Seitenaufruf', 'Do Not Track|doNotTrack'.split('|')[1]]) assert.ok(code.includes(word), word)
+  for (const word of ['Akzeptieren', 'Ablehnen', 'Accept', 'Decline', 'Datenschutzerklärung', 'Privacy notice', 'Decline reloads the page', 'lädt „Ablehnen“ die Seite neu', 'Do Not Track|doNotTrack'.split('|')[1]]) assert.ok(code.includes(word), word)
   assert.deepEqual(code.match(/https?:\/\/[^'"\s)]*/g), ['https://static.cloudflareinsights.com/beacon.min.js'])
   assert.doesNotMatch(code, /document\.cookie|sessionStorage|fetch\(|XMLHttpRequest|innerHTML|eval\(/)
   assert.match(csp, /script-src 'self' https:\/\/challenges\.cloudflare\.com https:\/\/static\.cloudflareinsights\.com;/)

@@ -23,12 +23,12 @@
       accept: 'Akzeptieren',
       decline: 'Ablehnen',
       close: 'Schließen',
-      closeHint: 'Schließen ohne Auswahl: gilt für diesen Besuch als Ablehnung.',
+      closeHint: 'Schließen ohne Auswahl gilt als Ablehnung: Es wird nichts gespeichert, und der Hinweis erscheint beim nächsten Seitenaufruf wieder.',
       state: 'Aktuelle Einstellung: ',
       on: 'Statistik erlaubt.',
       off: 'Statistik nicht erlaubt.',
       none: 'noch nicht gewählt.',
-      later: 'Eine Änderung wirkt ab dem nächsten Seitenaufruf.',
+      later: 'Läuft die Statistik in dieser Seite schon, lädt „Ablehnen“ die Seite neu, damit sie sofort endet.',
       signal: 'Ihr Browser sendet „Do Not Track“ oder „Global Privacy Control“. Das gilt als Ablehnung: Die Statistik bleibt aus.'
     },
     en: {
@@ -41,12 +41,12 @@
       accept: 'Accept',
       decline: 'Decline',
       close: 'Close',
-      closeHint: 'Closing without a choice counts as declining for this visit.',
+      closeHint: 'Closing without a choice counts as declining: nothing is stored, and the notice appears again on the next page load.',
       state: 'Current setting: ',
       on: 'statistics allowed.',
       off: 'statistics not allowed.',
       none: 'not chosen yet.',
-      later: 'A change takes effect from the next page load.',
+      later: 'If statistics are already running in this page, Decline reloads the page so that they stop at once.',
       signal: 'Your browser sends Do Not Track or Global Privacy Control. That counts as declining: statistics stay off.'
     }
   }
@@ -147,7 +147,12 @@
       var b = e.target.closest ? e.target.closest('button[data-consent]') : null
       if (!b) return
       var what = b.getAttribute('data-consent')
-      if (what === 'accept') { save(true); loadBeacon() } else if (what === 'decline') { save(false) }
+      if (what === 'accept') { save(true); loadBeacon() } else if (what === 'decline') {
+        save(false)
+        // A loaded beacon cannot be unloaded, and in this app it would keep counting the in-app navigation (no page load follows):
+        // reload, so that a withdrawal takes effect at once.
+        if (beaconLoaded) { location.reload(); return }
+      }
       close(true)
     })
     panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(true) })
