@@ -187,7 +187,7 @@ def _fake_steps(calls, *, check=None, preview_walled=True, production_walled=Tru
         deploy_preview=lambda: (calls.append("deploy_preview"), {"walled": preview_walled, "hosts": ["p.airlanelog.pages.dev"], "deployment": "pre12345", "branch": "wall-check"})[1],
         deploy_production=lambda: (calls.append("deploy_production"), {"walled": production_walled, "hosts": ["h.airlanelog.pages.dev"], "deployment": "abc12345"})[1],
         wall_check=lambda hosts: (calls.append(f"wall_check {','.join(hosts)}"), final_wall)[1], rollback=lambda dep: (calls.append(f"rollback {dep['deployment']}"), "rolled back")[1],
-        keep_good=lambda: calls.append("keep_good"),
+        keep_good=lambda production=None: calls.append("keep_good"),
     )
 
 
@@ -429,43 +429,144 @@ def test_the_command_line_exits_with_the_distinct_codes(tmp_path, capsys, monkey
     assert "was not prepared" in capsys.readouterr().err
 
 
-def test_the_real_rollback_redeploys_the_last_good_build_before_deleting_the_failed_deployment(tmp_path, monkeypatch):
-    """Cloudflare will not delete the live production deployment, wrangler has no rollback command, and its delete asks for confirmation and answers
-    "no" by itself without a terminal while exiting 0 (seen in review). The real rollback makes the kept build active again, checks the list, deletes the
-    failed deployment with --force only then, and reads success from Cloudflare's message."""
+class Wrangler:
+    """A stand-in for wrangler and Cloudflare that answers like the real ones (seen in review): the deployment list is a table, delete without a terminal answers
+    "no" by itself and exits 0, and a real deletion prints "Successfully deleted deployment <id>". Every command is recorded."""
+
+    def __init__(self, listing=None, delete_says=None, still_listed=False, list_code=0, deploy_code=0):
+        self.commands, self.still_listed, self.list_code, self.deploy_code = [], still_listed, list_code, deploy_code
+        self.rows = listing if listing is not None else [("0a1b2c3d", "Production", "main"), ("deadbeef", "Production", "main"), ("cafe0001", "Production", "main")]
+        self.delete_says = delete_says
+
+    def table(self):
+        lines = ["┌──┬──┐", "│ Id │ Environment │ Branch │ Source │ Deployment │ Status │ Build │"]
+        for h, env, branch in self.rows:
+            lines.append(f"│ {h}-1111-4222-8333-444455556666 │ {env} │ {branch} │ abc1234 │ https://{h}.airlanelog.pages.dev │ just now │ https://dash.example/{h} │")
+        return "\n".join(lines)
+
+    def __call__(self, cmd, check, cwd, capture_output, text, timeout, env=None):
+        self.commands.append(cmd)
+        kind = cmd[4] if cmd[3] == "pages" and cmd[4] == "deploy" else cmd[5]
+        if kind == "deploy":
+            out = "✨ Deployment complete! Take a peek over at https://0a1b2c3d.airlanelog.pages.dev"
+            return subprocess.CompletedProcess(cmd, self.deploy_code, out, "")
+        if kind == "list":
+            return subprocess.CompletedProcess(cmd, self.list_code, self.table() if self.list_code == 0 else "boom", "")
+        target = cmd[-2] if cmd[-1] == "--force" else cmd[-1]
+        said = self.delete_says if self.delete_says is not None else (f"Deleting deployment {target}...\nSuccessfully deleted deployment {target}" if "--force" in cmd else "Using fallback value in non-interactive context: no")
+        if "--force" in cmd and not self.still_listed:
+            self.rows = [r for r in self.rows if r[0] != target]
+        return subprocess.CompletedProcess(cmd, 0, said, "")
+
+    def kinds(self):
+        return [c[4] if c[4] == "deploy" else c[5] for c in self.commands]
+
+
+@pytest.fixture
+def rollback_env(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     (repo / "site" / "dist").mkdir(parents=True)
     (repo / "site" / "dist" / "index.html").write_text("new")
-    commands: list = []
-    newest = {"id": "0a1b2c3d"}
-    answer = {"delete": "Successfully deleted deployment deadbeef"}
 
-    def fake_run(cmd, check, cwd, capture_output, text, timeout, env=None):
-        commands.append(cmd)
-        if cmd[4] == "deploy":
-            out = "✨ Deployment complete! Take a peek over at https://0a1b2c3d.airlanelog.pages.dev"
-        elif cmd[5] == "list":
-            out = f"│ {newest['id']}-0000 │ Production  │ main   │ abc │\n│ deadbeef-0000 │ Production  │ main   │ abc │"
-        else:
-            out = answer["delete"]
-        return subprocess.CompletedProcess(cmd, 0, out, "")
+    def make(wrangler, keep=True, production=None):
+        monkeypatch.setattr(daily.subprocess, "run", wrangler)
+        steps = daily.real_steps(root=tmp_path / "lake", repo=repo, airports=tmp_path, desnz=tmp_path, airlines=tmp_path, routes=None, load_priors=tmp_path)
+        if keep:
+            steps.keep_good(production) if production else steps.keep_good()
+        return steps, repo
 
-    monkeypatch.setattr(daily.subprocess, "run", fake_run)
-    steps = daily.real_steps(root=tmp_path / "lake", repo=repo, airports=tmp_path, desnz=tmp_path, airlines=tmp_path, routes=None, load_priors=tmp_path)
-    # no kept build: nothing is deleted (the failed one may be the live one), the message says to act by hand
-    assert "roll back deployment deadbeef in the Cloudflare Pages dashboard NOW" in steps.rollback({"deployment": "deadbeef", "branch": "main"}) and commands == []
-    steps.keep_good()
-    assert (repo / "site" / "dist-last-good" / "index.html").read_text() == "new"
+    return make
+
+
+def test_the_real_rollback_goes_back_to_the_kept_build_checks_the_list_then_deletes_with_force(rollback_env):
+    wrangler = Wrangler()
+    steps, repo = rollback_env(wrangler, production={"deployment": "cafe0001"})
+    assert (repo / "site" / "dist-last-good" / "index.html").read_text() == "new" and (repo / "site" / "dist-last-good.deployment").read_text() == "cafe0001\n"
     text = steps.rollback({"deployment": "deadbeef", "branch": "main"})
-    assert commands[0][4:] == ["deploy", str(repo / "site" / "dist-last-good"), "--project-name", "airlanelog", "--branch", "main"]
-    assert commands[1][4:6] == ["deployment", "list"] and commands[2][4:6] == ["deployment", "delete"] and commands[2][-2:] == ["deadbeef", "--force"]
-    assert text == "the last good build is active again on main as 0a1b2c3d; the failed deployment deadbeef was deleted"
-    # wrangler's silent "no": exit 0 without the success message is a failure
-    commands.clear()
-    answer["delete"] = 'Using fallback value in non-interactive context: no'
-    assert "deleting the failed deployment deadbeef failed" in steps.rollback({"deployment": "deadbeef", "branch": "main"})
-    # the redeployed build is not the newest on the branch: no --force deletion at all
-    commands.clear()
-    newest["id"] = "99999999"
+    assert wrangler.kinds() == ["deploy", "list", "delete", "list"]
+    assert wrangler.commands[0][4:] == ["deploy", str(repo / "site" / "dist-last-good"), "--project-name", "airlanelog", "--branch", "main"]
+    assert wrangler.commands[2][-2:] == ["deadbeef", "--force"] and text == "the last good build is active again on main as 0a1b2c3d; the failed deployment deadbeef was deleted"
+
+
+def test_without_a_kept_build_nothing_is_deleted_because_the_failed_one_may_be_live(rollback_env):
+    wrangler = Wrangler()
+    steps, _ = rollback_env(wrangler, keep=False)
+    assert "roll back deployment deadbeef in the Cloudflare Pages dashboard NOW" in steps.rollback({"deployment": "deadbeef", "branch": "main"}) and wrangler.commands == []
+
+
+def test_the_kept_builds_own_deployment_is_never_touched(rollback_env):
+    wrangler = Wrangler()
+    steps, _ = rollback_env(wrangler, production={"deployment": "deadbeef"})
+    assert "kept good build and was not touched" in steps.rollback({"deployment": "deadbeef", "branch": "main"}) and wrangler.commands == []
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["list fails", "list is garbage", "another deployment is newest", "the failed one is newest", "the failed one is not listed", "the failed one is on another branch", "the redeploy is the failed one"],
+)
+def test_nothing_is_deleted_when_the_newest_check_fails_or_is_unclear(rollback_env, case):
+    wrangler = Wrangler()
+    if case == "list fails":
+        wrangler.list_code = 1
+    elif case == "list is garbage":
+        wrangler.table = lambda: "no table here\n│ x │ y │"
+    elif case == "another deployment is newest":
+        wrangler.rows = [("99999999", "Production", "main"), ("0a1b2c3d", "Production", "main"), ("deadbeef", "Production", "main")]
+    elif case == "the failed one is newest":
+        wrangler.rows = [("deadbeef", "Production", "main"), ("0a1b2c3d", "Production", "main")]
+    elif case == "the failed one is not listed":
+        wrangler.rows = [("0a1b2c3d", "Production", "main"), ("cafe0001", "Production", "main")]
+    elif case == "the failed one is on another branch":
+        wrangler.rows = [("0a1b2c3d", "Production", "main"), ("deadbeef", "Preview", "wall-check")]
+    steps, _ = rollback_env(wrangler)
+    failed = "0a1b2c3d" if case == "the redeploy is the failed one" else "deadbeef"
+    text = steps.rollback({"deployment": failed, "branch": "main"})
+    assert "delete" not in wrangler.kinds() and "was not deleted" in text, text
+
+
+def test_a_misreported_deletion_is_impossible(rollback_env):
+    # wrangler's silent "no": exit 0, no success message
+    wrangler = Wrangler(delete_says="Using fallback value in non-interactive context: no")
+    steps, _ = rollback_env(wrangler)
     text = steps.rollback({"deployment": "deadbeef", "branch": "main"})
-    assert "was not deleted" in text and not any("delete" in c for c in commands)
+    assert "deleting the failed deployment deadbeef failed" in text and "was deleted" not in text
+    # a success message about another deployment
+    wrangler = Wrangler(delete_says="Successfully deleted deployment cafe0001")
+    steps, _ = rollback_env(wrangler)
+    assert "was deleted" not in steps.rollback({"deployment": "deadbeef", "branch": "main"})
+    # Cloudflare says it is deleted but the list still shows it
+    wrangler = Wrangler(still_listed=True)
+    steps, _ = rollback_env(wrangler)
+    text = steps.rollback({"deployment": "deadbeef", "branch": "main"})
+    assert "the list does not confirm it" in text and "was deleted" not in text
+    # a failed redeploy deletes nothing and says so
+    wrangler = Wrangler(deploy_code=1)
+    steps, _ = rollback_env(wrangler)
+    assert "redeploying the last good build to main failed" in steps.rollback({"deployment": "deadbeef", "branch": "main"}) and wrangler.kinds() == ["deploy"]
+
+
+def test_a_failed_preview_is_deleted_without_a_kept_build_only_when_the_list_says_preview(rollback_env):
+    wrangler = Wrangler(listing=[("f33372d1", "Preview", "wall-check"), ("0a1b2c3d", "Production", "main")])
+    steps, _ = rollback_env(wrangler, keep=False)
+    text = steps.rollback({"deployment": "f33372d1", "branch": "wall-check"})
+    assert wrangler.kinds() == ["list", "delete", "list"] and wrangler.commands[1][-2:] == ["f33372d1", "--force"] and text == "the failed deployment f33372d1 was deleted"
+    # a row that the list calls Production is never force-deleted by the preview path, whatever the branch name says
+    wrangler = Wrangler(listing=[("f33372d1", "Production", "wall-check"), ("0a1b2c3d", "Production", "main")])
+    steps, _ = rollback_env(wrangler, keep=False)
+    assert "nothing was deleted" in steps.rollback({"deployment": "f33372d1", "branch": "wall-check"}) and "delete" not in wrangler.kinds()
+    wrangler = Wrangler(listing=[("0a1b2c3d", "Production", "main")])
+    steps, _ = rollback_env(wrangler, keep=False)
+    assert "nothing was deleted" in steps.rollback({"deployment": "f33372d1", "branch": "wall-check"}) and wrangler.kinds() == ["list"]
+    wrangler = Wrangler(listing=[("f33372d1", "Preview", "wall-check")], list_code=1)
+    steps, _ = rollback_env(wrangler, keep=False)
+    assert "nothing was deleted" in steps.rollback({"deployment": "f33372d1", "branch": "wall-check"}) and "delete" not in wrangler.kinds()
+
+
+def test_publish_hands_the_production_deployment_to_keep_good(prepared):
+    seen: list = []
+    calls: list = []
+    steps = _fake_steps(calls)
+    steps.approve = lambda r, d, ref: (calls.append("approve"), release_dir(r, d, "approved"))
+    steps.keep_good = lambda production=None: seen.append(production)
+    daily.publish(prepared, [DAY], "T", steps)
+    assert seen == [{"walled": True, "hosts": ["h.airlanelog.pages.dev"], "deployment": "abc12345"}]

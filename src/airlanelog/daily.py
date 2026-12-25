@@ -372,7 +372,7 @@ class Steps:
     wall_check: Callable[[list[str]], bool]
     rollback: Callable[[dict], str]
     # Called once production passed its wall check: keeps that build as the one a later rollback redeploys.
-    keep_good: Callable[[], None] = lambda: None
+    keep_good: Callable[[dict], None] = lambda production=None: None
     order: list[str] = field(default_factory=lambda: list(STEP_ORDER))
 
 
@@ -462,7 +462,7 @@ def publish(root: Path, days: list[date], approval_ref: str, steps: Steps, *, de
         text = f"the final wall check failed; {what}"
         _log(root, {"step": "wall_check", "status": "rolled_back", "text": text})
         raise PublishStopped("wall_check", text, done)
-    steps.keep_good()
+    steps.keep_good(production)
     return {"end": end.isoformat(), "steps": done, "deployed": True, "deployment": production.get("deployment")}
 
 
@@ -522,8 +522,9 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
 
     last_good = repo / "site" / "dist-last-good"
 
-    def keep_good() -> None:
-        """The build that just passed the wall check in production becomes the one a rollback redeploys."""
+    def keep_good(production: dict | None = None) -> None:
+        """The build that just passed the wall check in production becomes the one a rollback redeploys; its deployment hash is kept beside it, so that a
+        rollback can never delete the deployment of the build it goes back to."""
         import shutil
 
         tmp = last_good.with_name("dist-last-good.tmp")
@@ -531,32 +532,67 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
         shutil.copytree(repo / "site" / "dist", tmp)
         shutil.rmtree(last_good, ignore_errors=True)
         tmp.rename(last_good)
+        marker = Path(str(last_good) + ".deployment")
+        marker.unlink(missing_ok=True)
+        if production and production.get("deployment"):
+            marker.write_text(str(production["deployment"]) + "\n")
+
+    def listing() -> list[dict] | None:
+        """The deployments of the project, newest first as wrangler prints them: id, environment, branch and the 8-character hash of the address. None when it cannot be read."""
+        code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deployment", "list", "--project-name", "airlanelog"])
+        if code:
+            return None
+        rows = []
+        for line in text.splitlines():
+            cols = [c.strip() for c in line.split("│")][1:-1]
+            m = re.fullmatch(r"https://([a-f0-9]{8})\.airlanelog\.pages\.dev", cols[4]) if len(cols) >= 5 else None
+            if m and re.fullmatch(r"[0-9a-f]{8}-[0-9a-f-]{27}", cols[0]):
+                rows.append({"id": cols[0], "env": cols[1], "branch": cols[2], "hash": m[1]})
+        return rows or None
+
+    def delete(failed: str) -> tuple[bool, str]:
+        """Delete one deployment with --force (without it wrangler asks for confirmation, answers "no" by itself without a terminal and exits 0). Success is
+        Cloudflare's own message naming this deployment, and the deployment no longer being in the list: the exit code alone proves nothing."""
+        code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deployment", "delete", "--project-name", "airlanelog", failed, "--force"])
+        if code != 0 or f"Successfully deleted deployment {failed}" not in text:
+            return False, f"deleting the failed deployment {failed} failed ({text.strip().splitlines()[-1][:160] if text.strip() else 'no output'})"
+        after = listing()
+        if after is None or any(r["hash"] == failed for r in after):
+            return False, f"Cloudflare reported deployment {failed} deleted, but the list does not confirm it"
+        return True, f"the failed deployment {failed} was deleted"
 
     def rollback(deployment: dict) -> str:
-        """A deployment failed its wall check. Wrangler has no rollback command and Cloudflare refuses to delete the live production deployment, so: first
-        redeploy the last build that passed the wall check (site/dist-last-good) to the same branch, which makes it the active deployment again, then
-        delete the failed one. Wrangler asks for confirmation and answers "no" by itself when nobody is at the terminal (and still exits 0), so the
-        deletion needs --force, which also deletes a deployment that holds an alias: it is used only after the deployment list shows the redeployed build
-        as the newest on that branch, and success is read from Cloudflare's own message, not from the exit code. Without a kept build nothing is
-        deleted and the message says to roll back in the dashboard."""
+        """A deployment failed its wall check. Wrangler has no rollback command, Cloudflare refuses to delete the live production deployment, and
+        ``--force`` (needed because wrangler's confirmation prompt answers "no" by itself without a terminal) switches that refusal off, so these checks stand
+        in for it. Nothing is deleted unless all of them hold, and anything unclear means nothing is deleted:
+        - the failed deployment is in the deployment list, on its own branch, and is not the kept build's deployment;
+        - a preview (any branch but main) is deleted only when the list says its environment is Preview;
+        - on main, the last good build (site/dist-last-good) is first deployed again, and the deployment is deleted only when the list shows that new
+          deployment as the newest on main and the failed one older than it. Without a kept build nothing is deleted: the failed one may be the live one."""
         failed, branch = deployment.get("deployment"), deployment.get("branch") or "main"
         if not failed:
             return "no deployment id to roll back; check the Pages dashboard now"
+        kept = Path(str(last_good) + ".deployment").read_text().strip() if Path(str(last_good) + ".deployment").is_file() else None
+        if failed == kept:
+            return f"{failed} is the deployment of the kept good build and was not touched: check the Pages dashboard now"
+        if branch != "main":
+            rows = listing()
+            mine = [r for r in rows or [] if r["hash"] == failed]
+            if len(mine) != 1 or mine[0]["branch"] != branch or mine[0]["env"] != "Preview":
+                return f"the list does not show {failed} as a preview deployment of {branch}, so nothing was deleted: delete it in the dashboard NOW"
+            return delete(failed)[1]
         if not last_good.is_dir():
             return f"no kept build to go back to: roll back deployment {failed} in the Cloudflare Pages dashboard NOW"
         code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deploy", str(last_good), "--project-name", "airlanelog", "--branch", branch])
         back = re.search(r"https://([a-f0-9]{8})\.airlanelog\.pages\.dev", text)
         if code or not back:
             return f"redeploying the last good build to {branch} failed: roll back in the Cloudflare Pages dashboard NOW"
-        note = f"the last good build is active again on {branch} as {back.group(1)}"
-        code, listing = run_text(["npx", "--yes", "wrangler@4", "pages", "deployment", "list", "--project-name", "airlanelog"])
-        rows = [r for r in listing.splitlines() if re.search(rf"│\s*{re.escape(branch)}\s*│", r)]
-        if code or not rows or back.group(1) not in rows[0]:
-            return f"{note}; the deployment list does not show it as the newest on {branch}, so {failed} was not deleted: delete it in the dashboard"
-        code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deployment", "delete", "--project-name", "airlanelog", failed, "--force"])
-        if code == 0 and "Successfully deleted" in text:
-            return f"{note}; the failed deployment {failed} was deleted"
-        return f"{note}; deleting the failed deployment {failed} failed ({text.strip().splitlines()[-1][:160] if text.strip() else 'no output'}): delete it in the dashboard"
+        note = f"the last good build is active again on {branch} as {back[1]}"
+        rows = listing()
+        on_branch = [r for r in rows or [] if r["branch"] == branch]
+        if not on_branch or on_branch[0]["hash"] != back[1] or back[1] == failed or failed not in [r["hash"] for r in on_branch[1:]]:
+            return f"{note}; the deployment list does not show it as the newest on {branch} with {failed} older, so {failed} was not deleted: delete it in the dashboard"
+        return f"{note}; {delete(failed)[1]}"
 
     return Steps(
         approve=approve, window=window, site_data=site_data, site_check=site_check, purge=lambda r: retention.purge(r, dry_run=False),
