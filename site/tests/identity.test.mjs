@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Logo } from '../src/components/Logo.tsx'
-import { SITE, text, walk } from './helpers.mjs'
+import { REPO, SITE, text, walk } from './helpers.mjs'
 
 test('every file the brand tokens, the logo and the head refer to is shipped, and the two fonts have their licences', () => {
   const tokens = text(join(SITE, 'src', 'tokens.css'))
@@ -58,6 +58,9 @@ test('the names are spelled AirLaneLog and SeaLaneLog in every visible text, tit
     join(SITE, 'index.html'), join(SITE, 'public', 'site.webmanifest'), join(SITE, 'public', 'favicon.svg'), join(SITE, 'DESIGN.md'), join(SITE, 'PRODUCT.md'),
     ...walk(join(SITE, 'public', 'brand'), (p) => p.endsWith('.svg')),
     ...walk(join(SITE, 'tests'), (p) => /\.mjs$/.test(p) && !p.endsWith('identity.test.mjs')),
+    // texts that reach the published data and the site (seeds, disclosure and attribution texts), and the project's documents (review)
+    ...walk(join(REPO, 'src', 'airlanelog'), (p) => /\.(py|toml|sql)$/.test(p)),
+    ...walk(join(REPO, 'docs'), (p) => p.endsWith('.md')), join(REPO, 'README.md'), join(REPO, 'PROGRESS.md'),
   ]
   for (const f of files) assert.doesNotMatch(text(f), wrong, f)
   const html = text(join(SITE, 'index.html'))
