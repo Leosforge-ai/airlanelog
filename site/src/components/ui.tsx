@@ -100,14 +100,14 @@ export function Disclosure({ summary, children, open = false }: { summary: React
 }
 
 /** A share as a thin bar with its number, so that 100% and 0.5% look different at a glance. */
-export function Meter({ pct, label }: { pct: number; label?: string }) {
+export function Meter({ pct, label, text }: { pct: number; label?: string; text?: string }) {
   const w = Math.max(0, Math.min(100, pct))
   return (
-    <span className="inline-flex items-center gap-2 justify-end" aria-label={label}>
+    <span className="inline-flex items-center gap-2 justify-end" title={label}>
       <span className="relative inline-block h-1.5 w-12 sm:w-16 rounded-full bg-sunken overflow-hidden" aria-hidden="true">
         <span className="absolute inset-y-0 left-0 rounded-full bg-ink-2" style={{ width: `${w}%`, minWidth: w > 0 ? 2 : 0 }} />
       </span>
-      <span className="w-12 text-right font-bold tabular-nums">{fmtPct(pct)}</span>
+      <span className="min-w-12 text-right font-bold tabular-nums">{text ?? fmtPct(pct)}</span>
     </span>
   )
 }
@@ -131,29 +131,32 @@ export function FactRow({ items }: { items: [ReactNode, ReactNode][] }) {
 export interface FillRow { code: string; title: string; pct: number; text?: string }
 
 /**
- * What is filled in for a figure, set like a facts label: values assumed for every flight first (they are part of the method), then the ones
- * filled in for some flights, each with its share and a bar. Nothing is hidden; the list is open by default.
+ * What is filled in for a figure, set like a facts label: the kinds assumed for every flight of the window first (part of the method), then
+ * everything filled in for these flights, each with its share and a bar, even at 100%. Nothing is hidden; the list is open by default.
  */
-export function FilledInLabel({ rows, extra = [], footer, open = true, heading = 'What is filled in' }: {
-  rows: FillRow[]; extra?: FillRow[]; footer?: ReactNode; open?: boolean; heading?: string
+export function FilledInLabel({ rows, extra = [], universal, footer, open = true, heading = 'What is filled in' }: {
+  rows: FillRow[]; extra?: FillRow[]
+  /** Codes of the kinds assumed for every flight of the window (window share 100%): method, not gaps. Everything else is listed with its share. */
+  universal: Set<string>
+  footer?: ReactNode; open?: boolean; heading?: string
 }) {
   const all = [...rows, ...extra].filter((r) => r.pct > 0)
-  const every = all.filter((r) => r.pct >= 99.5)
-  const some = all.filter((r) => r.pct < 99.5).sort((a, b) => b.pct - a.pct)
+  const every = all.filter((r) => universal.has(r.code))
+  const some = all.filter((r) => !universal.has(r.code)).sort((a, b) => b.pct - a.pct)
   return (
     <details className="disclosure-strip" open={open}>
       <summary>
         <span>{heading}</span>
-        <span className="ml-auto text-caption font-semibold text-ink-2">{every.length} for every flight, {some.length} for some</span>
+        <span className="ml-auto text-caption font-semibold text-ink-2">{some.length} filled in here, {every.length} assumed for every flight</span>
       </summary>
       {every.length > 0 && (
         <p className="general !mt-1">
-          <strong className="text-ink">Every flight:</strong> {every.map((r) => r.title.charAt(0).toLowerCase() + r.title.slice(1)).join('; ')}. These are part of the method, not gaps in the data.
+          <strong className="text-ink">Assumed for every flight of the site:</strong> {every.map((r) => r.title.charAt(0).toLowerCase() + r.title.slice(1)).join('; ')}. These are part of the method, not gaps in the data.
         </p>
       )}
       {some.length > 0 && (
         <>
-          <p className="general !mb-0"><strong className="text-ink">Some flights</strong> (share of the flights):</p>
+          <p className="general !mb-0"><strong className="text-ink">Filled in here</strong> (share of these flights):</p>
           <ul className="!grid-cols-1">
             {some.map((r) => (
               <li key={r.code} title={r.text}><span>{r.title}</span><Meter pct={r.pct} label={`${fmtPct(r.pct)} of the flights`} /></li>
@@ -169,13 +172,13 @@ export function FilledInLabel({ rows, extra = [], footer, open = true, heading =
 /**
  * The part of a route filled in over the ocean, drawn as a track: seen, filled in (dashed, not seen), seen. The share is the median of the flights.
  */
-export function OceanGap({ from, to, medianPct, p95Pct, children }: { from: string; to: string; medianPct: number; p95Pct?: number | null; children?: ReactNode }) {
+export function OceanGap({ from, to, medianPct, p95Pct, title, children }: { from: string; to: string; medianPct: number; p95Pct?: number | null; title?: ReactNode; children?: ReactNode }) {
   const id = useId()
   const gap = Math.max(5, Math.min(90, medianPct))
   const start = (100 - gap) / 2
   return (
     <section className="card my-6" aria-labelledby={`${id}-h`}>
-      <h3 id={`${id}-h`} className="!mt-0 !mb-1 text-[1.125rem] font-bold">About {Math.round(medianPct)}% of this route is modelled, not seen</h3>
+      <h3 id={`${id}-h`} className="!mt-0 !mb-1 text-[1.125rem] font-bold">{title ?? `About ${Math.round(medianPct)}% of this route is modelled, not seen`}</h3>
       <svg viewBox="0 0 400 44" className="w-full max-w-[34rem] my-3" role="img"
         aria-label={`Track from ${from} to ${to}: the middle ${Math.round(medianPct)}% of the distance has no positions and is filled in.`}>
         <line x1="4" x2={4 + 3.92 * start} y1="18" y2="18" stroke="var(--c-ink)" strokeWidth="4" strokeLinecap="round" />

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Cell, Group, Meta } from '../lib/types.ts'
+import { GroupSymbol, Meter } from './ui.tsx'
 import { GROUPS, fillPhrases } from '../lib/view.ts'
 import { dec, int, pct } from '../lib/format.ts'
 
@@ -7,7 +8,7 @@ import { dec, int, pct } from '../lib/format.ts'
 export function GroupBadge({ group }: { group: Group | null }) {
   if (!group) return <span className="muted">not compared</span>
   const g = GROUPS[group]
-  return <span className="badge" title={`${g.text} than the route as a whole`}><span aria-hidden="true">{g.symbol}</span> {g.text}</span>
+  return <span className="badge" title={`${g.text} than the route as a whole`}><GroupSymbol group={group} /> {g.text}</span>
 }
 
 export const LAYER_WORDS: Record<string, string> = {
@@ -36,7 +37,7 @@ const share = (m: Record<string, number>, words: Record<string, string>) =>
 export function Facts({ cell, unit = 'g' }: { cell: Cell; unit?: string }) {
   const g = cell.g_per_pkm
   return (
-    <p style={{ margin: '0.2rem 0' }}>
+    <p className="!m-0">
       <strong>{cell.flights.toLocaleString('en-GB')}</strong> flights on <strong>{cell.days}</strong> days by <strong>{cell.aircraft}</strong> different aircraft
       {cell.compared && g.median != null ? <>. Median <strong>{dec(g.median, 0)} {unit}</strong> CO2e per passenger-km (an estimate); the middle half of the flights lie between {dec(g.p25, 0)} and {dec(g.p75, 0)}.
         The method itself is uncertain by about ±{dec(cell.method_band_pct, 0)}% for each flight, and that does not shrink with more flights.</> : <>. Not enough comparable, fully observed flights for a median.</>}
@@ -44,21 +45,34 @@ export function Facts({ cell, unit = 'g' }: { cell: Cell; unit?: string }) {
   )
 }
 
-/** Everything that is filled in for a cell, with its share of the flights, written next to the figure. */
+/**
+ * Everything that is filled in for a cell, with its share of the flights, written next to the figure. Set like a facts label: the kinds assumed for
+ * every flight of the window (part of the method) apart from what is filled in for these flights, each with a bar so that 100% and 2% look different.
+ */
 export function FilledIn({ cell, meta, heading = 'Filled in' }: { cell: Cell; meta: Meta; heading?: string }) {
   const titles = Object.fromEntries(meta.kinds.map((k) => [k.code, k.title]))
   const rows = fillPhrases(cell, titles)
+  const universal = new Set(meta.kinds.filter((k) => k.window_pct >= 99.95).map((k) => k.code))
+  const every = rows.filter((r) => universal.has(r.code))
+  const some = rows.filter((r) => !universal.has(r.code))
+  const item = (title: ReactNode, value: number, text?: string, key?: string, digits = 1) => (
+    <li key={key} title={text}><span>{title}</span><Meter pct={value} label={`${pct(value, digits)} of the flights`} text={pct(value, digits)} /></li>
+  )
   return (
     <details className="disclosure-strip" open>
       <summary>{heading}: {rows.length} kinds, and what the loads come from</summary>
+      {every.length > 0 && (
+        <>
+          <p className="general !mb-0"><strong className="text-ink">Assumed for every flight of the site</strong>: part of the method, not gaps in the data</p>
+          <ul>{every.map((r) => item(r.title, r.pct, meta.kinds.find((k) => k.code === r.code)?.text, r.code))}</ul>
+        </>
+      )}
+      <p className="general !mb-0"><strong className="text-ink">Filled in here</strong>: share of these flights</p>
       <ul>
-        {rows.map((r) => (
-          <li key={r.code} title={meta.kinds.find((k) => k.code === r.code)?.text}><span>{r.title}</span><span>{pct(r.pct)}</span></li>
-        ))}
-        {cell.pct_partial_legs != null && cell.pct_partial_legs > 0 && <li><span>Flights seen only in part (kept out of the medians)</span><span>{pct(cell.pct_partial_legs)}</span></li>}
-        {cell.ocean_gap_share_pct?.median != null && (
-          <li><span>Part of the distance filled in over the ocean (median of the flights; 95th percentile {dec(cell.ocean_gap_share_pct.p95, 0)}%)</span><span>{pct(cell.ocean_gap_share_pct.median, 0)}</span></li>
-        )}
+        {some.map((r) => item(r.title, r.pct, meta.kinds.find((k) => k.code === r.code)?.text, r.code))}
+        {cell.pct_partial_legs != null && cell.pct_partial_legs > 0 && item('Flights seen only in part (kept out of the medians)', cell.pct_partial_legs, undefined, 'partial')}
+        {cell.ocean_gap_share_pct?.median != null && item(`Part of the distance filled in over the ocean (median of the flights; 95th percentile ${dec(cell.ocean_gap_share_pct.p95, 0)}%)`, cell.ocean_gap_share_pct.median, undefined, 'ocean', 0)}
+        {!some.length && !cell.pct_partial_legs && cell.ocean_gap_share_pct?.median == null && <li><span>Nothing beyond what is assumed for every flight of the site</span><span /></li>}
       </ul>
       {Object.keys(cell.load_layers).length > 0 && <p className="general"><strong>Passenger load:</strong> {share(cell.load_layers, LAYER_WORDS)}.</p>}
       {Object.keys(cell.seat_basis).length > 0 && <p className="general"><strong>Seats:</strong> {share(cell.seat_basis, SEAT_WORDS)}.</p>}
@@ -67,7 +81,7 @@ export function FilledIn({ cell, meta, heading = 'Filled in' }: { cell: Cell; me
 }
 
 export function Box({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="panel" style={{ margin: '1rem 0' }}><h3 style={{ marginTop: 0 }}>{title}</h3>{children}</section>
+  return <section className="card my-6"><h3 className="!mt-0 !mb-2">{title}</h3><div className="text-small text-ink-2 [&_p]:my-2 [&_strong]:text-ink">{children}</div></section>
 }
 
 export { int }

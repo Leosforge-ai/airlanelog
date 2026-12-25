@@ -34,6 +34,9 @@ const city = (a: AirportData | undefined, icao: string) => a?.city ?? a?.name ??
 const code = (a: AirportData | undefined, icao: string) => a?.iata ?? icao
 const kg = (gPerPkm: number | null, km: number | null) => (gPerPkm == null || km == null ? null : (gPerPkm * km) / 1000)
 
+/** The kinds assumed for every flight of the window: part of the method, listed apart from what is filled in. */
+export const universalKinds = (kinds: KindData[]) => new Set(kinds.filter((k) => k.window_pct >= 99.95).map((k) => k.code))
+
 /** The filled-in shares of a cell as label rows, plus the partial flights and the ocean gap. */
 export function fillRows(cell: CellData, kinds: KindData[]): { rows: FillRow[]; extra: FillRow[] } {
   const k = Object.fromEntries(kinds.map((x) => [x.code, x]))
@@ -115,7 +118,7 @@ export function RouteReference({ route, kinds, window, trail, linkType, linkAirl
           bandPct={h.method_band_pct}
           facts={[[h.flights.toLocaleString('en-GB'), 'flights'], [h.days, 'days'], [h.aircraft, 'different aircraft']]}
         >
-          <FilledInLabel rows={rows} extra={extra} />
+          <FilledInLabel rows={rows} extra={extra} universal={universalKinds(kinds)} />
         </HeadlineFigure>
       ) : (
         <Note title="No figure per passenger for this direction">Too few comparable, fully observed flights: at least {window.rules.min_flights} on {window.rules.min_days} days by {window.rules.min_aircraft} aircraft are needed.</Note>

@@ -66,6 +66,16 @@ export const CHART = {
   grey: '#7A8492',
 } as const
 
+/**
+ * The comparison groups: each is a word, a drawn symbol, a bar pattern and a side of the route median, and only then a colour
+ * (components/ui.tsx GroupSymbol, components/Comparison.tsx). tests/palette.test.mjs checks that no two share a symbol or a pattern.
+ */
+export const GROUP_STYLE = {
+  lower: { words: 'clearly lower', symbol: 'triangle-down', pattern: 'solid', side: 'left of the route median' },
+  same: { words: 'about the same', symbol: 'ring', pattern: 'hatched', side: 'inside the shaded band' },
+  higher: { words: 'clearly higher', symbol: 'triangle-up', pattern: 'dotted', side: 'right of the route median' },
+} as const
+
 /** Quality grades A (best) to D, with a pattern each. */
 export const GRADE_STYLE: Record<string, { color: string; pattern: 'solid' | 'dots' | 'stripes' | 'cross' }> = {
   A: { color: CHART.blue, pattern: 'solid' },

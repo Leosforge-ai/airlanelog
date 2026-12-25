@@ -21,87 +21,104 @@ export const SAMPLE: SampleData =
   {
    "code": "INFERRED_AIRPORT",
    "title": "Airport taken from a route table",
-   "text": "One end of this flight was not seen on the ground by the receivers. The airport comes from a public table of airline routes, matched to the callsign and checked against the flight path. It can be wrong."
+   "text": "One end of this flight was not seen on the ground by the receivers. The airport comes from a public table of airline routes, matched to the callsign and checked against the flight path. It can be wrong.",
+   "window_pct": 5.8
   },
   {
    "code": "PARTIAL_TRACK",
    "title": "Fuel covers only the part of the flight we saw",
-   "text": "Take-off or landing was not observed, so the fuel counts only the observed part of the flight and is too low. These flights are never added to the totals of fully observed flights."
+   "text": "Take-off or landing was not observed, so the fuel counts only the observed part of the flight and is too low. These flights are never added to the totals of fully observed flights.",
+   "window_pct": 5.8
   },
   {
    "code": "SYNONYM_MODEL",
    "title": "Fuel from a similar aircraft model",
-   "text": "No performance model exists for this exact aircraft type, so the model of a similar type chosen by the OpenAP library was used."
+   "text": "No performance model exists for this exact aircraft type, so the model of a similar type chosen by the OpenAP library was used.",
+   "window_pct": 36.8
   },
   {
    "code": "SURROGATE_MODEL",
    "title": "Fuel from a reviewed substitute model",
-   "text": "No sound model exists for this aircraft type, so the model of a reviewed sibling type was used (with a cited ratio where the type is a newer version of it)."
+   "text": "No sound model exists for this aircraft type, so the model of a reviewed sibling type was used (with a cited ratio where the type is a newer version of it).",
+   "window_pct": 8.8
   },
   {
    "code": "DISTANCE_FALLBACK",
    "title": "Emissions from a distance factor",
-   "text": "No fuel estimate was possible, so emissions come from a published average per tonne-kilometre or passenger-kilometre."
+   "text": "No fuel estimate was possible, so emissions come from a published average per tonne-kilometre or passenger-kilometre.",
+   "window_pct": 0.0
   },
   {
    "code": "INTERPOLATED_GAP",
    "title": "Gaps in the track were bridged",
-   "text": "The receivers lost the aircraft for a while. The missing part was filled with a straight, level flight between the last and next position."
+   "text": "The receivers lost the aircraft for a while. The missing part was filled with a straight, level flight between the last and next position.",
+   "window_pct": 34.1
   },
   {
    "code": "REPAIRED_POINTS",
    "title": "Invalid position data was repaired",
-   "text": "Some speed, altitude or climb-rate readings were missing or impossible and were interpolated from their neighbours."
+   "text": "Some speed, altitude or climb-rate readings were missing or impossible and were interpolated from their neighbours.",
+   "window_pct": 31.4
   },
   {
    "code": "GROUND_SPEED_AS_AIRSPEED",
    "title": "Ground speed used as airspeed",
-   "text": "The aircraft did not broadcast its airspeed for all or part of the flight, so ground speed was used. Wind is not modelled, so headwinds and tailwinds change the real fuel burn."
+   "text": "The aircraft did not broadcast its airspeed for all or part of the flight, so ground speed was used. Wind is not modelled, so headwinds and tailwinds change the real fuel burn.",
+   "window_pct": 100.0
   },
   {
    "code": "DEFAULT_MASS",
    "title": "Aircraft mass assumed",
-   "text": "Take-off mass is not known. The model assumes a payload and no extra reserve fuel: the flight's modelled passenger load factor applied to the payload capacity where one exists (fuel_load_source RESOLVED_LOAD_FACTOR), otherwise a typical 80 percent of capacity. The range between an empty and a full aircraft is shown as the low and high estimate."
+   "text": "Take-off mass is not known. The model assumes a payload and no extra reserve fuel: the flight's modelled passenger load factor applied to the payload capacity where one exists (fuel_load_source RESOLVED_LOAD_FACTOR), otherwise a typical 80 percent of capacity. The range between an empty and a full aircraft is shown as the low and high estimate.",
+   "window_pct": 100.0
   },
   {
    "code": "UNCONVERGED_OR_CAPPED",
    "title": "Mass estimate did not settle",
-   "text": "The iteration that finds the take-off mass did not converge or hit the maximum take-off mass, so this fuel figure is less reliable."
+   "text": "The iteration that finds the take-off mass did not converge or hit the maximum take-off mass, so this fuel figure is less reliable.",
+   "window_pct": 0.0
   },
   {
    "code": "ASSUMED_SEATS",
    "title": "Seat count is an assumed figure",
-   "text": "No reported seats per flight exist for this aircraft type and operator. The seat count is the maximum from the aircraft model library (more than most cabins hold), a US average for the type used outside the United States, or an average for the aircraft class. Passenger numbers and per-passenger figures can be off."
+   "text": "No reported seats per flight exist for this aircraft type and operator. The seat count is the maximum from the aircraft model library (more than most cabins hold), a US average for the type used outside the United States, or an average for the aircraft class. Passenger numbers and per-passenger figures can be off.",
+   "window_pct": 29.0
   },
   {
    "code": "DEFAULT_LOAD",
    "title": "Load comes from an average, not from this operator or route",
-   "text": "No published load figure exists for this operator or route. The passenger load factor, cargo or payload is an average for the aircraft class and distance (or a national average). Per-passenger and per-tonne figures built on it are defaults."
+   "text": "No published load figure exists for this operator or route. The passenger load factor, cargo or payload is an average for the aircraft class and distance (or a national average). Per-passenger and per-tonne figures built on it are defaults.",
+   "window_pct": 39.0
   },
   {
    "code": "MODELLED_LOAD",
    "title": "Passengers and cargo are assumed",
-   "text": "Passenger and cargo numbers are typical values, not measurements. Any per-passenger or per-tonne-kilometre figure is modelled. Where a passenger load factor exists for the flight, the fuel estimate also uses it as the payload, so the fuel depends on this assumption."
+   "text": "Passenger and cargo numbers are typical values, not measurements. Any per-passenger or per-tonne-kilometre figure is modelled. Where a passenger load factor exists for the flight, the fuel estimate also uses it as the payload, so the fuel depends on this assumption.",
+   "window_pct": 100.0
   },
   {
    "code": "LOAD_CELL_SKIPPED",
    "title": "A narrower load figure was set aside",
-   "text": "The load figure for this operator and route came from too few flights, or its passenger load factor was implausibly low for scheduled service, so the next broader average was used instead. The flight's load source says which cell was skipped and why."
+   "text": "The load figure for this operator and route came from too few flights, or its passenger load factor was implausibly low for scheduled service, so the next broader average was used instead. The flight's load source says which cell was skipped and why.",
+   "window_pct": 1.2
   },
   {
    "code": "FUEL_CALIBRATED",
    "title": "Fuel scaled to published fuel statistics",
-   "text": "The fuel model of this aircraft type was compared with the fuel that US airlines report per flight hour, found too high or too low, and the fuel flow in cruise and descent (not in climb, not on the ground) is multiplied by the ratio found (shown in the data of the type); for a newer version of a type the model of the older type times a cited ratio is used. The ratio comes from US airlines' reports and is assumed to hold for other airlines."
+   "text": "The fuel model of this aircraft type was compared with the fuel that US airlines report per flight hour, found too high or too low, and the fuel flow in cruise and descent (not in climb, not on the ground) is multiplied by the ratio found (shown in the data of the type); for a newer version of a type the model of the older type times a cited ratio is used. The ratio comes from US airlines' reports and is assumed to hold for other airlines.",
+   "window_pct": 15.3
   },
   {
    "code": "NOT_COMPARABLE",
    "title": "Fuel model not validated: keep out of comparisons",
-   "text": "The fuel model of this aircraft type could not be validated against published fuel statistics, or is the model of another aircraft, or more than 80 percent of the flight over the ocean was filled in. The flight counts in totals with a wider uncertainty, and must not be ranked or compared."
+   "text": "The fuel model of this aircraft type could not be validated against published fuel statistics, or is the model of another aircraft, or more than 80 percent of the flight over the ocean was filled in. The flight counts in totals with a wider uncertainty, and must not be ranked or compared.",
+   "window_pct": 10.1
   },
   {
    "code": "OCEAN_GAP",
    "title": "Part of the flight over the ocean was filled in",
-   "text": "No positions were received for part of this flight between Europe and North America (mostly over the ocean). That stretch is filled in with a straight great-circle flight at the speeds before and after it, without wind or the real routing. The share of the distance is given (ocean_gap_share_pct); the uncertainty grows with it, and above the limit stated in the data the flight is marked not comparable."
+   "text": "No positions were received for part of this flight between Europe and North America (mostly over the ocean). That stretch is filled in with a straight great-circle flight at the speeds before and after it, without wind or the real routing. The share of the distance is given (ocean_gap_share_pct); the uncertainty grows with it, and above the limit stated in the data the flight is marked not comparable.",
+   "window_pct": 3.1
   }
  ],
  "routes": {

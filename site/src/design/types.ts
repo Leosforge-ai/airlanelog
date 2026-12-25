@@ -22,7 +22,7 @@ export interface OperatorCellData extends CellData { operator: string; name: str
 export interface AirportData { icao: string; iata: string | null; name: string; city: string | null; country: string }
 export interface DirectionData { origin: string; dest: string; route: CellData; types: TypeCellData[]; operators: OperatorCellData[] }
 export interface RouteData { route_key: string; distance_km: number | null; band: string | null; airports: Record<string, AirportData>; directions: DirectionData[] }
-export interface KindData { code: string; title: string; text: string }
+export interface KindData { code: string; title: string; text: string; window_pct: number }
 
 export interface WindowData { end: string; days: number; rules: { min_flights: number; min_days: number; min_aircraft: number }; group_threshold_pct: number }
 

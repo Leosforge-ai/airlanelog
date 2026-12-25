@@ -72,7 +72,7 @@ export default function Datenschutz() {
       <h2>8. Hinweis zu KI</h2>
       <p>Texte dieser Seite wurden mit Unterstützung von KI entworfen (Art. 50 KI-Verordnung) und sind noch nicht vom Betreiber geprüft.</p>
 
-      <hr style={{ margin: '2rem 0', borderColor: 'var(--line)' }} />
+      <hr className="my-10 border-line" />
 
       <div lang="en">
         <h1>Privacy notice, English version</h1>

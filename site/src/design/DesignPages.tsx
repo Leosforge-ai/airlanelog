@@ -3,7 +3,7 @@ import { link, go } from '../nav.tsx'
 import { DARK, LIGHT, contrast, distance, type Deficiency } from '../lib/palette.ts'
 import { ComparisonBlock, HeadlineFigure } from '../components/Comparison.tsx'
 import { Disclosure, FactRow, FilledInLabel, GroupMark, Note, PageHeader, RouteSign, Section } from '../components/ui.tsx'
-import { RouteReference, fillRows } from './RouteReference.tsx'
+import { RouteReference, fillRows, universalKinds } from './RouteReference.tsx'
 import { SAMPLE } from './sample.ts'
 
 const SAMPLE_NOTE = (
@@ -99,7 +99,7 @@ export function DesignSystem() {
         <h3>Headline figure with what is filled in</h3>
         <HeadlineFigure value={61} unit="kg CO2e per passenger, one way" qualifier="An estimate for the typical flight from Las Vegas to Los Angeles." p25={51.8} p75={70} bandPct={11}
           facts={[[d.route.flights, 'flights'], [d.route.days, 'days'], [d.route.aircraft, 'different aircraft']]}>
-          <FilledInLabel rows={rows} extra={extra} />
+          <FilledInLabel rows={rows} extra={extra} universal={universalKinds(SAMPLE.kinds)} />
         </HeadlineFigure>
         <h3>Comparison block (compact)</h3>
         <ComparisonBlock compact routeMedian={61} thresholdPct={25} unit="kg CO2e per passenger, one way (estimate)" unitShort="kg" label="Example"

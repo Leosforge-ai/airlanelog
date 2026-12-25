@@ -33,16 +33,23 @@ export function FilledStrip({ id, meta, open = false }: { id: string; meta: Meta
   )
 }
 
-/** A figure with its disclosure next to it. The kinds come from lib/figures.ts, the shares and texts from the method block of the published data. */
-export default function Figure({ id, children, open = false }: { id: string; children: ReactNode; open?: boolean }) {
+/**
+ * A figure with its disclosure next to it. The kinds come from lib/figures.ts, the shares and texts from the method block of the published data.
+ * The figure title is a heading: level 2 when the figure is a section of its own (the route page), level 3 inside a section.
+ */
+export default function Figure({ id, children, open = false, level = 3, strip = true }: {
+  id: string; children: ReactNode; open?: boolean; level?: 2 | 3
+  /** The window-wide strip; leave it off only where an earlier figure of the same page already shows the same kinds. */
+  strip?: boolean
+}) {
   const spec = FIGURES[id]
   const base = useBase()
   if (!spec) throw new Error(`figure ${id} is not in lib/figures.ts`)
   return (
     <figure className="figure" data-figure={id}>
-      <figcaption>{spec.title}</figcaption>
+      <figcaption>{level === 2 ? <h2>{spec.title}</h2> : <h3>{spec.title}</h3>}</figcaption>
       {children}
-      {base.status === 'ready' && <FilledStrip id={id} meta={base.meta} open={open} />}
+      {strip && base.status === 'ready' && <FilledStrip id={id} meta={base.meta} open={open} />}
     </figure>
   )
 }

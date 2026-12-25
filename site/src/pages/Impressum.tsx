@@ -34,7 +34,7 @@ export default function Impressum() {
       <h2>Datenschutz</h2>
       <p>Informationen zur Verarbeitung personenbezogener Daten finden Sie in der <a href="/datenschutz">Datenschutzerklärung</a>.</p>
 
-      <hr style={{ margin: '2rem 0', borderColor: 'var(--line)' }} />
+      <hr className="my-10 border-line" />
 
       <div lang="en">
         <h1>Impressum (legal notice), English version</h1>
