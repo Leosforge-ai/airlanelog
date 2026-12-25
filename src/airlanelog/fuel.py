@@ -21,12 +21,14 @@ def fuel_rules() -> dict:
     data = tomllib.loads(files("airlanelog").joinpath("seeds", "fuel_models.toml").read_text())
     rules = {}
     for row in data["type"]:
-        scale = float(row.get("scale", 1.0))
+        scale, cruise = float(row.get("scale", 1.0)), row.get("cruise_scale")
         if row["code"] in rules or not (0.3 <= scale <= 1.5) or not row.get("evidence") or float(row["unc_pct"]) <= 0:
             raise ValueError(f"invalid fuel model rule for {row['code']}")
         if row.get("model") and not row.get("scale"):
             raise ValueError(f"a sibling model needs its cited scale: {row['code']}")
-        rules[row["code"]] = {**row, "scale": scale}
+        if cruise is not None and (row.get("model") or row.get("scale") or not 0.3 <= float(cruise) <= 1.5):
+            raise ValueError(f"a cruise scale is for a type on its own model, and replaces the whole-flight scale: {row['code']}")
+        rules[row["code"]] = {**row, "scale": scale, **({"cruise_scale": float(cruise)} if cruise is not None else {})}
     return rules
 
 
@@ -34,9 +36,9 @@ def load_calibration(db) -> int:
     """Install seeds/fuel_models.toml as silver_star.dim_fuel_calibration of this workspace. Returns the number of types."""
     db.execute("DELETE FROM silver_star.dim_fuel_calibration")
     db.executemany(
-        "INSERT INTO silver_star.dim_fuel_calibration VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO silver_star.dim_fuel_calibration VALUES (?, ?, ?, ?, ?, ?, ?)",
         [
-            (code, r["scale"], bool(r["comparable"]), float(r["unc_pct"]), r.get("model"), r["evidence"])
+            (code, r["scale"], bool(r["comparable"]), float(r["unc_pct"]), r.get("model"), r["evidence"], r.get("cruise_scale"))
             for code, r in sorted(fuel_rules().items())
         ],
     )
@@ -73,7 +75,7 @@ def model(code):
     return flow, target["Aircraft"], target["Drag polar"], flow.wrap.ac.upper()
 
 
-def solve_with_lineage(code, substitute, values, taxi, payload, reserve, force=False):
+def solve_with_lineage(code, substitute, values, taxi, payload, reserve, force=False, cruise_scale=1.0):
     """Use a reviewed substitute only after OpenAP's own resolution fails, or instead of OpenAP's own model when ``force`` is set.
 
     ``force`` is the sibling model of seeds/fuel_models.toml for a type whose own OpenAP model was found unsound against published fuel statistics.
@@ -92,23 +94,32 @@ def solve_with_lineage(code, substitute, values, taxi, payload, reserve, force=F
     if selected != code:
         mode = "SURROGATE"
     result = (
-        solve(selected, values, taxi, payload, reserve) if values.shape[1] else None
+        solve(selected, values, taxi, payload, reserve, cruise_scale) if values.shape[1] else None
     )
     return (mode, selected, properties, drag, wrap), result
 
 
-def integrate(flow, starts, seconds, tas, alt, vs, base):
-    """Flat, contiguous per-leg intervals. Return trip burn and mass diagnostics."""
+# A reading climbing faster than this is a climb: the calibration of seeds/fuel_models.toml leaves it alone. Everything else (cruise, level
+# stretches, descent) is the low-thrust part of the flight, where OpenAP's generic fuel-flow curve is wrong (METHODOLOGY, "Cruise-only scaling").
+CLIMB_FPM = 300.0
+
+
+def integrate(flow, starts, seconds, tas, alt, vs, base, cruise_scale=1.0):
+    """Flat, contiguous per-leg intervals. Return trip burn and mass diagnostics.
+
+    ``cruise_scale`` multiplies the fuel flow of every interval that is not a climb (vertical speed at most CLIMB_FPM), also inside the mass iteration.
+    """
     limits = flow.aircraft["limits"]
     mtow = limits["MTOW"]
     mass = np.clip(base + 0.25 * np.maximum(0, mtow - base), limits["OEW"], mtow)
     counts = np.diff(np.r_[starts, len(seconds)])
+    weights = np.where(np.asarray(vs) > CLIMB_FPM, 1.0, float(cruise_scale))
 
     def burn(m):
         # Extreme input ratios can overflow OpenAP's soft limit. Fail that
         # leg explicitly without propagating a NaN into later prefix sums.
         with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
-            return seconds * flow.enroute(m, tas, alt, vs)
+            return seconds * flow.enroute(m, tas, alt, vs) * weights
 
     previous = None
     for _ in range(10):
@@ -146,8 +157,8 @@ def integrate(flow, starts, seconds, tas, alt, vs, base):
     return trip, converged, target > mtow
 
 
-def solve(code, intervals, taxi_seconds, payload=None, reserve=0.0):
-    """Arrays sorted by leg then time. Optional payload is a 3 x legs kg matrix."""
+def solve(code, intervals, taxi_seconds, payload=None, reserve=0.0, cruise_scale=1.0):
+    """Arrays sorted by leg then time. Optional payload is a 3 x legs kg matrix. ``cruise_scale`` is the cruise-only calibration of the type."""
     resolved = model(code)
     if resolved is None:
         return None
@@ -163,14 +174,14 @@ def solve(code, intervals, taxi_seconds, payload=None, reserve=0.0):
             np.array([0.0, DEFAULT_LOAD_FRACTION, 1.0])[:, None] * capacity, (3, len(starts))
         )
     results = [
-        integrate(flow, starts, dt, tas, alt, vs, ac["oew"] + p + reserve)
+        integrate(flow, starts, dt, tas, alt, vs, ac["oew"] + p + reserve, cruise_scale)
         for p in payload
     ]
     taxi = taxi_seconds * flow.engine["ff_idl"] * ac["engine"]["number"]
     return np.stack([*(r[0] for r in results), taxi, results[1][1], results[1][2]])
 
 
-def solve_at_fraction(code, intervals, taxi_seconds, fraction, reserve=0.0):
+def solve_at_fraction(code, intervals, taxi_seconds, fraction, reserve=0.0, cruise_scale=1.0):
     """The exact middle estimate at a payload fraction of capacity, the reference for the interpolation of the emissions step.
 
     The emissions step interpolates between the low, default and high runs instead of solving again (05_emissions.sql);
@@ -183,7 +194,7 @@ def solve_at_fraction(code, intervals, taxi_seconds, fraction, reserve=0.0):
     capacity = max(0, ac["mtow"] - ac["oew"] - ac["mfc"] * 0.8025)
     starts = np.r_[0, np.flatnonzero(np.diff(intervals[0])) + 1]
     payload = np.broadcast_to(np.array([0.0, fraction, 1.0])[:, None] * capacity, (3, len(starts)))
-    return solve(code, intervals, taxi_seconds, payload, reserve)[1]
+    return solve(code, intervals, taxi_seconds, payload, reserve, cruise_scale)[1]
 
 
 def waypoint(lat0, lon0, lat1, lon1, f):
@@ -334,6 +345,7 @@ def estimate(frame, legs, pool, priors, substitutes):
             payload,
             reserve,
             bool(fuel_rules().get(code, {}).get("model")),
+            fuel_rules().get(code, {}).get("cruise_scale", 1.0),
         ).result()
         if solved is not None:
             result = np.full((6, len(groups)), np.nan)

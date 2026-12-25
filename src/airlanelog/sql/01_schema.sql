@@ -214,6 +214,7 @@ CREATE TABLE IF NOT EXISTS silver_star.dim_fuel_calibration (
     doc8643_typecode VARCHAR PRIMARY KEY, scale DOUBLE NOT NULL CHECK (scale > 0 AND isfinite(scale)), comparable BOOLEAN NOT NULL,
     unc_pct DOUBLE NOT NULL CHECK (unc_pct > 0 AND isfinite(unc_pct)), sibling_model VARCHAR, evidence VARCHAR NOT NULL
 );
+ALTER TABLE silver_star.dim_fuel_calibration ADD COLUMN IF NOT EXISTS cruise_scale DOUBLE;
 ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS fuel_scale DOUBLE;
 ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS fuel_comparable BOOLEAN;
 ALTER TABLE silver_star.fact_leg_fuel_estimate ADD COLUMN IF NOT EXISTS fuel_model_unc_pct DOUBLE;

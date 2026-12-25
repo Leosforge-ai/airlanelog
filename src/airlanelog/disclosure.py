@@ -125,7 +125,8 @@ KINDS = (
         "FUEL_CALIBRATED",
         "Fuel scaled to published fuel statistics",
         "The fuel model of this aircraft type was compared with the fuel that US airlines report per flight hour, found too high or too low, and the "
-        "estimate is multiplied by the ratio found (shown in the data of the type). The ratio comes from US operations and is assumed to hold elsewhere.",
+        "fuel flow in cruise and descent (not in climb, not on the ground) is multiplied by the ratio found (shown in the data of the type); for a newer version of a "
+        "type the model of the older type times a cited ratio is used. The ratio comes from US airlines' reports and is assumed to hold for other airlines.",
         "fe_fuel_scale IS NOT NULL",
     ),
     Kind(

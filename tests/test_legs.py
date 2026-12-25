@@ -352,7 +352,7 @@ def test_component_lineage_and_reviewed_substitute(tmp_path):
         assert result["A21N"][-3:] == [0.84, True, 12.0] and result["A20N"][-3:] == [0.84, False, 15.0]
         assert result["A21N"][5] == pytest.approx(0.84 * result["A321"][5], rel=1e-9)  # the same flight on the same model, scaled
         assert result["A320"][5] > 0 and result["A320"][-3:] == [None, None, None]
-        assert result["B772"][-3] == 0.68 and result["B772"][-2:] == [True, 8.0] and result["A359"][-2:] == [False, 40.0]
+        assert result["B772"][-3] == fuel.fuel_rules()["B772"]["cruise_scale"] and result["B772"][-2:] == [True, 8.0] and result["A359"][-2:] == [False, 40.0]
         assert result["AT72"][2:5] == ["E145", "E75L", "E190"]
         assert result["A339"][:2] == ["SURROGATE", "A333"]
         assert result["A339"][6:8] == [True, "SYNTHETIC"]
