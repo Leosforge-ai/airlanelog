@@ -71,7 +71,7 @@ def test_the_public_site_that_is_the_build_with_its_headers_and_no_cookie_passes
 
 def test_the_headers_come_from_the_headers_file_of_the_site_and_the_real_one_has_the_csp():
     real = expected_headers(ROOT / "site" / "public" / "_headers")
-    assert "default-src 'self'" in real["content-security-policy"] and real["x-content-type-options"] == "nosniff" and real["referrer-policy"] == "no-referrer"
+    assert "default-src 'self'" in real["content-security-policy"] and real["x-content-type-options"] == "nosniff" and real["referrer-policy"] == "same-origin"
     assert "cache-control" not in real, "only the /* block counts, not the /data/* one"
 
 

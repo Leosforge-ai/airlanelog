@@ -15,3 +15,9 @@ The function is covered by unit tests with a faked Turnstile and a faked provide
 
 ## CSP
 `site/public/_headers` allows, besides `'self'`, only `challenges.cloudflare.com` (script, frame, connect) for Turnstile, `static.cloudflareinsights.com` (script) and `cloudflareinsights.com` (connect) for Web Analytics, and `form-action 'self'`. `site/tests/privacy.test.mjs` fails on anything more.
+
+## Referrer policy and Origin
+The function refuses a post whose `Origin` is not the site's own. Under `Referrer-Policy: no-referrer` a browser sends `Origin: null` with a form post, so every message was refused (seen in Firefox, review of PR 4). `_headers` therefore sets `Referrer-Policy: same-origin`: posts and requests to this site carry the origin, other sites still get no referrer. `site/tests/privacy.test.mjs` keeps it so.
+
+## Turnstile theme
+Turnstile's own `auto` follows the device only. The contact page draws the widget in the theme the page shows (`theme-dark` / `theme-light` class on `<html>`, else `auto`) and draws it again when the header switch changes the class. Siteverify must name `airlanelog.leosforge.xyz` as hostname, or the message is refused (403).

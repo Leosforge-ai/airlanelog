@@ -88,7 +88,8 @@ async function contact(request, env) {
     })
     const verdict = await check.json().catch(() => null)
     if (!verdict) return redirect(request, false, 424)
-    if (!verdict.success || (verdict.hostname && verdict.hostname !== new URL(request.url).hostname)) {
+    // Siteverify names the hostname the widget was solved on; an answer without this site's hostname is refused too.
+    if (verdict.success !== true || verdict.hostname !== new URL(request.url).hostname) {
       return redirect(request, false, 403)
     }
     const send = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/email/sending/send`, {

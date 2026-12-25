@@ -119,3 +119,36 @@ test('no banned wording appears on the site', () => {
   const pages = walk(join(SITE, 'src'), (p) => /\.tsx?$/.test(p)).map(text).join('\n')
   for (const phrase of [/carbon[- ]neutral/i, /climate[- ]neutral/i, /green flight/i, /ISO 14083 certified/i]) assert.doesNotMatch(pages, phrase)
 })
+
+test('the referrer policy lets the browser send the Origin of a form post (no-referrer makes it "null" and the contact function refuses every message), and still sends nothing to other sites', () => {
+  const policy = text(join(SITE, 'public', '_headers')).match(/Referrer-Policy: (.+)/)[1].trim()
+  assert.equal(policy, 'same-origin')
+  assert.match(text(join(SITE, 'public', '_worker.js')), /request\.headers\.get\('origin'\) !== new URL\(request\.url\)\.origin/)
+})
+
+test('Turnstile is drawn in the theme the page shows, also when the header switch overrides the device, and drawn again when the switch changes', () => {
+  const contact = text(join(SITE, 'src', 'pages', 'Contact.tsx'))
+  assert.doesNotMatch(contact, /theme: 'auto'/)
+  assert.match(contact, /contains\('theme-dark'\) \? 'dark' : c\.contains\('theme-light'\) \? 'light' : 'auto'/)
+  assert.match(contact, /new MutationObserver\(draw\)/)
+  assert.match(contact, /attributeFilter: \['class'\]/)
+})
+
+test('for the contact form, Turnstile and Web Analytics the privacy notice names provider and location, transfer basis, retention and legal basis, in German and English', () => {
+  const notice = text(join(SITE, 'src', 'pages', 'Datenschutz.tsx'))
+  const para = (start) => { const at = notice.indexOf(start); assert.ok(at > 0, start); return notice.slice(at, notice.indexOf('</p>', at)) }
+  const de = { analytics: para('<strong>Cloudflare Web Analytics.</strong> Cloudflare misst'), form: para('<strong>Kontaktformular.</strong>'), turnstile: para('<strong>Spam-Schutz (Cloudflare Turnstile).</strong>') }
+  const en = { analytics: para('<strong>Cloudflare Web Analytics.</strong> Cloudflare measures'), form: para('<strong>Contact form.</strong>'), turnstile: para('<strong>Spam protection (Cloudflare Turnstile).</strong>') }
+  for (const [name, p] of Object.entries(de)) {
+    assert.match(p, /Cloudflare, Inc\.(?: \(USA\)|, USA\))/, `de ${name}: provider and location`)
+    assert.match(p, /Abschnitt 3/, `de ${name}: transfer basis`)
+    assert.match(p, /Aufbewahrungsfristen|31 Tage lang|spätestens drei Monate/, `de ${name}: retention`)
+    assert.match(p, /Art\. 6 Abs\. 1 lit\. [bf] (bzw\. lit\. f )?DSGVO/, `de ${name}: legal basis`)
+  }
+  for (const [name, p] of Object.entries(en)) {
+    assert.match(p, /Cloudflare, Inc\.(?: \(USA\)|, USA\))/, `en ${name}: provider and location`)
+    assert.match(p, /section 3/, `en ${name}: transfer basis`)
+    assert.match(p, /retention periods|31 days|three months after/, `en ${name}: retention`)
+    assert.match(p, /Art\. 6\(1\)\((b|f)\)/, `en ${name}: legal basis`)
+  }
+})

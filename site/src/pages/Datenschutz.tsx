@@ -37,7 +37,7 @@ export default function Datenschutz() {
         Die Seite wird über Cloudflare Pages ausgeliefert (Anbieter: Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, USA) und ist ohne Anmeldung erreichbar. Cloudflare verarbeitet dabei technisch notwendige Daten:
         IP-Adresse, Datum und Uhrzeit, aufgerufene Adresse, Browser- und Gerätekennung und Statuscode. Das dient der Auslieferung und der Sicherheit. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an einem sicheren Betrieb).
         Cloudflare handelt als Auftragsverarbeiter auf Grundlage eines Auftragsverarbeitungsvertrags. Eine Übermittlung in die USA ist möglich; sie stützt sich auf den EU-US Data Privacy Framework, soweit Cloudflare zertifiziert ist,
-        im Übrigen auf Standardvertragsklauseln. Die Adressen unter <code>pages.dev</code> sind für den Betreiber durch eine Anmeldung bei Cloudflare Access geschützt; sie
+        im Übrigen auf Standardvertragsklauseln. Cloudflare speichert diese Daten nach den eigenen Aufbewahrungsfristen; ich selbst sehe keine Besucher-Logdaten ein und speichere keine. Die Adressen unter <code>pages.dev</code> sind für den Betreiber durch eine Anmeldung bei Cloudflare Access geschützt; sie
         sind nicht für Besucher bestimmt, und nur dort setzt Cloudflare für die Anmeldung ein erforderliches Cookie (<code>CF_Authorization</code>).
       </p>
 
@@ -48,7 +48,8 @@ export default function Datenschutz() {
       <p>
         <strong>Cloudflare Web Analytics.</strong> Cloudflare misst die Reichweite der Seite mit Cloudflare Web Analytics (Skript <code>static.cloudflareinsights.com</code>, Meldungen an <code>cloudflareinsights.com</code>). Es erzeugt aggregierte Statistiken über
         Seitenaufrufe, Ladezeiten (Web Vitals) und grobe Angaben wie Land, Browser und Betriebssystem. Cloudflare verarbeitet dafür Ihre IP-Adresse, um Seitenaufrufe zu zählen. Nach Angaben von Cloudflare arbeitet Web Analytics ohne Cookies und ohne lokalen Speicher und
-        verfolgt Besucher nicht seitenübergreifend. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (Interesse, Leistung und Nutzung der Seite zu verstehen). Dem können Sie jederzeit widersprechen (Art. 21 DSGVO, Abschnitt 8). Cloudflare handelt als Auftragsverarbeiter (Abschnitt 3).
+        verfolgt Besucher nicht seitenübergreifend. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (Interesse, Leistung und Nutzung der Seite zu verstehen). Dem können Sie jederzeit widersprechen (Art. 21 DSGVO, Abschnitt 8). Anbieter ist Cloudflare, Inc. (USA) als Auftragsverarbeiter; eine Übermittlung in die USA stützt sich wie in Abschnitt 3 auf den EU-US Data Privacy Framework, soweit Cloudflare zertifiziert ist, im Übrigen auf Standardvertragsklauseln.
+        Ich sehe nur die aggregierten Zahlen, keine einzelnen Besucher und keine IP-Adressen. Cloudflare speichert die Messdaten nach den eigenen Aufbewahrungsfristen.
       </p>
       <p>
         <strong>Gespeicherte Einstellung:</strong> Mit dem Schalter in der Kopfzeile (System, Hell, Dunkel) wählen Sie die Darstellung. Wählen Sie Hell oder Dunkel, speichert Ihr Browser dafür einen Wert im lokalen Speicher (<code>localStorage</code>,
@@ -85,7 +86,8 @@ export default function Datenschutz() {
       </p>
       <p>
         <strong>Spam-Schutz (Cloudflare Turnstile).</strong> Nur die Kontaktseite lädt Cloudflare Turnstile von <code>challenges.cloudflare.com</code>. Cloudflare verarbeitet dabei Ihre IP-Adresse und Merkmale Ihres Browsers, um Menschen von Programmen zu unterscheiden (Art. 6 Abs. 1 lit. f DSGVO, Schutz vor automatisiertem Missbrauch).
-        Die Funktion der Seite prüft das Ergebnis bei Cloudflare, ohne Ihre IP-Adresse weiterzugeben. Dazu kommt ein verstecktes Feld, das nur Programme ausfüllen. Dem können Sie nach Art. 21 DSGVO widersprechen, indem Sie das Formular nicht nutzen.
+        Die Funktion der Seite prüft das Ergebnis bei Cloudflare, ohne Ihre IP-Adresse weiterzugeben. Anbieter ist Cloudflare, Inc. (USA) als Auftragsverarbeiter; für die Übermittlung in die USA gilt dasselbe wie in Abschnitt 3.
+        Cloudflare speichert diese Daten nach den eigenen Aufbewahrungsfristen; ich erhalte von Turnstile nur das Ergebnis der Prüfung. Dazu kommt ein verstecktes Feld, das nur Programme ausfüllen. Dem können Sie nach Art. 21 DSGVO widersprechen, indem Sie das Formular nicht nutzen.
       </p>
 
       <h2>7. Empfänger</h2>
@@ -124,7 +126,7 @@ export default function Datenschutz() {
         <p>
           The site is delivered by Cloudflare Pages (provider: Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, USA) and can be reached without a login. Cloudflare processes technically necessary data: IP address, date and time, requested address,
           browser and device identifier and status code. This serves delivery and security. The legal basis is Art. 6(1)(f) GDPR (legitimate interest in secure operation). Cloudflare acts as a processor under a data processing agreement. A transfer to the USA is possible,
-          based on the EU-US Data Privacy Framework where Cloudflare is certified and otherwise on standard contractual clauses. The addresses under <code>pages.dev</code> are protected for the operator by a Cloudflare Access login;
+          based on the EU-US Data Privacy Framework where Cloudflare is certified and otherwise on standard contractual clauses. Cloudflare keeps this data for its own retention periods; I do not see visitor logs and do not store any. The addresses under <code>pages.dev</code> are protected for the operator by a Cloudflare Access login;
           they are not meant for visitors, and only there Cloudflare sets a necessary cookie (<code>CF_Authorization</code>) for the login.
         </p>
 
@@ -135,7 +137,8 @@ export default function Datenschutz() {
         <p>
           <strong>Cloudflare Web Analytics.</strong> Cloudflare measures the site&rsquo;s reach with Cloudflare Web Analytics (script <code>static.cloudflareinsights.com</code>, reporting to <code>cloudflareinsights.com</code>). It produces aggregated statistics on page views, load performance (web vitals)
           and coarse details such as country, browser and operating system. Cloudflare processes your IP address to count page views. According to Cloudflare, it uses no cookies or local storage and does not track visitors across sites. Legal basis: Art. 6(1)(f) GDPR (understanding performance and usage).
-          You may object at any time (Art. 21 GDPR, section 8). Cloudflare acts as a processor (section 3).
+          You may object at any time (Art. 21 GDPR, section 8). The provider is Cloudflare, Inc. (USA) as processor; a transfer to the USA relies, as in section 3, on the EU-US Data Privacy Framework where Cloudflare is certified, and otherwise on standard contractual clauses.
+          I see only the aggregated figures, no individual visitors and no IP addresses. Cloudflare keeps the measurement data for its own retention periods.
         </p>
         <p>
           <strong>Stored setting:</strong> the switch in the header (System, Light, Dark) sets the appearance. If you choose Light or Dark, your browser keeps one value in local storage (<code>localStorage</code>, key <code>airlanelog-theme</code>, value <code>light</code> or <code>dark</code>).
@@ -170,7 +173,8 @@ export default function Datenschutz() {
         </p>
         <p>
           <strong>Spam protection (Cloudflare Turnstile).</strong> Only the contact page loads Cloudflare Turnstile from <code>challenges.cloudflare.com</code>. Cloudflare then processes your IP address and characteristics of your browser to tell people from programs (Art. 6(1)(f) GDPR, protection against automated abuse).
-          The site&rsquo;s function verifies the result with Cloudflare without passing on your IP address. There is also a hidden field that only programs fill in. You can object under Art. 21 GDPR by not using the form.
+          The site&rsquo;s function verifies the result with Cloudflare without passing on your IP address. The provider is Cloudflare, Inc. (USA) as processor; the transfer to the USA rests on the same basis as in section 3.
+          Cloudflare keeps this data for its own retention periods; from Turnstile I receive only the result of the check. There is also a hidden field that only programs fill in. You can object under Art. 21 GDPR by not using the form.
         </p>
 
         <h2>7. Recipients</h2>

@@ -15,10 +15,19 @@ function useTurnstile(box: React.RefObject<HTMLDivElement | null>) {
     if (!SITE_KEY || !box.current) return
     const el = box.current
     let widget = ''
+    // Turnstile's own 'auto' follows the device only; the header switch can force a theme (a class on <html>, see lib/theme.ts), so the widget is drawn
+    // in the theme the page shows and drawn again when the switch changes it.
+    const shown = () => { const c = document.documentElement.classList; return c.contains('theme-dark') ? 'dark' : c.contains('theme-light') ? 'light' : 'auto' }
+    let theme = ''
     const draw = () => {
       const turnstile = (window as unknown as { turnstile?: Turnstile }).turnstile
-      if (turnstile && !widget) widget = turnstile.render(el, { sitekey: SITE_KEY, theme: 'auto', language: 'en' })
+      if (!turnstile || (widget && theme === shown())) return
+      if (widget) turnstile.remove(widget)
+      theme = shown()
+      widget = turnstile.render(el, { sitekey: SITE_KEY, theme, language: 'en' })
     }
+    const switched = new MutationObserver(draw)
+    switched.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
     let script = document.querySelector<HTMLScriptElement>('script[data-turnstile]')
     if (!script) {
       script = document.createElement('script')
@@ -30,6 +39,7 @@ function useTurnstile(box: React.RefObject<HTMLDivElement | null>) {
     if ((window as unknown as { turnstile?: Turnstile }).turnstile) draw()
     else script.addEventListener('load', draw)
     return () => {
+      switched.disconnect()
       script?.removeEventListener('load', draw)
       const turnstile = (window as unknown as { turnstile?: Turnstile }).turnstile
       if (widget) turnstile?.remove(widget)

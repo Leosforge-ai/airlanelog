@@ -110,7 +110,7 @@ test('spam and malformed requests are rejected', async () => {
 })
 
 test('failed Turnstile or wrong hostname sends nothing', async () => {
-  for (const verdict of [{ success: false }, { success: true, hostname: 'evil.example' }]) {
+  for (const verdict of [{ success: false }, { success: true, hostname: 'evil.example' }, { success: true }, { success: 'true', hostname: 'airlanelog.leosforge.xyz' }]) {
     const { response, calls } = await run(post({}), { verdict })
     assert.equal(location(response), '/contact/error?code=403')
     assert.equal(calls.length, 1)
