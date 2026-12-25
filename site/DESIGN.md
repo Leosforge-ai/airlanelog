@@ -6,7 +6,7 @@ Written 2026-12-25 on branch `design/visual-system`, identity swapped to the Leo
 
 | Kit file | In this site |
 |---|---|
-| `tokens.css` | `src/tokens.css`: the colours (light, dark, `data-project`) and the `@font-face` rules. `index.html` sets `<html data-project="airlanelog">`. One edit to the kit's file: its header comment contained a star-slash that ended the comment early, which Tailwind rejects. |
+| `tokens.css` | `src/tokens.css`: the colours (light, dark, `data-project`) and the `@font-face` rules. `index.html` sets `<html data-project="airlanelog">`. The file is the kit's, unchanged (the kit's header comment had a star-slash that broke Tailwind; fixed in the kit, leosforge-brand cddd25f, 2026-12-25). |
 | `tailwind-theme.css` | `src/tailwind-theme.css`, imported by `src/styles.css`: the Tailwind names (`bg-surface`, `text-ink-2`, `font-display` ...). `styles.css` keeps this site's own type scale, widths and radii. |
 | `fonts/*` | `public/fonts/`: Host Grotesk (headings, `--font-display`) and Atkinson Hyperlegible Next (text, `--font-sans`), WOFF2 and the two `OFL-*.txt` licences, credited in the footer. |
 | `airlanelog/svg/*lockup-{dark,light}.svg` | `public/brand/`, drawn by `src/components/Logo.tsx` (dark on the masthead, light and dark in the footer by theme). |

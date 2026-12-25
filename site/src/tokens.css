@@ -6,7 +6,7 @@
  * Pick the project with data-project="leosforge|sealanelog|airlanelog|faretakt|pairsorter" on <html> (default: leosforge).
  * --c-mark: the mark on the page. --c-mark-frame: the mark on the dark masthead (--c-frame). --c-accent-text: accent as text.
  * --c-sign / --c-sign-ink: a filled label or button in the accent, with its text colour.
- * Fonts: copy kit/fonts/FONT/FILE.woff2 to the site's /fonts/ and ship the OFL.txt files with them. (This copy fixes one thing in the kit file: its header comment contained a star-slash that ended the comment early.)
+ * Fonts: copy kit/fonts/FONT/FILE.woff2 to the site's /fonts/ and ship the OFL.txt files with them.
  */
 
 

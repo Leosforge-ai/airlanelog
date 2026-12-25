@@ -43,3 +43,10 @@ test('the masthead takes the dark lockup, the footer both, and the logo keeps th
   for (const height of [28, 24]) assert.ok(height >= 20, 'BRAND.md: a lockup is at least 20 px tall')
   for (const file of ['dark', 'light']) assert.match(text(join(SITE, 'public', 'brand', `airlanelog-lockup-${file}.svg`)), /aria-label="Airlanelog"/)
 })
+
+test('tokens.css has no comment that ends early (a star-slash inside a comment broke Tailwind once)', () => {
+  const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '')  // as CSS reads comments: each ends at the first star-slash
+  const left = strip(text(join(SITE, 'src', 'tokens.css')))
+  assert.ok(!left.includes('*/') && !left.includes('/*'), 'a comment ends early or never ends')
+  assert.ok(strip('/* fonts/*/*.woff2 */ a{}').includes('*/'), 'the check finds the old fault')
+})
