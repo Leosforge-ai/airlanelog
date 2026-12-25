@@ -332,8 +332,13 @@ def export_site_data(root: Path, out: Path, airports_csv: Path | None = None, ai
                     WHERE {col} = ? GROUP BY ALL HAVING count(*) FILTER (WHERE comp) >= ? ORDER BY n DESC, 1, 2, 3 LIMIT 40""", [code, rules["min_flights"]]).fetchall()
             mix = []
             if level == "ROUTE_OPERATOR":
-                mix = [{"type": t, "name": tnames.get(t), "flights": n} for t, n in db.execute(
-                    "SELECT doc8643_typecode, count(*) FROM sel WHERE operator_icao = ? GROUP BY 1 HAVING count(*) >= ? ORDER BY 2 DESC, 1 LIMIT 8", [code, rules["min_flights"]]).fetchall()]
+                # An airline by aircraft type across routes is a level of its own that the window does not suppress. Only the types whose legs here
+                # meet display rule A themselves (flights, days and aircraft), and no count: a count per type would let the remainder (a type flown
+                # by one aircraft, say) be computed back from the airline's total.
+                mix = [{"type": t, "name": tnames.get(t)} for (t,) in db.execute(
+                    """SELECT doc8643_typecode FROM sel WHERE operator_icao = ? AND doc8643_typecode IS NOT NULL GROUP BY 1
+                       HAVING count(*) >= ? AND count(DISTINCT dep_date) >= ? AND count(DISTINCT aircraft_sk) >= ? ORDER BY count(*) DESC, 1 LIMIT 8""",
+                    [code, rules["min_flights"], rules["min_days"], rules["min_aircraft"]]).fetchall()]
             body = {"schema": SCHEMA, "code": code, "name": labels.get(code), "flights": tot, "pct_not_comparable": _num(notc), "not_ranked_reason": reason,
                     "bands": bands, "fills": fills, "routes": [{"route_key": k, "origin": o, "dest": d, "flights": n, "g_per_pkm_median": _num(m)} for k, o, d, n, m in top], "type_mix": mix}
             if level == "ROUTE_TYPE":

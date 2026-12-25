@@ -83,7 +83,8 @@ export interface EntityFile {
   bands: Partial<Record<Band, BandFigures>>
   fills: Record<string, number>
   routes: { route_key: string; origin: string; dest: string; flights: number; g_per_pkm_median: number | null }[]
-  type_mix: { type: string; name: string | null; flights: number }[]
+  /** Types the airline flies on its shown routes, each meeting the display rule on its own; no counts (they would let a smaller group be computed back). */
+  type_mix: { type: string; name: string | null }[]
 }
 
 export interface RegionGate {

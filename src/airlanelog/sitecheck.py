@@ -1,0 +1,103 @@
+"""An independent check of exported site data against the Gold it came from (review of the route comparison site, 2026-12-25).
+
+``python -m airlanelog.sitecheck DATA_DIR SITE_DATA_DIR`` reads every JSON file of the site data and the leg marts of the window's runs (chosen by the release
+record chain, not by file time) and reports: identifier-like keys or values, any route, type or airline cell under display rule A, counts that differ from
+Gold, a remainder of a route minus its shown type or airline cells that can be computed back without meeting the rule, and airline type mixes that do
+not meet the rule or carry counts. It does not reuse the exporter's code paths, so it can catch the exporter's mistakes. Exit 1 when anything is found.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import duckdb
+
+from . import routewindow
+
+KEY = re.compile(r"icao24|regist|callsign|^flight$|flight_?(no|number)|^hex$|^tail|aircraft_sk|leg_key|ownop", re.IGNORECASE)
+HEX = re.compile(r"^[0-9a-f]{6}$")
+CALLSIGN = re.compile(r"^[A-Z]{3}[0-9]{1,4}[A-Z]{0,2}$")
+REGISTRATION = re.compile(r"^(N[0-9]{1,5}[A-Z]{0,2}|[A-Z]-[A-Z]{4}|[A-Z]{2}-[A-Z]{3})$")
+TYPE_CODES = {"CRJ2", "CRJ7", "CRJ9", "CRJX"}  # ICAO type designators that look like a callsign
+
+
+def _walk(value, path: str, name: str, out: list[str]) -> None:
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if KEY.search(str(k)):
+                out.append(f"{name}: identifier key {path}/{k}")
+            _walk(v, f"{path}/{k}", name, out)
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            _walk(v, f"{path}[{i}]", name, out)
+    elif isinstance(value, str) and value not in TYPE_CODES and (HEX.match(value) or CALLSIGN.match(value) or REGISTRATION.match(value)):
+        out.append(f"{name}: identifier-like value {path} = {value}")
+
+
+def check(root: Path, site: Path) -> list[str]:
+    root, site = Path(root), Path(site)
+    rules = routewindow.rules()
+    lim = (rules["min_flights"], rules["min_days"], rules["min_aircraft"])
+    problems: list[str] = []
+    for path in sorted(site.rglob("*.json")):
+        _walk(json.loads(path.read_text()), "", str(path.relative_to(site)), problems)
+    meta = json.loads((site / "meta.json").read_text())
+    files = []
+    for run in meta["window"]["runs"]:
+        release = routewindow.current_run(root, run["day"])
+        if release["run_id"] != run["run_id"]:
+            problems.append(f"{run['day']}: the site used run {run['run_id'][:8]}, the current release is {release['run_id'][:8]}")
+        files += [str(root / f["path"]) for f in release["files"] if f"/{routewindow.LEG_MART}/" in "/" + f["path"]]
+    db = duckdb.connect()
+    db.execute("CREATE TABLE legs AS SELECT * FROM read_parquet(?) WHERE origin_icao IS NOT NULL AND dest_icao IS NOT NULL", [files])
+
+    def stats(where: str, params) -> tuple:
+        return db.execute(f"SELECT count(*), count(DISTINCT dep_date), count(DISTINCT aircraft_sk) FROM legs WHERE {where}", list(params)).fetchone()
+
+    def ok(s) -> bool:
+        return s[0] >= lim[0] and s[1] >= lim[1] and s[2] >= lim[2]
+
+    for path in sorted((site / "routes").glob("*.json")):
+        route = json.loads(path.read_text())
+        for d in route["directions"]:
+            o, de, base = d["origin"], d["dest"], "origin_icao = ? AND dest_icao = ?"
+            s = stats(base, (o, de))
+            if (d["route"]["flights"], d["route"]["days"], d["route"]["aircraft"]) != s or not ok(s):
+                problems.append(f"{path.name} {o}-{de}: route {s} against the file, or under the rule")
+            for level, col, key in (("types", "doc8643_typecode", "type"), ("operators", "operator_icao", "operator")):
+                for c in d[level]:
+                    s = stats(f"{base} AND {col} = ?", (o, de, c[key]))
+                    if (c["flights"], c["days"], c["aircraft"]) != s or not ok(s):
+                        problems.append(f"{path.name} {o}-{de} {c[key]}: {s} against the file, or under the rule")
+                rem = stats(f"{base} AND ({col} IS NULL OR NOT list_contains(?, {col}))", (o, de, [c[key] for c in d[level]]))
+                if rem[0] and not ok(rem):
+                    problems.append(f"{path.name} {o}-{de} {level}: the route minus its shown cells {rem} can be computed back")
+    for path in sorted((site / "operators").glob("*.json")):
+        if path.name == "index.json":
+            continue
+        body = json.loads(path.read_text())
+        for t in body.get("type_mix", []):
+            if set(t) - {"type", "name"}:
+                problems.append(f"operators/{path.name}: the type mix carries {sorted(set(t) - {'type', 'name'})}")
+            if not ok(stats("operator_icao = ? AND doc8643_typecode = ?", (body["code"], t["type"]))):
+                problems.append(f"operators/{path.name}: type {t['type']} is under the rule on all its legs")
+    return problems
+
+
+def main(argv=None) -> int:
+    args = (argv if argv is not None else sys.argv[1:])
+    if len(args) != 2:
+        print("usage: python -m airlanelog.sitecheck DATA_DIR SITE_DATA_DIR", file=sys.stderr)
+        return 2
+    problems = check(Path(args[0]), Path(args[1]))
+    for p in problems[:50]:
+        print(p)
+    print(f"{len(problems)} problems")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

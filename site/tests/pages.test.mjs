@@ -93,7 +93,8 @@ test('a type that is not ranked says so on its own page; an airline page shows t
   const airline = textOf(render(h(EntityBody, { kind: 'airline', file: f.operator('DLH'), meta: f.meta })))
   assert.match(airline, /The aircraft it flies/)
   assert.match(airline, /Most of the difference between airlines is the aircraft they fly/)
-  assert.match(airline, /Airbus A320 : \d+ flights/)
+  assert.match(airline, /Airbus A320neo Airbus A320 Routes/)  // the types it flies, without counts (a count per type could be differenced)
+  assert.doesNotMatch(airline, /Airbus A320 : \d+ flights/)
 })
 
 test('the search box answers in words: a match, no match, and nothing for one letter', () => {

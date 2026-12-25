@@ -50,8 +50,8 @@ export function EntityBody({ kind, file, meta }: { kind: 'type' | 'airline'; fil
       {file.type_mix.length > 0 && (
         <>
           <h2>The aircraft it flies</h2>
-          <p>Most of the difference between airlines is the aircraft they fly: compare these types first.</p>
-          <ul>{file.type_mix.map((t) => <li key={t.type}>{link(typePath(t.type), t.name ?? t.type)}: {int(t.flights)} flights</li>)}</ul>
+          <p>Most of the difference between airlines is the aircraft they fly: compare these types first. The list names the types with enough flights on the routes shown here, most flights first; it gives no counts.</p>
+          <ul>{file.type_mix.map((t) => <li key={t.type}>{link(typePath(t.type), t.name ?? t.type)}</li>)}</ul>
         </>
       )}
       {file.routes.length > 0 && (

@@ -59,7 +59,12 @@ function Direction({ route, meta, index }: { route: RouteFile; meta: Meta; index
                 Well to wake, without non-CO2 effects. Worked out as {dec(h.g_per_pkm.median, 0)} g per passenger-km times the distance.
               </p>
             </>
-          ) : <p>Too few comparable, fully observed flights for a figure per passenger on this direction.</p>}
+          ) : (
+            <p>
+              No figure per passenger on this direction: {h.flights_compared} of its {h.flights} flights are comparable and fully observed, and a figure needs {meta.window.rules.min_flights} such flights
+              on {meta.window.rules.min_days} days by {meta.window.rules.min_aircraft} aircraft. The others were seen only in part, or their aircraft type could not be checked. {link('/coverage', 'Why')}
+            </p>
+          )}
           <Facts cell={h} />
         </div>
         <FilledIn cell={h} meta={meta} />

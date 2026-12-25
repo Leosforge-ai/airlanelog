@@ -225,3 +225,45 @@ def test_the_fixture_of_the_site_tests_is_what_the_exporter_writes(tmp_path):
 def test_the_size_of_the_data_stays_small_enough_for_a_static_host(lake, tmp_path):
     out, index = export(lake, tmp_path)
     assert index["files"] < 20000 and max(p.stat().st_size for p in out.rglob("*.json")) < 300_000 and hashlib and re
+
+
+def test_the_type_mix_of_an_airline_gives_no_counts_and_only_types_that_meet_the_rule(tmp_path, monkeypatch):
+    """An airline by aircraft type across routes is not a window cell. A type flown by one aircraft must not appear, and no count may let it be
+    computed back from the airline's total (review: LOT's E75L, 33 flights by one aircraft, was listed with its count)."""
+    import windowfixture
+
+    plain = windowfixture.day_legs
+
+    def one_airframe(day, run, i):  # DLH's A20N flown by a single aircraft
+        return [({**a, "aircraft_sk": 7}, b) if a["doc8643_typecode"] == "A20N" else (a, b) for a, b in plain(day, run, i)]
+
+    for name, legs in (("normal", plain), ("single", one_airframe)):
+        monkeypatch.setattr(windowfixture, "day_legs", legs)
+        root = windowfixture.build_root(tmp_path / name)
+        windowfixture.build_window(root)
+        (tmp_path / "airports.csv").write_text(AIRPORTS_CSV)
+        (tmp_path / "airlines.dat").write_text(AIRLINES_DAT)
+        out = tmp_path / f"out-{name}"
+        sitedata.export_site_data(root, out, tmp_path / "airports.csv", tmp_path / "airlines.dat")
+        mix = load(out, "operators/DLH.json")["type_mix"]
+        assert all(set(t) == {"type", "name"} for t in mix)
+        assert {t["type"] for t in mix} == ({"A320", "A20N"} if name == "normal" else {"A320"})
+
+
+def test_the_independent_site_check_passes_on_an_export_and_catches_a_leak(lake, tmp_path):
+    from airlanelog import sitecheck
+
+    out, _ = export(lake, tmp_path)
+    assert sitecheck.check(lake, out) == []
+    path = out / "operators" / "DLH.json"
+    body = json.loads(path.read_text())
+    body["type_mix"] = [{**t, "flights": 16} for t in body["type_mix"]] + [{"type": "B738", "name": "x"}]
+    body["callsign"] = "DLH123"
+    path.write_text(json.dumps(body))
+    route = out / "routes" / "EDDF-EGLL.json"
+    r = json.loads(route.read_text())
+    r["directions"][0]["route"]["flights"] += 1
+    route.write_text(json.dumps(r))
+    found = "\n".join(sitecheck.check(lake, out))
+    for needle in ("identifier key /callsign", "identifier-like value /callsign = DLH123", "type mix carries ['flights']", "type B738 is under the rule", "against the file"):
+        assert needle in found, needle
