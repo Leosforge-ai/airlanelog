@@ -133,3 +133,22 @@ def test_the_command_line_exits_1_for_a_failed_public_check_and_0_for_the_access
     monkeypatch.setattr(publiccheck, "fetch", lambda url: Response(200, {}, b""))
     assert cli.main(["check-access", "abc12345.airlanelog.pages.dev"]) == 0
     assert "WARNING airlanelog.pages.dev/ no longer asks for a sign-in" in capsys.readouterr().err
+
+
+# The script Cloudflare's bot detection appended to the HTML of airlanelog.leosforge.xyz on 2026-12-25 (the first real public check failed on it).
+CF_INJECTION = '<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement(\'script\');d.innerHTML="window.__CF$cv$params={r:\'a6f993e7ceb24256\',t:\'MTc5ODIxOTg2OQ==\'};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=\'\'}}var u=\'/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f993e7ceb24256\',a=document.createElement(\'script\');a.src=o?new URL(u,o).href:u;document.getElementsByTagName(\'head\')[0].appendChild(a);";b.getElementsByTagName(\'head\')[0].appendChild(d)}}if(document.body){var a=document.createElement(\'iframe\');a.height=1;a.width=1;a.style.position=\'absolute\';a.style.top=0;a.style.left=0;a.style.border=\'none\';a.style.visibility=\'hidden\';document.body.appendChild(a);if(\'loading\'!==document.readyState)c();else if(window.addEventListener)document.addEventListener(\'DOMContentLoaded\',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);\'loading\'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script>'
+
+
+def test_cloudflares_bot_detection_script_before_body_end_is_ignored_and_reported_anything_else_still_fails(dist):
+    page = '<html><body><script src="/assets/index-AbC123.js"></script></body></html>'
+    (dist / "index.html").write_text(page)
+    injected = page.replace("</body>", CF_INJECTION + "</body>").encode()
+    html = {p: Response(200, {k: [v] for k, v in HEADERS.items()}, injected) for p in ("/", "/impressum", "/datenschutz", "/route/EDDF-EGLL")}
+    result = run(dist, Site(dist, override=html))
+    assert result["ok"], result["problems"]
+    assert any("bot-detection script" in n for n in result["notes"])
+    # the same script anywhere else, another inline script, or a changed page is still a failure
+    for body in (page.replace("<body>", "<body>" + CF_INJECTION), page.replace("</body>", "<script>alert(1)</script></body>"), injected.decode().replace("index-AbC123", "index-Old999")):
+        bad = {p: Response(200, {k: [v] for k, v in HEADERS.items()}, body.encode()) for p in html}
+        assert not run(dist, Site(dist, override=bad), wait=0)["ok"]
+    assert publiccheck.strip_cloudflare_injection(injected) == (page.encode(), True)

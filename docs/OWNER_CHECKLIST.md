@@ -199,3 +199,9 @@ Run `make purge` by hand first and check the list. A published run needs no posi
 3. **Theme switch**: System / Light / Dark in the header on every screen size, remembered in localStorage under `airlanelog-theme` (nothing for System), applied by `public/theme-init.js` before the first paint, no cookie. The privacy notice names it in both languages (the legal basis I gave is § 25 Abs. 2 Nr. 2 TDDDG, a function the reader asks for: please have it confirmed).
 4. **Search engines**: the pages still say `noindex` and `robots.txt` says `Disallow: /`. The site is public but not findable by search. Say if that should change; it is one line each.
 5. **Texts**: "private preview" is gone from the home page and footer; the legal pages keep the note that they were drafted with AI support and are not reviewed.
+
+## Cloudflare bot-detection script on the public site (review, 2026-12-25)
+
+1. **Found on the first real public check**: the zone of leosforge.xyz appends a Cloudflare bot-detection script (`/cdn-cgi/challenge-platform/...`, `window.__CF$cv$params`, Bot Fight Mode or JavaScript detections) to every HTML answer of airlanelog.leosforge.xyz, just before `</body>`, with a new ray id each time. The site's CSP (`script-src 'self'`) blocks it, so it does nothing but leave a console error, and it made the byte comparison of the public check fail; the check rolled the deploy back as designed.
+2. **Change** (branch fix/public-check-cf-injection): the public check removes exactly that script in exactly that place before comparing an HTML page and reports it as a note; anything else still fails.
+3. **Your decision**: leave the zone setting (the script stays blocked by the CSP) or switch JavaScript detections off for this hostname in Cloudflare. No Cloudflare setting was changed in review.
