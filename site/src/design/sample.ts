@@ -15,7 +15,7 @@ export const SAMPLE: SampleData =
    "min_days": 3,
    "min_flights": 10
   },
-  "group_threshold_pct": 25.0
+  "group_threshold_pct": 15.0
  },
  "kinds": [
   {

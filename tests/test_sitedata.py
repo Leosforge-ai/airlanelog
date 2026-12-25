@@ -77,9 +77,26 @@ def test_the_groups_use_the_threshold_of_the_seed(lake, tmp_path):
     out, _ = export(lake, tmp_path)
     west = load(out, "routes/EDDF-EGLL.json")["directions"][1]  # one airline, one type: 125 g per passenger, the route median
     assert west["types"][0]["group"] == "same"
-    assert sitedata._group(80.0, 100.0, 25.0) == ("same", -20.0) and sitedata._group(74.9, 100.0, 25.0)[0] == "lower" and sitedata._group(125.1, 100.0, 25.0)[0] == "higher"
-    assert sitedata._group(None, 100.0, 25.0) == (None, None) and sitedata._group(90.0, None, 25.0) == (None, None)
-    assert routewindow.rules()["group_threshold_pct"] == 25.0
+    assert sitedata._group(None, 100.0, 15.0) == (None, None) and sitedata._group(90.0, None, 15.0) == (None, None)
+    assert routewindow.rules()["group_threshold_pct"] == 15.0
+    assert load(out, "meta.json")["window"]["group_threshold_pct"] == 15.0
+
+
+def test_a_type_14_15_and_16_percent_from_the_route_median_in_both_directions(lake, tmp_path):
+    t = float(routewindow.rules()["group_threshold_pct"])
+    assert t == 15.0
+    # below the median: 14% and exactly 15% are the same group (the rule is "more than"), 16% is clearly lower
+    assert sitedata._group(86.0, 100.0, t) == ("same", -14.0)
+    assert sitedata._group(85.0, 100.0, t) == ("same", -15.0)  # 85 / 100 - 1 is -0.15000000000000002 in floating point
+    assert sitedata._group(84.0, 100.0, t) == ("lower", -16.0)
+    # above the median
+    assert sitedata._group(114.0, 100.0, t) == ("same", 14.0)
+    assert sitedata._group(115.0, 100.0, t) == ("same", 15.0)
+    assert sitedata._group(116.0, 100.0, t) == ("higher", 16.0)
+    # other reference values, both sides, so the boundary does not depend on one float
+    for ref in (61.0, 97.3, 122.0, 678.0, 0.37):
+        assert sitedata._group(ref * 0.85, ref, t)[0] == "same" and sitedata._group(ref * 1.15, ref, t)[0] == "same"
+        assert sitedata._group(ref * 0.849, ref, t)[0] == "lower" and sitedata._group(ref * 1.151, ref, t)[0] == "higher"
 
 
 def test_a_transatlantic_route_shows_the_ocean_gap_share(lake, tmp_path):

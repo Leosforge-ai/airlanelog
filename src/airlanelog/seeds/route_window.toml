@@ -23,7 +23,8 @@ method_inputs = ["load_priors_sha256", "route_table_sha256"]
 # depends on the distance, so types and airlines are only compared inside a band. Upper limits of the short and the medium band.
 band_limits_km = [1500, 4000]
 # Groups on a route, never ranks: a type or an airline is "clearly lower" or "clearly higher" than the route's median per passenger when it differs by
-# more than this many percent, and "about the same" otherwise (plan section B: 25% between different types, measured components: model error and load).
-group_threshold_pct = 25.0
+# more than this many percent, and "about the same" otherwise. Owner decision 2026-12-25: 15% (it was 25% in the plan, section B). The model error between two
+# types is about 11%; at 15% the known 15% to 21% advantage of the A321neo and the 737 MAX shows. Exactly 15% is still "about the same".
+group_threshold_pct = 15.0
 # A type listed in the rankings needs at least this share of its flights comparable; below it the type is listed apart.
 type_comparable_min_share_pct = 50.0

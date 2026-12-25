@@ -187,7 +187,7 @@ def _group(value, reference, threshold: float) -> tuple[str | None, float | None
     """Lower, about the same or higher than the reference (the route's median per passenger), in percent difference. Never a rank."""
     if value is None or not reference:
         return None, None
-    diff = 100.0 * (value / reference - 1.0)
+    diff = round(100.0 * (value - reference) / reference, 9)  # rounded so that exactly the threshold is the same on both sides (85 / 100 - 1 is not -0.15)
     return ("lower" if diff < -threshold else "higher" if diff > threshold else "same"), round(diff, 1)
 
 

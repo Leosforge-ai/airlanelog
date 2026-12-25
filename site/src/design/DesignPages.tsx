@@ -102,7 +102,7 @@ export function DesignSystem() {
           <FilledInLabel rows={rows} extra={extra} universal={universalKinds(SAMPLE.kinds)} />
         </HeadlineFigure>
         <h3>Comparison block (compact)</h3>
-        <ComparisonBlock compact routeMedian={61} thresholdPct={25} unit="kg CO2e per passenger, one way (estimate)" unitShort="kg" label="Example"
+        <ComparisonBlock compact routeMedian={61} thresholdPct={15} unit="kg CO2e per passenger, one way (estimate)" unitShort="kg" label="Example"
           items={[
             { key: 'a', label: 'Boeing 737 MAX 8', flights: 11, days: 5, aircraft: 11, median: 45.8, p25: 45.3, p75: 46.4, bandPct: 18.3, group: 'lower', vsRoutePct: -25.1 },
             { key: 'b', label: 'Boeing 737-800', flights: 26, days: 6, aircraft: 19, median: 57.1, p25: 54.8, p75: 59.5, bandPct: 11, group: 'same', vsRoutePct: -6.4 },

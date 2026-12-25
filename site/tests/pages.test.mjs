@@ -8,7 +8,8 @@ import { OverviewBody } from '../src/pages/Overview.tsx'
 import { EntityBody } from '../src/pages/Entity.tsx'
 import { RouteSearch } from '../src/pages/Home.tsx'
 import { Sections } from '../src/pages/Coverage.tsx'
-import { fixture } from './helpers.mjs'
+import { join } from 'node:path'
+import { REPO, SITE, fixture, text } from './helpers.mjs'
 
 const f = fixture()
 const base = { status: 'ready', index: f.index, meta: f.meta, search: f.search }
@@ -33,7 +34,7 @@ test('on a route the aircraft types are the headline, grouped in words and symbo
   const html = render(h(RouteBody, { route: f.route('EDDF-EGLL'), meta: f.meta }))
   const text = textOf(html)
   assert.ok(text.indexOf('By aircraft type') < text.indexOf('By airline (operated by)'))
-  assert.match(text, /more than 25% away from the route median/)
+  assert.match(text, /more than 15% away from the route median/)
   assert.match(text, /These are groups, not a ranking/)
   assert.match(html, /<section class="cmp-group" aria-label="About the same"><h3[^>]*><svg[^>]*aria-hidden="true"[^>]*><circle[^>]*><\/circle><\/svg><span[^>]*>About the same<\/span>/, 'a group is a drawn symbol and words')
   assert.match(html, /aria-label="Clearly lower"><h3[^>]*><svg[^>]*><path d="M1\.5 3h11L7 12\.5z"/, 'lower is a triangle pointing down')
@@ -85,7 +86,7 @@ test('the type overview ranks only comparable types, lists the others apart with
   assert.match(ranked, /Airbus A320 \d+ g \(\d+–\d+\) per passenger-km/)
   assert.doesNotMatch(ranked, /A320neo/)
   assert.match(textOf(apart), /Airbus A320neo.*no airline report allows a check/)
-  assert.match(ranked, /Differences under 25% are within what the method can tell apart/)
+  assert.match(ranked, /Differences under 15% are within what the method can tell apart/)
 })
 
 test('a type that is not ranked says so on its own page; an airline page shows the types it flies', () => {
@@ -125,4 +126,14 @@ test('the coverage page says which regions are covered on which day, with words 
   assert.match(text, /No wind is modelled/)
   assert.match(text, /real routing over the ocean/)
   assert.match(text, /Held back: \d+ routes/)
+})
+
+test('the methodology page states the group threshold of the seed, and no other', () => {
+  const seed = text(join(REPO, 'src', 'airlanelog', 'seeds', 'route_window.toml'))
+  const t = /^group_threshold_pct\s*=\s*([\d.]+)/m.exec(seed)[1].replace(/\.0$/, '')
+  assert.equal(t, '15')
+  const page = text(join(SITE, 'src', 'pages', 'Methodology.tsx'))
+  assert.match(page, new RegExp(`more than ${t}% away is`))
+  assert.doesNotMatch(page, /more than 25% away/)
+  assert.equal(f.meta.window.group_threshold_pct, Number(t))
 })
