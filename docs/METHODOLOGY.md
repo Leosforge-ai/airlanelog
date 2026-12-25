@@ -492,6 +492,28 @@ term, whichever share is larger. Wind and the real routing over the ocean are no
 **marked not comparable** (`NOT_COMPARABLE`, kept out of comparisons and rankings, still in the totals). Why 80%: less than a fifth of the track was received, the spread begins to grow, and it is a limit that touches 3.6% of the legs and not the typical flight. Grade D was not used: D means no fuel estimate or an unsettled mass, which is not the case. The 80% is a judgement and lives in the seed (`[ocean_gap]`).
 
 
+
+### Routes over several days (feat/route-window, 2026-12-25)
+
+One day is thin: no airline on a route has more than 15 flights on 18 December, and one day is one weather pattern and one weekday. The leg mart `mart_leg_route_current` (one row per published leg) and the window step `airlanelog route-window` combine published days.
+**Which days and runs.** A window is N consecutive days ending at D. Each day is taken from the one run that no other release record of that day supersedes; a day with no record, with two current records, or published before the leg mart existed, makes the window refuse with the day and run ids named. A restated day counts once, with the run that supersedes the other.
+**Same method.** The runs must agree in the digests of the method seeds (fuel models and their uncertainty, load sources and uncertainty, intensity rules, regions, route inference, types and body classes, ISO 14083 constants; the display rule file is not part of it), in the load priors file and route table, and in the code version, all read from the audit bundles. Otherwise the window is refused and the first differences are named:
+the figures of a calibrated and an uncalibrated run, or of two load rules, are never averaged together.
+**Cells.** A route (the airport pair as ICAO codes, direction kept, plus a direction-free key), a route by aircraft type, a route by operator. Per cell: flights, days, distinct aircraft (a count, never a list), the total well-to-wake CO2e of every flight, and from the **comparable, fully observed** flights the median and the middle half of CO2e per flight, of g per passenger-km and of g per tonne-km, the median method band (the leg-level relative uncertainty, which does not shrink with more flights because it is mostly shared), the share of each fill kind, the share of partial legs and of not comparable legs.
+Not comparable types and legs (`NOT_COMPARABLE`) stay in every count and total and out of every comparison column; partial legs stay in the totals and out of the medians.
+**Display rule A** (`seeds/route_window.toml`): a cell is shown with at least **10 flights on 3 days by 2 different aircraft**. Cells under it are not in the file the site reads; the manifest counts them per level and per reason. The comparison columns of a shown cell are empty unless its comparable fully observed flights alone also meet the rule.
+**Measured on the published days** (scratch, the leg mart built from the five workspaces, 130,957 legs of the open regions of which 116,889 have a route; the numbers show the rule, not the figures, because those runs predate the corrections):
+
+| Window | Routes shown | Route by type | Route by operator | Suppressed routes / by type / by operator | Routes with 2 or more operators / 2 or more types |
+| --- | ---: | ---: | ---: | --- | --- |
+| 3 days (20 to 22 Dec) | 2,156 | 1,007 | 1,700 | 11,661 / 25,234 / 16,975 | 195 / 110 |
+| 5 days (18 to 22 Dec) | 3,580 | 2,415 | 3,422 | 12,046 / 29,191 / 17,874 | 451 / 368 |
+
+The 5-day routes shown carry 77,114 of the 116,889 flights with a route (66%). A cell counts as suppressed for each rule it fails, so the three reasons do not add up to the cells.
+**No identifiers.** The leg mart has no icao24, registration or callsign; it has `aircraft_sk` (an independent surrogate) only so that a window can count distinct aircraft; the window mart has no such column. `verify_gold` refuses an identifier-named column in any Gold view and `verify_window` refuses one in the window mart, a cell under the rule, comparison columns without enough comparable flights, and a day with two runs.
+**Limits.** Operator is the ICAO designator the callsign prefix names, which can differ from the airline that sells the seat. The display rule cannot tell how many days a cell flies in reality, only how often it was seen in the window. Medians of per-passenger figures rest on loads that are priors (the fill kind shares are in every cell).
+
+
 ## Load priors (M8a)
 
 Allocation needs passengers and cargo per leg and no operator publishes them per flight, so they are priors resolved in layers from open statistics

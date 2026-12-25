@@ -113,3 +113,9 @@ is not used when it is **thin** (fewer than 50 departures, for the passenger loa
 the number of published flights affected and the count by reason) and in the audit bundle. A low load factor from a cell with 200 or more departures is kept: it is real service, such as essential air service or a positioning programme,
 and averaging it away would hide it. This rule does not remove those flights: only a different, broader, average takes the place of the cell.
 `intensity_pkm_rel_uncertainty_pct` and `intensity_tkm_rel_uncertainty_pct` add the load layer's measured error to the fuel band (independence assumed).
+
+## Route windows
+
+A route cell combines several published days (`airlanelog route-window`). It is shown only with at least 10 flights on 3 days by 2 different aircraft; smaller cells are suppressed and counted. Each day comes from one approved run, and a window is refused when its runs were built with different methods. Totals use every flight of the cell; medians and spreads use only flights that are comparable (`NOT_COMPARABLE` types and flights are left out) and fully observed (partial flights are left out), and are empty when those flights alone do not meet the rule.
+Every cell carries the share of each fill kind, the share of partial and not comparable flights, and the median method band, which does not shrink with the number of flights. Per-passenger and per-tonne figures are modelled from load priors. Airline codes are the ICAO designators of the callsign prefix, not necessarily the airline that sold the seat. Counts of distinct aircraft never list the aircraft.
+

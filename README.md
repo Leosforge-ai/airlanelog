@@ -140,6 +140,7 @@ src/airlanelog/
   disclosure.py, uncertainty.py   Filled-in value registry, Gold flag check, fuel uncertainty band
   publish.py, retention.py    Approval, Gold and static export, audit bundle, purge
   sitedata.py                 Static data of the public site from the published releases (`airlanelog site-data`)
+  routewindow.py              Route cells over several published days with the display rule (`airlanelog route-window`)
   footprint.py                Measurement harness for Silver position storage variants
   reference/                  OurAirports, OpenFlights, DESNZ, GLEC, ISO 14083, routes and load file loaders
   seeds/                      Reviewed lists, factors and rules as TOML (hash-recorded per run)

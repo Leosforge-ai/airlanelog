@@ -11,6 +11,7 @@ The texts are meant to be rendered by a site next to the values they qualify.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 
 from .errors import SafeError
@@ -385,6 +386,10 @@ _FUEL_DERIVED = (
 _LOAD_DERIVED = ("pax_kg", "belly_kg", "freight_tkm", "pax_km", "pax_carried", "cargo_kg")
 
 
+# No Gold column may name an aircraft, a registration or a callsign. aircraft_sk and leg_key are independent surrogates and are allowed.
+_IDENTIFIER = re.compile(r"icao24|regist|callsign|ownop|^hex$|^desc$|^tail", re.IGNORECASE)
+
+
 def verify_gold(db) -> list[str]:
     """Every Gold view that shows a filled-in or derived value must also show its flag."""
     problems = []
@@ -396,6 +401,7 @@ def verify_gold(db) -> list[str]:
     ]
     for view in views:
         cols = {r[0] for r in db.execute(f"DESCRIBE gold.{view}").fetchall()}
+        problems.extend(f"gold.{view}: identifier column {c}" for c in sorted(cols) if _IDENTIFIER.search(c))
         leg_level = "leg_key" in cols
         pct = {f"pct_fill_{c.lower()}" for c in CODES}
 

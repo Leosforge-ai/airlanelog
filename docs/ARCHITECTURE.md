@@ -233,7 +233,7 @@ and separate non-normative rows for DESNZ and any comparator. Allocation
 adds `fuel_model_class`, `load_basis`, `load_prior_ref`, `cargo_kg`,
 `distance_km`, `pax_km` and modelled intensities. `dim_allocation_load_prior`
 holds reviewed priors. Gold gains `mart_leg_flags_current`, three daily
-aggregates by operator, route and type, and `mart_run_coverage`. Each
+aggregates by operator, route and type, `mart_run_coverage` and the leg mart `mart_leg_route_current` for routes over several days (one row per published leg; route as ICAO airport pair with direction and a direction-free key, type, operator designator, comparable flag, fill kinds, grade; no icao24, registration or callsign). Each
 carries the shares of fuel classes, assumed loads and unverified factors,
 and none carries an aircraft key beyond the existing leg views.
 
@@ -382,3 +382,6 @@ winning layer of each measure (passenger load factor, seats, belly cargo, freigh
 `dim_allocation_load_prior` stays as layer 0 for reviewed or observed priors. Allocation rows, Gold flag views and the disclosure blocks carry `load_grain`, `load_source`,
 `load_ref_period` and `load_sample_departures`; legs on a class, national or DESNZ default are `DEFAULT_LOAD`, legs on OpenAP's seat maximum are `ASSUMED_SEATS`. The Gold sidecars and static files
 list the sources used (BTS, Eurostat, Statistics Canada) with their credit text. Gate 3 passes when every leg has a prior at some layer.
+
+**Route window (`routewindow.py`, `airlanelog route-window --end D --days N`).** Reads `mart_leg_route_current` of N consecutive published days and writes `gold/mart_route_window/end=D/window=N/mart_route_window.parquet` and `manifest.json` (never changed once written). Each day comes from exactly one run: the release record no other record of that day supersedes; no record, or more than one, is refused with the day and run ids named, and so is a day published without the leg mart. All runs must have the same method: the digests of the method seeds (`seeds/route_window.toml`), the load priors file, the route table and the code version in their audit bundles; a difference refuses the window and names the seed or input. Cells are a route (direction kept, a direction-free `route_key`), a route by aircraft type and a route by operator. Per cell: flights, days, distinct aircraft (counted, never listed), total CO2e of every flight, and, from the comparable fully observed flights only, the median and quartiles of CO2e per flight and of g per passenger-km and per tonne-km, the median method band, the share of each fill kind, the share of partial and of not comparable flights. The display rule (at least 10 flights, 3 days and 2 aircraft, `seeds/route_window.toml`) suppresses a cell from the file and counts it in the manifest by level and by reason; comparison columns are empty unless the comparable flights alone meet it. `verify_window` refuses a file with an identifier column, a cell under the rule or a day with two runs, and `verify_gold` refuses an identifier column in any Gold view.
+

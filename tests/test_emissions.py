@@ -1552,3 +1552,49 @@ def test_the_ocean_gap_share_is_a_filled_in_value_that_widens_the_uncertainty(db
         "legs": 3, "legs_with_gap": 2, "median_share_pct": 50.0, "p95_share_pct": pytest.approx(86.0), "not_comparable_over_pct": 80.0, "legs_not_comparable": 1}
     assert {k["code"]: k["legs"] for k in block["kinds"]}["OCEAN_GAP"] == 2
     assert disclosure.verify_gold(db) == []
+
+
+# --- R1: the leg mart for routes over several days ----------------------------------------------------------------------------------------------
+
+
+def test_the_leg_route_mart_has_one_row_per_published_leg_with_route_type_operator_and_the_comparable_flag(db, world, tmp_path):
+    from airlanelog import disclosure, publish
+
+    run, build = world
+    east = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, origin=1, dest=3)  # XXAA to XXCC
+    west = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, origin=3, dest=1)
+    unsure = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, origin=1, dest=3)
+    unknown = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, origin=-1, dest=3)
+    for key in (east, west, unsure, unknown):
+        stitch(db, build, key, "EU", "EU")
+    for _ in range(30):  # enough known airports for gate 2 to leave the one unknown leg alone
+        stitch(db, build, leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, origin=2, dest=3), "EU", "EU")
+    db.execute("UPDATE silver_star.fact_leg_fuel_estimate SET fuel_comparable = FALSE, fuel_model_unc_pct = 30.0 WHERE leg_key = ?", [unsure])
+    emissions.calculate(db, run, PRIMARY, DESNZ)
+    run_qa(db, run)
+    publish.approve(db, run, "TICKET-1")
+    got = {r[0]: r[1:] for r in db.execute(
+        "SELECT leg_key, origin_icao, dest_icao, route_key, doc8643_typecode, operator_icao, comparable, fuel_track_coverage, fill_kinds FROM gold.mart_leg_route_current"
+    ).fetchall()}
+    assert {east, west, unsure, unknown} <= set(got) and len(got) == 34  # one row per published leg, none dropped
+    assert got[east][:5] == ("XXAA", "XXCC", "XXAA-XXCC", "PAX1", "TST") and got[west][:3] == ("XXCC", "XXAA", "XXAA-XXCC")  # direction kept, one key for both
+    assert got[east][5] is True and got[unsure][5] is False and "NOT_COMPARABLE" in got[unsure][7]  # flagged, never dropped
+    assert got[unknown][0] is None and got[unknown][2] is None  # an unknown airport has no route
+    assert got[unknown][1] == "XXCC"
+    cols = {r[0] for r in db.execute("DESCRIBE gold.mart_leg_route_current").fetchall()}
+    assert not [c for c in cols if disclosure._IDENTIFIER.search(c)] and {"aircraft_sk", "leg_key"} <= cols
+    assert disclosure.verify_gold(db) == []
+    assert "mart_leg_route_current" in publish.GOLD_VIEWS
+    assert db.execute("SELECT count(*) FROM gold.mart_leg_route_current").fetchone() == (34,)
+
+
+def test_verify_gold_refuses_a_gold_view_with_an_identifier_column(db, world, tmp_path):
+    from airlanelog import disclosure, publish
+
+    run, _build, _keys = fleet(db, world, 20)
+    run_qa(db, run)
+    publish.approve(db, run, "TICKET-1")
+    assert disclosure.verify_gold(db) == []
+    db.execute("CREATE VIEW gold.mart_leak AS SELECT leg_key, calc_run_id, 'XYZ123' AS registration, 'abc123' AS icao24 FROM silver_star.v_publishable WHERE is_default_rule")
+    problems = " ".join(disclosure.verify_gold(db))
+    assert "mart_leak: identifier column registration" in problems and "mart_leak: identifier column icao24" in problems
