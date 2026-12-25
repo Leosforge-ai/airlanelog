@@ -60,7 +60,8 @@ SELECT leg_key,$run AS calc_run_id,strftime($date,'%Y%m%d')::INT AS dep_date_sk,
        coalesce(s.trip_p10+s.taxi_kg,(w.fuel_kg_low-w.taxi_lto_fuel_kg)*coalesce(fc.scale,1.0)+w.taxi_lto_fuel_kg*IF(fc.sibling_model IS NULL,1.0,coalesce(fc.scale,1.0))) AS fuel_kg_low,
        coalesce(s.trip_p50+s.taxi_kg,(w.fuel_kg_mid-w.taxi_lto_fuel_kg)*coalesce(fc.scale,1.0)+w.taxi_lto_fuel_kg*IF(fc.sibling_model IS NULL,1.0,coalesce(fc.scale,1.0))) AS fuel_kg_mid,
        coalesce(s.trip_p90+s.taxi_kg,(w.fuel_kg_high-w.taxi_lto_fuel_kg)*coalesce(fc.scale,1.0)+w.taxi_lto_fuel_kg*IF(fc.sibling_model IS NULL,1.0,coalesce(fc.scale,1.0))) AS fuel_kg_high,
-       IF(w.fuel_model_code='OPENAP' AND fc.scale<>1.0,fc.scale,NULL) AS fuel_scale,
+       -- A cruise scale was applied in the worker (cruise and descent fuel flow, never climb or taxi); fc.scale above is 1.0 for such a type.
+       IF(w.fuel_model_code='OPENAP' AND (fc.scale<>1.0 OR fc.cruise_scale IS NOT NULL),coalesce(fc.cruise_scale,fc.scale),NULL) AS fuel_scale,
        IF(fc.doc8643_typecode IS NULL,NULL,fc.comparable) AS fuel_comparable,
        fc.unc_pct AS fuel_model_unc_pct,
        mass0_converged,is_payload_capped,gap_interpolated_pct,bad_point_pct,tas_source

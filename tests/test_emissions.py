@@ -1443,7 +1443,7 @@ def test_a_scaled_type_and_a_not_comparable_type_are_flagged_widened_and_listed(
     unsure = leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0)
     for key in (plain, scaled, unsure):
         stitch(db, build, key, "EU", "EU")
-    db.execute("INSERT INTO silver_star.dim_fuel_calibration VALUES ('PAX1', 0.68, TRUE, 8.0, NULL, 'test evidence')")
+    db.execute("INSERT INTO silver_star.dim_fuel_calibration VALUES ('PAX1', 1.0, TRUE, 8.0, NULL, 'test evidence', 0.68)")
     db.execute("UPDATE silver_star.fact_leg_fuel_estimate SET fuel_scale = 0.68, fuel_comparable = TRUE, fuel_model_unc_pct = 8.0 WHERE leg_key = ?", [scaled])
     db.execute("UPDATE silver_star.fact_leg_fuel_estimate SET fuel_comparable = FALSE, fuel_model_unc_pct = 30.0 WHERE leg_key = ?", [unsure])
     emissions.calculate(db, run, PRIMARY, DESNZ)

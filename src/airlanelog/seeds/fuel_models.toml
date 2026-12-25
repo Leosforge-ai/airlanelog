@@ -1,9 +1,14 @@
-# Type-level corrections of the OpenAP fuel model, from a comparison with US Form 41 fuel statistics (R0b, 2026-12-24).
-# Measured in docs/METHODOLOGY.md ("Fuel model against published fuel statistics"). A correction is a SCALE on the airborne fuel
-# of the type (trip and the airborne part of low, mid and high; the taxi fuel, ICAO idle fuel flow, only on a sibling model) and, where a type's own OpenAP model is the problem, a SIBLING model that replaces it.
+# Type-level corrections of the OpenAP fuel model, from a comparison with US Form 41 fuel statistics (R0b, 2026-12-24; cruise-only scaling 2026-12-25).
+# Measured in docs/METHODOLOGY.md ("Fuel model against published fuel statistics", "Cruise-only scaling"). A correction is one of two things.
+# `cruise_scale` (a type on its own OpenAP model): multiplies the fuel flow of every part of the flight that is not a climb (cruise, level stretches and
+# descent) inside the solver, so the mass iteration sees it; climb and taxi are left alone. Where it is applied is the evidence of OpenAP itself: its fitted
+# widebody curves (A332, A333) agree with the generic curve at climb thrust (ratio 0.94 to 1.02 from 60% of maximum thrust) and the generic curve is 31% to 38%
+# too high at cruise thrust (25%) and 60% to 70% too high at descent thrust (4% to 10%).
+# `scale` (a type on a SIBLING model, whose own fitted curve is right): the cited neo to ceo ratio on the whole airborne flight and its taxi fuel.
+# Both factors come from US carriers' reports and are assumed to hold for other carriers.
 # Nothing here is tuned until a figure looks right: every number is a documented ratio against the yardstick below, and every type that
 # could not be validated or corrected is flagged not comparable (kept out of comparisons and rankings, still in the totals, wider uncertainty).
-version = "r0b-1"
+version = "r0b-2"
 
 # Yardstick. U.S. DOT, Bureau of Transportation Statistics, Form 41 Schedule P-5.2 (large certificated carriers, TranStats table FMK,
 # https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FMK) and Schedule P-5.1 (large and medium regional carriers, table FMJ,
@@ -18,9 +23,9 @@ source = "BTS Form 41 Schedule P-5.2 and P-5.1, TranStats tables FMK and FMJ, 20
 window = "2025Q4-2026Q3"
 fuel_density_lb_per_gal = 6.7
 # Reference types: their OpenAP models have their own fitted fuel-flow curve and drag polar and were found within +-8% of the
-# yardstick, carrier by carrier (A321 0.92 to 0.95, A319 1.02 to 1.08, A320 0.94 to 1.05, B737 0.98 to 1.07, B738 0.99 to 1.03, B739 0.98 to 1.01), after the common share of non-flight fuel (median BTS / model over the reference types of eight carriers).
+# yardstick, carrier by carrier (A321 0.92 to 0.95, A319 1.02 to 1.08, A320 0.94 to 1.05, B737 0.98 to 1.07, B738 0.99 to 1.03, B739 0.98 to 1.01), after the common share of non-flight fuel (median BTS / model over the reference types of eight carriers, 0.92 to 1.14; airborne fuel of the model, the BTS figure includes the ground fuel).
 reference_types = ["A319", "A320", "A321", "B737", "B738", "B739"]
-reference_ratio = 1.07
+reference_ratio = 1.10
 # A type is only judged when two or more carriers fly it; a single carrier cannot separate type from carrier. Tolerance of the test per type, percent.
 test_tolerance_pct = 12.0
 
@@ -59,45 +64,45 @@ evidence = "no yardstick; ratio borrowed from A21N"
 # The same generic curve scaled by the take-off fuel flow overstates large old engines. Two or more carriers, factors agree within +-15 percent.
 [[type]]
 code = "B772"
-scale = 0.68
+cruise_scale = 0.67
 comparable = true
 unc_pct = 8.0
-evidence = "B772 536,330 h, 3 carriers (AAL, GTI, UAL); model before the correction 1.46 times the yardstick (relative bias 0.68, carriers 0.64 to 0.71, leave-one-out 0.039)"
+evidence = "B772 536,330 h reported, AAL and UAL with legs in the five days (GTI reports it too); the whole-flight factor was 0.67 and the cruise-only factor is 0.67 (long stages are nearly all cruise); the two carriers agree with the yardstick at that factor within 0.94 to 1.04, leave-one-carrier-out 0.06"
 
 [[type]]
 code = "B77W"
-scale = 0.72
+cruise_scale = 0.71
 comparable = true
 unc_pct = 8.0
-evidence = "B77W 183,470 h, 2 carriers (AAL, UAL); relative bias 0.72, carriers 0.68 to 0.77, leave-one-out 0.048"
+evidence = "B77W 183,470 h, AAL and UAL; whole-flight 0.71, cruise-only 0.71; carriers 0.95 and 1.07 against the yardstick at that factor, leave-one-carrier-out 0.07"
 
 [[type]]
 code = "B77L"
-scale = 0.72
+cruise_scale = 0.71
 comparable = false
 unc_pct = 15.0
-evidence = "uses the B77W model; the B77W ratio is applied. Freighter carriers FDX and CKS (no reference types of their own, judged against the median reference ratio of the passenger carriers) give 0.63 and 0.67: the 0.72 may leave the 777F up to about 12% high"
+evidence = "uses the B77W model; the B77W cruise-only factor is applied. Freighter carriers FDX and CKS (no reference types of their own, judged against the median reference ratio of the passenger carriers) give 0.63 and 0.67: the 0.72 may leave the 777F up to about 12% high"
 
 [[type]]
 code = "B752"
-scale = 0.80
+cruise_scale = 0.77
 comparable = true
 unc_pct = 8.0
-evidence = "B752 346,490 h, 2 carriers (DAL, UAL); relative bias 0.80, carriers 0.78 to 0.84, leave-one-out 0.036"
+evidence = "B752 346,490 h, DAL and UAL; whole-flight 0.80, cruise-only 0.77 (their stages are shorter, so the climb is a larger part of the fuel); carriers 0.96 and 1.06 at that factor, leave-one-carrier-out 0.06"
 
 [[type]]
 code = "B763"
-scale = 0.85
+cruise_scale = 0.83
 comparable = true
 unc_pct = 9.0
-evidence = "B763 312,470 h, 3 carriers (DAL, GTI, UAL); relative bias 0.85, carriers 0.78 to 0.90, leave-one-out 0.042"
+evidence = "B763 312,470 h, DAL, GTI and UAL; whole-flight 0.84, cruise-only 0.83; carriers 0.95, 0.90 and 1.06 at that factor, leave-one-carrier-out 0.05"
 
 [[type]]
 code = "B789"
-scale = 0.84
+cruise_scale = 0.83
 comparable = true
 unc_pct = 11.0
-evidence = "B789 418,720 h, 3 carriers (AAL, ASA, UAL); relative bias 0.84, carriers 0.76 to 0.88, leave-one-out 0.073"
+evidence = "B789 418,720 h, AAL, ASA and UAL; whole-flight 0.83, cruise-only 0.83; carriers 0.90, 0.99 and 1.05 at that factor, leave-one-carrier-out 0.09"
 
 # --- Types that could not be validated or corrected soundly: not comparable, no scaling, wider uncertainty -----------------------------------------
 # One carrier only (type cannot be told from carrier), or the model is another aircraft's.

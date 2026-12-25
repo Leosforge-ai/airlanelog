@@ -405,7 +405,7 @@ Where the model is **good** (within 8%): the 737NG and MAX families, A319, A320 
 Types with no US figures at all (E145, E170, A20N, B77L, AT7x, A388 ...) are unchecked.
 
 **What was corrected, and on what evidence** (`seeds/fuel_models.toml`, `silver_star.dim_fuel_calibration`, `fact_leg_fuel_estimate.fuel_scale`): the A321neo runs on the A321 model times **0.84** (same-carrier A21N against A321 fuel per hour: American 0.845, Delta 0.818, JetBlue 0.862; the model with this ratio is within 6% of
-the yardstick at the type's median stage); the B772, B77W, B752, B763 and B789 are multiplied by 0.68, 0.72, 0.80, 0.85 and 0.84 (two or three airlines each whose factors agree within 15%, leave-one-carrier-out 0.04 to 0.07). Each is tested against its yardstick (`tests/test_fuel_models.py`: the corrected model within 12% on a standard flight of the type's median length, and the unscaled model outside it).
+the yardstick at the type's median stage); the B772, B77W, B752, B763 and B789 were multiplied by 0.68, 0.72, 0.80, 0.85 and 0.84 on the whole airborne flight (two or three airlines each whose factors agree within 15%, leave-one-carrier-out 0.04 to 0.07); **this was replaced by cruise-only factors, see "Cruise-only scaling" below**. Each is tested against its yardstick (`tests/test_fuel_models.py`: the corrected model within 12% on a standard flight of the type's median length, and the unscaled model outside it).
 The airborne fuel of every flight of a corrected type is scaled alike (trip and the airborne part of low, mid and high, so the load interpolation stays valid); the taxi fuel, the engine's ICAO idle flow times the taxi time, is scaled only on a sibling model (review fix); the leg carries `FUEL_CALIBRATED`, the spread between airlines (8% to 12%) is added to its uncertainty as an independent error.
 **Not corrected, marked `NOT_COMPARABLE`:** the A320neo and A319neo (same flaw, same A21N ratio borrowed but not validated on them: the fleet check of F9 confirms the direction), the A359, A333, CRJ9 and CRJ2 (one airline with legs each), the B744 and B748 (freighter airlines only, none with a reference type), the B77L (the B77W ratio applied; freighter airlines FDX and CKS put it at 0.63 to 0.67), and the types that run on another aircraft's model (turboprops AT72, AT75 and AT76 on an E145 jet,
 MD11 on a B773, SU95 on an E170, A306, A310, B762, B733, B735, E290 on an E190). They stay in every total with an uncertainty of 15% to 50%, and the flag keeps them out of comparisons and rankings. No factor was tuned until a figure looked right: every factor is a measured ratio, and a type without a sound basis is flagged instead.
@@ -415,7 +415,44 @@ A320neo against A320 **-43.3% to -18.1%** (214 routes), A321neo against A321 **-
 For the published open regions (Europe, North America, Oceania) the well-to-wake of OpenAP legs changes by only **+0.1%** over the five days (-0.7% to +0.7% per day), because the neo increase and the widebody decrease cancel there; by type and route the changes are large. The published Gold for types and routes with these types is therefore wrong by 15% to 47%, and the five days should be restated (owner decision).
 
 **Limits.** The yardstick is US fleet fuel per airborne hour, with each airline's own stage lengths, loads and non-flight fuel; the factors are relative to the reference types and assume the non-flight share is the same for all types of a carrier (carrier reference ratios 0.90 to 1.11). Non-US airlines are assumed to follow. The B772 evidence includes a cargo airline (GTI).
-A single factor per type hides its dependence on stage length (the checks use each type's median stage). The 5-day model sample is one week of December, the yardstick a year. A real validation needs fuel burned of known flights.
+A single whole-flight factor per type hid its dependence on stage length; the cruise-only scaling below removes most of it. The 5-day model sample is one week of December, the yardstick a year. A real validation needs fuel burned of known flights.
+
+### Cruise-only scaling (fix/cruise-only-calibration, 2026-12-25)
+
+**Why.** The review of R0b found that one factor on the whole flight over-corrects short widebody flights: OpenAP's generic fuel-flow curve is wrong where the thrust is low, not at take-off and in the climb.
+**Where the curve is wrong (OpenAP only, independent of the yardstick).** For the types that have both a fitted curve and the generic one (the engine's take-off fuel flow times the generic shape), the ratio generic / fitted at a thrust fraction x of the engine's maximum
+is, for the widebodies A332 and A333: 1.01 to 1.02 (A332) and 0.94 to 1.02 (A333) at x = 0.6 to 1.0 (climb and take-off), 1.13 to 1.19 at 0.4, 1.24 to 1.31 at 0.3, **1.31 to 1.38 at 0.25 (cruise)**, 1.40 to 1.46 at 0.2, 1.49 to 1.54 at 0.15, **1.60 to 1.74 at 0.04 to 0.10 (descent, idle)**. For the narrowbodies it
+differs by type (0.75 to 1.39 below x = 0.3) and has no common sign, which is why they are not corrected. So the correction belongs to **cruise and descent**; the climb is left alone. Taxi (the ICAO idle fuel flow) is unscaled as before.
+**How it works.** In the fuel worker every interval whose vertical speed is not above 300 ft/min (cruise, level stretches, descent) has its fuel flow multiplied by the type's `cruise_scale` (`seeds/fuel_models.toml`), inside the mass iteration, so low, mid and high and the load interpolation stay consistent; climb and taxi are not touched.
+A sibling-model type (the A320 family neos) keeps its whole-flight ratio: its base model is a fitted curve that is right in every phase, and the neo advantage is a property of the whole engine.
+**Re-derivation against the same yardstick** (BTS Form 41 P-5.1 and P-5.2, fuel per airborne hour, 2025 Q4 to 2026 Q3, redownloaded; carriers relative to their reference types as before, airborne fuel of the model, reference ratio median 1.10, 0.92 to 1.14): for each type the factor is found by bisection so that the hours-weighted
+agreement with the yardstick equals the whole-flight one, with each carrier's real stage lengths and the real solver's response to a cruise scale at each stage (standard flight, 11 stage lengths, 6 scales).
+
+| Type | Whole-flight factor (R0b) | Cruise-only factor | Carriers against the yardstick at the new factor | Leave-one-carrier-out |
+| --- | ---: | ---: | --- | ---: |
+| B772 | 0.67 (seed 0.68) | **0.67** | AAL 0.94, UAL 1.04 | 0.06 |
+| B77W | 0.71 (0.72) | **0.71** | AAL 0.95, UAL 1.07 | 0.07 |
+| B752 | 0.80 | **0.77** | DAL 0.96, UAL 1.06 | 0.06 |
+| B763 | 0.84 (0.85) | **0.83** | DAL 0.95, GTI 0.90, UAL 1.06 | 0.05 |
+| B789 | 0.83 (0.84) | **0.83** | AAL 0.90, ASA 0.99, UAL 1.05 | 0.09 |
+| B77L | borrows B77W | **0.71** | not fitted: held-out FDX and CKS 1.00 | |
+
+**Effect by stage length (effective multiplier on the airborne fuel against the unscaled model, standard flight, production solver).** The whole-flight factor is the same at every stage; the cruise-only factor is closer to 1 on a short flight.
+
+| Type | whole flight | 800 km, cruise-only | 2,500 km | 7,000 km |
+| --- | ---: | ---: | ---: | ---: |
+| B772 | 0.67 | 0.76 | 0.71 | 0.67 |
+| B77W | 0.71 | 0.80 | 0.75 | 0.71 |
+| B752 | 0.80 | 0.84 | 0.80 | 0.76 |
+| B763 | 0.84 | 0.88 | 0.85 | 0.83 |
+| B789 | 0.83 | 0.88 | 0.85 | 0.83 |
+
+So a 777-200 of 800 km is corrected by 24% and not by 33%; a 7,000 km flight keeps its correction. The factors of long-haul types hardly change (the BTS carriers fly long stages); the 757, which the carriers fly short, changes most.
+**Held-out carriers (not used for any factor)**, corrected model against the yardstick at the carriers' stage (1.00 = agreement; whole-flight / cruise-only): UPS and FedEx 767-300 at 1,515 km 0.97 / 0.99; UPS 757 at 1,129 km 1.03 / 1.07; FedEx and Kalitta 777F at 5,087 km 1.01 / 1.00.
+The 757 freighter check moves away from 1.00 by four points (inside the 15% tolerance and its 8% band); the other two move toward it.
+**Limits.** The factors come from US airlines' reports (fuel issued per airborne hour, relative to their reference types) and are assumed to hold for other airlines. The split between the phases is the solver's own (vertical speed above or below 300 ft/min); the yardstick cannot show it, only the OpenAP curve comparison above does. The
+descent is scaled with the same factor as the cruise although the generic curve is further off there (1.6 to 1.7 against 1.3 to 1.4): the descent is 5% to 8% of the airborne fuel and no yardstick isolates it.
+
 
 **Review (merge of fix/new-engine-fuel-models, 2026-12-24).**
 - **Cause and yardstick reproduced.** The reviewer re-read the installed OpenAP source (`fuel.py`, `data/fuel/fuel_models.csv`): 14 types have a fitted curve, every other type uses the `default` curve times the engine's take-off fuel flow. At a fixed cruise point (same mass, speed and altitude, no track involved) the model gives the 777-200 11.2 t/h at 230 t, the 777-300ER 11.9 t/h at 280 t, the A350-900 7.8 t/h, the 747-400 14.1 t/h, the 787-8 5.0 t/h and the A320neo 1.5 t/h at 64 t. That is the curve, not the cruise altitude, speed or mass handling.

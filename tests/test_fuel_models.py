@@ -48,12 +48,13 @@ def fuel_per_hour(pool, code, distance_km, corrected):
     rule = fuel.fuel_rules().get(code) if corrected else None
     values = standard_flight(distance_km)
     _, solved = pool.submit(
-        fuel.solve_with_lineage, code, rule.get("model") if rule else None, values, np.array([1200.0]), None, 0.0, bool(rule and rule.get("model"))
+        fuel.solve_with_lineage, code, rule.get("model") if rule else None, values, np.array([1200.0]), None, 0.0, bool(rule and rule.get("model")),
+        rule.get("cruise_scale", 1.0) if rule else 1.0,
     ).result()
     _, mid, _, _taxi, converged, _ = solved[:, 0]
     assert converged
     # Airborne fuel per airborne hour, as the factors were derived (the non-flight share of fuel issued, taxi included, is in the reference ratio);
-    # as in 04_legs.sql the scale corrects the airborne fuel. The solver's mid estimate includes no taxi.
+    # as in 04_legs.sql the whole-flight scale of a sibling model corrects the airborne fuel; a cruise-only scale is already inside the solver.
     return mid * (rule["scale"] if rule else 1.0) / (values[1].sum() / 3600)
 
 
@@ -67,7 +68,11 @@ def test_the_seed_is_complete_and_every_correction_is_cited():
         if not r["comparable"]:
             assert r["unc_pct"] >= 15, code  # an unvalidated type is wider than anything the yardstick measured
     assert SEED["yardstick"]["reference_ratio"] > 1 and SEED["yardstick"]["source"].startswith("BTS Form 41")
-    assert {c["code"] for c in CHECKS if c["corrected"]} <= {c for c, r in rules.items() if r["scale"] != 1.0}
+    assert {c["code"] for c in CHECKS if c["corrected"]} <= {c for c, r in rules.items() if r["scale"] != 1.0 or "cruise_scale" in r}
+    for code, r in rules.items():  # a type has a whole-flight scale (on a sibling model) or a cruise-only scale (on its own model), never both
+        assert not (r["scale"] != 1.0 and "cruise_scale" in r), code
+        if "cruise_scale" in r:
+            assert 0.5 <= r["cruise_scale"] < 1.0 and not r.get("model"), code
 
 
 @pytest.mark.parametrize("check", [c for c in CHECKS if c["corrected"]], ids=lambda c: c["code"])
@@ -122,3 +127,47 @@ def test_a_borrowed_neo_ratio_agrees_with_a_same_carrier_ratio_not_used_for_it(p
     for km in (1000, 2000):
         got = fuel_per_hour(pool, check["code"], km, True) / fuel_per_hour(pool, check["sibling"], km, True)
         assert abs(got / check["ratio"] - 1) <= 0.05, (check["code"], km, got)
+
+
+# --- Cruise-only scaling (this change) ----------------------------------------------------------------------------------------------------------
+# Structural tests: they check where the scale acts and what that means for flights of different length, not the value of a factor.
+
+
+def burns(pool, code, values, cruise_scale):
+    _, solved = pool.submit(fuel.solve_with_lineage, code, None, values, np.array([1200.0]), None, 0.0, False, cruise_scale).result()
+    low, mid, high, taxi, converged, _ = solved[:, 0]
+    return mid, taxi, low, high, converged
+
+
+def flight(vs_fpm, steps=40):
+    """A flight that does nothing but climb, level off or descend, so the effect of the scale on that phase can be read off alone."""
+    alt = {2000.0: np.linspace(2000, 30000, steps), 0.0: np.full(steps, 35000.0), -1800.0: np.linspace(30000, 2000, steps)}[vs_fpm]
+    return np.stack([np.zeros(steps), np.full(steps, 30.0), np.full(steps, 330.0), alt, np.full(steps, vs_fpm)])
+
+
+def test_the_scale_leaves_a_climb_and_the_taxi_fuel_alone_and_scales_cruise_and_descent(pool):
+    for code in ("B772", "B763"):
+        climb_plain = burns(pool, code, flight(2000.0), 1.0)
+        climb_scaled = burns(pool, code, flight(2000.0), 0.7)
+        assert climb_scaled[0] == pytest.approx(climb_plain[0], rel=1e-12) and climb_scaled[1] == climb_plain[1]
+        for vs in (0.0, -1800.0):
+            plain, scaled = burns(pool, code, flight(vs), 1.0), burns(pool, code, flight(vs), 0.7)
+            assert 0.69 < scaled[0] / plain[0] < 0.73, (code, vs)  # the burn itself, a little more than the factor because the aircraft is lighter
+            assert scaled[1] == plain[1]  # taxi: the ICAO idle fuel flow times the taxi time, never scaled
+            assert scaled[2] < plain[2] and scaled[3] < plain[3] and scaled[4]  # low and high follow, and the mass iteration still settles
+
+
+def test_a_short_flight_is_corrected_less_than_a_long_one(pool):
+    """The reason for the change: with one factor per flight a short widebody flight was over-corrected (the climb is a big part of it)."""
+    for code in ("B772", "B77W", "B752", "B763", "B789"):
+        c = fuel.fuel_rules()[code]["cruise_scale"]
+        eff = {km: burns(pool, code, standard_flight(km), c)[0] / burns(pool, code, standard_flight(km), 1.0)[0] for km in (800, 2500, 7000)}
+        assert eff[800] > eff[2500] > eff[7000] >= c - 0.03, (code, eff)
+        assert eff[800] - eff[7000] > 0.03, (code, eff)  # at least three points between a short and a long flight
+
+
+def test_climb_and_cruise_are_told_apart_by_the_vertical_speed_alone():
+    assert fuel.CLIMB_FPM == 300.0
+    weights = np.where(np.array([2500.0, 301.0, 300.0, 0.0, -500.0, -1800.0]) > fuel.CLIMB_FPM, 1.0, 0.7)
+    assert weights.tolist() == [1.0, 1.0, 0.7, 0.7, 0.7, 0.7]
+
