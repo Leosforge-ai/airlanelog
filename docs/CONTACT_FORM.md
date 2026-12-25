@@ -1,0 +1,17 @@
+# Contact form
+
+`/contact` shows a form once `VITE_TURNSTILE_SITE_KEY` is set at build time (in the untracked `site/.env.production.local`); without it the page shows only the email address. The form is a plain HTML post to `/api/contact`, handled by `site/public/_worker.js` (Cloudflare Pages advanced mode: the build copies it into `site/dist`, and `_routes.json` runs it only for that path, so every other request is served as a static file as before). The function checks the origin, the body size (24 KiB, message 2000 characters), an exact field list, a hidden honeypot field and Cloudflare Turnstile (no IP address is passed on), then sends one email from `noreply@leosforge.xyz` to `contact@leosforge.xyz` through the Cloudflare Email Service REST API (`POST /accounts/{id}/email/sending/send`). Nothing is stored and nothing is logged. Every outcome is a 303 redirect to `/contact/sent` or `/contact/error?code=N` (never a 5xx). No Cloudflare rate-limiting rule is used: the account has one, and SeaLaneLog uses it. The privacy notice covers the form in section 6.
+
+## Pages variables and secrets (project airlanelog, production)
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `AIRLANELOG_EMAIL_API_TOKEN` | secret | API token with Email Sending: Edit, AirLaneLog's own |
+| `AIRLANELOG_TURNSTILE_SECRET_KEY` | secret | Secret key of the Turnstile widget for airlanelog.leosforge.xyz |
+| `EMAIL_ACCOUNT_ID` | text | Cloudflare account ID |
+
+## Not verified end to end
+The function is covered by unit tests with a faked Turnstile and a faked provider (`site/tests/worker.test.mjs`). The first real message has to be sent after the dashboard steps above.
+
+## CSP
+`site/public/_headers` allows, besides `'self'`, only `challenges.cloudflare.com` (script, frame, connect) for Turnstile, `static.cloudflareinsights.com` (script) and `cloudflareinsights.com` (connect) for Web Analytics, and `form-action 'self'`. `site/tests/privacy.test.mjs` fails on anything more.

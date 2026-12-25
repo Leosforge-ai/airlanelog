@@ -73,7 +73,7 @@ test('the script is a file of this site loaded before the styles, so the page ne
   const head = html.slice(html.indexOf('<head>'), html.indexOf('</head>'))
   assert.ok(head.indexOf('<script src="/theme-init.js"></script>') > 0, 'a plain blocking script in the head')
   assert.doesNotMatch(head.replace(/<script src="[^"]*"( type="module")?( crossorigin)?><\/script>/g, ''), /<script/, 'no inline script')
-  assert.match(text(join(SITE, 'public', '_headers')), /script-src 'self';/)
+  assert.match(text(join(SITE, 'public', '_headers')), /script-src 'self'[ ;]/)
   assert.doesNotMatch(/script-src[^;]*/.exec(text(join(SITE, 'public', '_headers')))[0], /unsafe/)
   assert.match(html, /<meta name="color-scheme" content="light dark" \/>/)
 })

@@ -13,6 +13,7 @@ export default function Impressum() {
 
       <h2>Kontakt</h2>
       <p>E-Mail: <ContactEmail /></p>
+      <p>Zusätzlich gibt es ein <a href="/contact">Kontaktformular</a>; es schickt Ihre Nachricht als E-Mail an dieselbe Adresse. Eine Telefonnummer gebe ich nicht an. E-Mail-Adresse und Kontaktformular sind der Weg für schnelle elektronische Kontaktaufnahme.</p>
 
       <h2>Haftung für Inhalte</h2>
       <p>
@@ -39,7 +40,7 @@ export default function Impressum() {
       <div lang="en">
         <h1>Impressum (legal notice), English version</h1>
         <h2>Information under § 5 DDG and contact</h2>
-        <p>The name, address and email of the operator are those given above, in the German Impressum, which is the legally required text.</p>
+        <p>The name, address and email of the operator are those given above, in the German Impressum, which is the legally required text. The site also has a <a href="/contact">contact form</a>, which sends your message as an email to the same address. There is no phone number.</p>
         <h2>Liability for content</h2>
         <p>
           {PRODUCT_NAME} shows fuel and emission estimates that are calculated automatically from open sources. I strive for accuracy but cannot guarantee completeness, timeliness or correctness. The values are model calculations,{' '}

@@ -100,6 +100,24 @@ def strip_cloudflare_injection(body: bytes) -> tuple[bytes, bool]:
     return out, bool(n)
 
 
+# Cloudflare Web Analytics (automatic setup of the Pages project) adds its beacon to every HTML answer. The text below is what Cloudflare added to the
+# SeaLaneLog site on 2026-12-25: a comment, one external script with exactly these attributes, the same comment, in this order. Only the site token, 32 hex
+# characters, may differ. It is ignored only as a single copy standing directly before the final </body></html> of the page (after Cloudflare's bot-detection script
+# is taken out, which stands between the two). Any other attribute, host, token shape, place or second copy is not recognised and fails the comparison. The
+# CSP allows exactly this script host (see site/public/_headers). If Cloudflare changes the text the check fails (safe); look at the new text, then update this.
+_BEACON_PIECES = (
+    "<!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{\"token\": \"",
+    "\"}'></script><!-- Cloudflare Pages Analytics -->",
+)
+_BEACON = re.compile((re.escape(_BEACON_PIECES[0]) + r"[0-9a-f]{32}" + re.escape(_BEACON_PIECES[1]) + r"(?=</body>\s*</html>\s*\Z)").encode())
+
+
+def strip_web_analytics_beacon(body: bytes) -> tuple[bytes, bool]:
+    """The HTML without the Cloudflare Web Analytics beacon, and whether it was there. Call it after ``strip_cloudflare_injection``."""
+    out, n = _BEACON.subn(b"", body, count=1)
+    return out, bool(n)
+
+
 def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], Response], notes: set[str] | None = None) -> list[str]:
     """Every problem found in one pass over the site. ``notes`` collects things worth knowing that are not problems."""
     problems: list[str] = []
@@ -109,7 +127,7 @@ def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], 
     built_data = (dist / "data" / "index.json").read_bytes()
     routes = sorted((dist / "data" / "routes").glob("*.json"))
     pages = [
-        ("/", built_index), ("/impressum", built_index), ("/datenschutz", built_index),
+        ("/", built_index), ("/impressum", built_index), ("/datenschutz", built_index), ("/contact", built_index),
         ("/data/index.json", built_data), ("/data/meta.json", (dist / "data" / "meta.json").read_bytes()), ("/data/search.json", (dist / "data" / "search.json").read_bytes()),
         ("/favicon.svg", (dist / "favicon.svg").read_bytes()), ("/social-preview.png", (dist / "social-preview.png").read_bytes()),
         ("/theme-init.js", (dist / "theme-init.js").read_bytes()),
@@ -134,6 +152,9 @@ def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], 
         body = r.body
         if built is built_index:
             body, injected = strip_cloudflare_injection(body)
+            body, beacon = strip_web_analytics_beacon(body)
+            if beacon:
+                notes.add("Cloudflare Web Analytics adds its beacon script to every HTML page; the CSP allows exactly that host, and it is ignored in the comparison")
             if injected:
                 notes.add("Cloudflare appends its bot-detection script to every HTML page (a zone setting); the CSP blocks it, and it is ignored in the comparison")
         if _sha(body) != _sha(built):

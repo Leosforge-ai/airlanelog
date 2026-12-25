@@ -16,14 +16,16 @@ test('the site builds, ships its own files only and has the headers and the fall
     const result = build(out, OPERATOR)
     assert.equal(result.status, 0, result.stderr + result.stdout)
     const files = walk(out).map((p) => p.slice(out.length + 1))
-    for (const required of ['index.html', 'favicon.svg', '_headers', '_redirects', 'robots.txt']) assert.ok(files.includes(required), required)
+    for (const required of ['index.html', 'favicon.svg', '_headers', '_redirects', 'robots.txt', 'sitemap.xml', '_worker.js', '_routes.json']) assert.ok(files.includes(required), required)
     assert.ok(files.some((f) => /^assets\/index-.*\.js$/.test(f)) && files.some((f) => /^assets\/index-.*\.css$/.test(f)))
     assert.ok(!files.some((f) => f.endsWith('.map')), 'no source maps')
     const html = readFileSync(join(out, 'index.html'), 'utf8')
     assert.doesNotMatch(html.replace(/<meta (?:property|name)="(?:og|twitter):image" content="https:\/\/airlanelog\.leosforge\.xyz\/[a-z0-9.-]+" \/>/g, ''), /https?:\/\//)
     for (const f of ['social-preview.png', 'favicon.ico', 'apple-touch-icon.png', 'site.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'brand/airlanelog-lockup-dark.svg', 'brand/airlanelog-lockup-light.svg', 'fonts/host-grotesk-latin.woff2', 'fonts/OFL-HostGrotesk.txt', 'fonts/OFL-AtkinsonHyperlegibleNext.txt']) assert.ok(files.includes(f), f)
     for (const m of html.matchAll(/(?:href|content)="(https:\/\/airlanelog\.leosforge\.xyz\/)?(\/?[a-z0-9.-]+\.(?:png|ico|svg|webmanifest))"/g)) assert.ok(files.includes(m[2].replace(/^\//, '')), `${m[2]} is in the build`)
-    for (const f of files.filter((f) => f.endsWith('.js') || f.endsWith('.css'))) {
+    // _worker.js is the contact function (a server file, never sent to a browser; tests/worker.test.mjs); _routes.json runs it for /api/contact only
+    assert.deepEqual(JSON.parse(readFileSync(join(out, '_routes.json'), 'utf8')).include, ['/api/contact'])
+    for (const f of files.filter((f) => (f.endsWith('.js') && f !== '_worker.js') || f.endsWith('.css'))) {
       const body = readFileSync(join(out, f), 'utf8')
       assert.doesNotMatch(body, /fetch\(["'`]https?:/, f)
       assert.doesNotMatch(body, /url\(["']?https?:/, f)

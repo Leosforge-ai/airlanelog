@@ -1,5 +1,5 @@
 /** A tiny history router: the site is static pages under one index.html (the host rewrites every path to it). */
-export const STATIC_ROUTES = ['/', '/types', '/airlines', '/coverage', '/methodology', '/disclosures', '/sources', '/impressum', '/datenschutz', '/design', '/design/route'] as const
+export const STATIC_ROUTES = ['/', '/types', '/airlines', '/coverage', '/methodology', '/disclosures', '/sources', '/impressum', '/datenschutz', '/contact', '/contact/sent', '/contact/error', '/design', '/design/route'] as const
 
 export type Match =
   | { name: (typeof STATIC_ROUTES)[number] }

@@ -1,0 +1,127 @@
+// Contact form for airlanelog.leosforge.xyz (Cloudflare Pages advanced mode; _routes.json sends only /api/contact here).
+// A plain HTML form (the Contact page of the site) posts here. Cloudflare Turnstile is checked, then one email goes out through the Cloudflare
+// Email Service REST API with this site's own token. Nothing is stored and nothing about the message is logged.
+// Every outcome is a 303 redirect to a static page, so no failure page is ever a 5xx the edge would replace.
+//
+// Pages settings (all on the project "airlanelog"):
+//   AIRLANELOG_EMAIL_API_TOKEN       secret  Cloudflare API token, Email Sending only, for noreply@leosforge.xyz
+//   AIRLANELOG_TURNSTILE_SECRET_KEY  secret  secret key of this site's Turnstile widget
+//   EMAIL_ACCOUNT_ID                text    Cloudflare account ID (32 hex characters)
+const FROM = 'noreply@leosforge.xyz'
+const TO = 'contact@leosforge.xyz'
+const FIELDS = new Set(['name', 'reply_to', 'message', 'website', 'cf-turnstile-response'])
+const MAX_BODY = 24576 // 2,000 characters percent-encoded as 3-byte UTF-8, plus the other fields and the token
+const MAX = { name: 100, reply_to: 254, message: 2000, token: 2048 }
+const MIN_MESSAGE = 10
+const TIMEOUT_MS = 8000
+const address = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/
+const control = /[\u0000-\u0008\u000b-\u001f\u007f]/
+
+function redirect(request, ok, code) {
+  const page = ok ? '/contact/sent' : `/contact/error?code=${code}`
+  return new Response(null, {
+    status: 303,
+    headers: { location: new URL(page, request.url).toString(), 'cache-control': 'no-store' },
+  })
+}
+
+// Reads at most `limit` bytes; null when the body is longer or not valid UTF-8.
+async function readBody(request, limit) {
+  const declared = Number(request.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > limit) return null
+  const reader = request.body?.getReader()
+  if (!reader) return ''
+  const chunks = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > limit) { await reader.cancel().catch(() => {}); return null }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(size)
+  let at = 0
+  for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.byteLength }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes) } catch { return null }
+}
+
+// Failure codes (in the address of the error page, never a 5xx): 400 invalid fields, 403 bot check failed or wrong
+// origin, 408 timeout, 413 too large or not UTF-8, 415 not a form post, 424 no usable answer from a service,
+// 412 not configured, or Cloudflare's own API error code (four digits or more).
+async function contact(request, env) {
+  if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { allow: 'POST' } })
+  if (request.headers.get('origin') !== new URL(request.url).origin) return redirect(request, false, 403)
+  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/x-www-form-urlencoded')) {
+    return redirect(request, false, 415)
+  }
+  const raw = await readBody(request, MAX_BODY)
+  if (raw === null) return redirect(request, false, 413)
+  const form = new URLSearchParams(raw)
+
+  const token = env.AIRLANELOG_EMAIL_API_TOKEN
+  const secret = env.AIRLANELOG_TURNSTILE_SECRET_KEY
+  const account = env.EMAIL_ACCOUNT_ID
+  if (!/^[!-~]+$/.test(token ?? '') || !/^[!-~]+$/.test(secret ?? '') || !/^[0-9a-f]{32}$/.test(account ?? '')) {
+    return redirect(request, false, 412)
+  }
+  const keys = [...form.keys()]
+  if (new Set(keys).size !== keys.length || keys.some(key => !FIELDS.has(key))) return redirect(request, false, 400)
+  // The hidden field is only ever filled by programs: answer as if it worked, send nothing.
+  if (form.get('website')) return redirect(request, true)
+
+  const name = (form.get('name') ?? '').trim()
+  const replyTo = (form.get('reply_to') ?? '').trim()
+  const message = (form.get('message') ?? '').replace(/\r\n?/g, '\n').trim()
+  const challenge = form.get('cf-turnstile-response') ?? ''
+  if (message.length < MIN_MESSAGE || message.length > MAX.message || control.test(message)
+      || name.length > MAX.name || control.test(name)
+      || (replyTo && (replyTo.length > MAX.reply_to || !address.test(replyTo)))
+      || !challenge || challenge.length > MAX.token) return redirect(request, false, 400)
+
+  try {
+    const check = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ secret, response: challenge }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    const verdict = await check.json().catch(() => null)
+    if (!verdict) return redirect(request, false, 424)
+    if (!verdict.success || (verdict.hostname && verdict.hostname !== new URL(request.url).hostname)) {
+      return redirect(request, false, 403)
+    }
+    const send = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/email/sending/send`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        from: FROM,
+        to: TO,
+        ...(replyTo ? { reply_to: replyTo } : {}),
+        subject: 'AirLaneLog contact form',
+        text: [
+          `Name: ${name || '(not given)'}`,
+          `Reply to: ${replyTo || '(none given)'}`,
+          '', message, '', '--',
+          'Contact form airlanelog.leosforge.xyz. The site does not store this message.',
+          'Delete once dealt with (see /datenschutz).',
+        ].join('\n'),
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    if (!send.ok) {
+      const code = (await send.json().catch(() => null))?.errors?.[0]?.code
+      return redirect(request, false, Number.isSafeInteger(code) && code >= 1000 ? code : 424)
+    }
+  } catch (error) {
+    return redirect(request, false, error?.name === 'TimeoutError' ? 408 : 424)
+  }
+  return redirect(request, true)
+}
+
+export default {
+  async fetch(request, env) {
+    if (new URL(request.url).pathname === '/api/contact') return contact(request, env)
+    return env.ASSETS.fetch(request)
+  },
+}

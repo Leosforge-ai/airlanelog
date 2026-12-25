@@ -28,14 +28,45 @@ test('no source file loads anything from another origin: fetches go to the data 
   assert.doesNotMatch(html.replace(/<meta (?:property|name)="(?:og|twitter):image" content="[^"]*" \/>/g, ''), /https?:\/\/(?!www\.w3\.org)/)
 })
 
-test('the privacy notice lists no third-party host, and the CSP lets the page load from its own origin only', () => {
+const HOSTS = ['challenges.cloudflare.com', 'static.cloudflareinsights.com', 'cloudflareinsights.com']
+
+test('the privacy notice names every third-party host, and the CSP lets the page load from its own origin plus exactly those', () => {
   const notice = text(join(SITE, 'src', 'pages', 'Datenschutz.tsx'))
-  assert.match(notice, /export const thirdPartyHosts: string\[\] = \[\]/)
-  const headers = text(join(SITE, 'public', '_headers'))
-  assert.match(headers, /default-src 'self'/)
-  assert.match(headers, /connect-src 'self'/)
-  assert.doesNotMatch(headers, /https?:\/\//)
-  assert.match(text(join(SITE, 'public', 'robots.txt')), /Disallow: \//)
+  assert.match(notice, /export const thirdPartyHosts: string\[\] = \['challenges\.cloudflare\.com', 'static\.cloudflareinsights\.com', 'cloudflareinsights\.com'\]/)
+  for (const host of HOSTS) assert.ok((notice.match(new RegExp(`<code>${host.replace(/\./g, '\\.')}</code>`, 'g')) ?? []).length >= 2, `${host} is named in German and English`)
+  const csp = Object.fromEntries(text(join(SITE, 'public', '_headers')).match(/Content-Security-Policy: (.+)/)[1].split(';').map((d) => d.trim().split(/\s+/)).map(([name, ...values]) => [name, values]))
+  assert.deepEqual(csp['default-src'], ["'self'"])
+  assert.deepEqual(csp['script-src'], ["'self'", 'https://challenges.cloudflare.com', 'https://static.cloudflareinsights.com'])
+  assert.deepEqual(csp['connect-src'], ["'self'", 'https://challenges.cloudflare.com', 'https://cloudflareinsights.com'])
+  assert.deepEqual(csp['frame-src'], ['https://challenges.cloudflare.com'])
+  assert.deepEqual(csp['form-action'], ["'self'"])
+  assert.deepEqual(csp['frame-ancestors'], ["'none'"])
+  for (const [name, values] of Object.entries(csp)) for (const v of values) assert.ok(!/unsafe-eval|^\*$|^http:/.test(v) && (!v.startsWith('https:') || ['script-src', 'connect-src', 'frame-src'].includes(name)), `${name} ${v}`)
+  assert.doesNotMatch(csp['style-src'].join(' ') + csp['img-src'].join(' ') + csp['default-src'].join(' '), /https?:\/\//)
+})
+
+test('the only source that loads anything from another origin is the Turnstile loader of the contact page', () => {
+  const holders = sources().filter(([, source]) => /https:\/\/(?:challenges|static)\.cloudflare/.test(source)).map(([path]) => path.slice(SITE.length + 1)).sort()
+  assert.deepEqual(holders, [join('src', 'pages', 'Contact.tsx')])
+  const contact = text(join(SITE, 'src', 'pages', 'Contact.tsx'))
+  assert.match(contact, /TURNSTILE_SCRIPT = 'https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js\?render=explicit'/)
+  assert.match(contact, /if \(!SITE_KEY \|\| !box\.current\) return/, 'no key, no request')
+  // nothing else in the program reaches the Cloudflare analytics host: the beacon is added by Cloudflare, not by the code
+  assert.ok(!sources().some(([, source]) => /cloudflareinsights/.test(source.replace(/<code>[^<]*<\/code>/g, '')) && !/thirdPartyHosts/.test(source)))
+})
+
+test('search engines may list the site: no noindex in the page, crawling allowed, the sitemap named, a canonical address set per page, answers of the form kept out', () => {
+  assert.doesNotMatch(text(join(SITE, 'index.html')), /noindex/)
+  const robots = text(join(SITE, 'public', 'robots.txt'))
+  assert.match(robots, /^Allow: \/$/m)
+  assert.doesNotMatch(robots, /^Disallow:\s*\/\s*$/m)
+  assert.match(robots, /Sitemap: https:\/\/airlanelog\.leosforge\.xyz\/sitemap\.xml/)
+  const sitemap = text(join(SITE, 'public', 'sitemap.xml'))
+  for (const path of ['/', '/impressum', '/datenschutz', '/contact']) assert.ok(sitemap.includes(`<loc>https://airlanelog.leosforge.xyz${path}</loc>`), path)
+  assert.doesNotMatch(sitemap, /contact\/(sent|error)/)
+  const app = text(join(SITE, 'src', 'App.tsx'))
+  assert.match(app, /rel = 'canonical'/)
+  assert.match(app, /match\.name === '\/404' \|\| match\.name === '\/contact\/sent' \|\| match\.name === '\/contact\/error'/)
 })
 
 test('the retention periods of the privacy notice are those of the code', () => {
