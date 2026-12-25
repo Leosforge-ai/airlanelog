@@ -430,27 +430,42 @@ def test_the_command_line_exits_with_the_distinct_codes(tmp_path, capsys, monkey
 
 
 def test_the_real_rollback_redeploys_the_last_good_build_before_deleting_the_failed_deployment(tmp_path, monkeypatch):
-    """Cloudflare will not delete the live production deployment and wrangler has no rollback command: the real rollback first makes the kept build
-    active again on the same branch, then deletes the failed deployment. Without a kept build it only tries the deletion and says to act by hand."""
+    """Cloudflare will not delete the live production deployment, wrangler has no rollback command, and its delete asks for confirmation and answers
+    "no" by itself without a terminal while exiting 0 (seen in review). The real rollback makes the kept build active again, checks the list, deletes the
+    failed deployment with --force only then, and reads success from Cloudflare's message."""
     repo = tmp_path / "repo"
     (repo / "site" / "dist").mkdir(parents=True)
     (repo / "site" / "dist" / "index.html").write_text("new")
     commands: list = []
+    newest = {"id": "0a1b2c3d"}
+    answer = {"delete": "Successfully deleted deployment deadbeef"}
 
     def fake_run(cmd, check, cwd, capture_output, text, timeout, env=None):
         commands.append(cmd)
-        out = "✨ Deployment complete! Take a peek over at https://0a1b2c3d.airlanelog.pages.dev" if cmd[4] == "deploy" else "deleted"
+        if cmd[4] == "deploy":
+            out = "✨ Deployment complete! Take a peek over at https://0a1b2c3d.airlanelog.pages.dev"
+        elif cmd[5] == "list":
+            out = f"│ {newest['id']}-0000 │ Production  │ main   │ abc │\n│ deadbeef-0000 │ Production  │ main   │ abc │"
+        else:
+            out = answer["delete"]
         return subprocess.CompletedProcess(cmd, 0, out, "")
 
     monkeypatch.setattr(daily.subprocess, "run", fake_run)
     steps = daily.real_steps(root=tmp_path / "lake", repo=repo, airports=tmp_path, desnz=tmp_path, airlines=tmp_path, routes=None, load_priors=tmp_path)
-    text = steps.rollback({"deployment": "deadbeef", "branch": "main"})
-    assert commands == [["npx", "--yes", "wrangler@4", "pages", "deployment", "delete", "--project-name", "airlanelog", "deadbeef"]]
-    assert "failed deployment deadbeef was deleted" in text
-    steps.keep_good()  # production passed: the build is kept
+    # no kept build: nothing is deleted (the failed one may be the live one), the message says to act by hand
+    assert "roll back deployment deadbeef in the Cloudflare Pages dashboard NOW" in steps.rollback({"deployment": "deadbeef", "branch": "main"}) and commands == []
+    steps.keep_good()
     assert (repo / "site" / "dist-last-good" / "index.html").read_text() == "new"
-    commands.clear()
     text = steps.rollback({"deployment": "deadbeef", "branch": "main"})
-    assert commands[0][:4] == ["npx", "--yes", "wrangler@4", "pages"] and commands[0][4:] == ["deploy", str(repo / "site" / "dist-last-good"), "--project-name", "airlanelog", "--branch", "main"]
-    assert commands[1][-1] == "deadbeef" and "delete" in commands[1]
+    assert commands[0][4:] == ["deploy", str(repo / "site" / "dist-last-good"), "--project-name", "airlanelog", "--branch", "main"]
+    assert commands[1][4:6] == ["deployment", "list"] and commands[2][4:6] == ["deployment", "delete"] and commands[2][-2:] == ["deadbeef", "--force"]
     assert text == "the last good build is active again on main as 0a1b2c3d; the failed deployment deadbeef was deleted"
+    # wrangler's silent "no": exit 0 without the success message is a failure
+    commands.clear()
+    answer["delete"] = 'Using fallback value in non-interactive context: no'
+    assert "deleting the failed deployment deadbeef failed" in steps.rollback({"deployment": "deadbeef", "branch": "main"})
+    # the redeployed build is not the newest on the branch: no --force deletion at all
+    commands.clear()
+    newest["id"] = "99999999"
+    text = steps.rollback({"deployment": "deadbeef", "branch": "main"})
+    assert "was not deleted" in text and not any("delete" in c for c in commands)

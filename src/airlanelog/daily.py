@@ -535,23 +535,28 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
     def rollback(deployment: dict) -> str:
         """A deployment failed its wall check. Wrangler has no rollback command and Cloudflare refuses to delete the live production deployment, so: first
         redeploy the last build that passed the wall check (site/dist-last-good) to the same branch, which makes it the active deployment again, then
-        delete the failed one (never with --force). Without a kept build, only the deletion is tried, and the message says what to do by hand."""
+        delete the failed one. Wrangler asks for confirmation and answers "no" by itself when nobody is at the terminal (and still exits 0), so the
+        deletion needs --force, which also deletes a deployment that holds an alias: it is used only after the deployment list shows the redeployed build
+        as the newest on that branch, and success is read from Cloudflare's own message, not from the exit code. Without a kept build nothing is
+        deleted and the message says to roll back in the dashboard."""
         failed, branch = deployment.get("deployment"), deployment.get("branch") or "main"
         if not failed:
             return "no deployment id to roll back; check the Pages dashboard now"
-        notes = []
-        if last_good.is_dir():
-            code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deploy", str(last_good), "--project-name", "airlanelog", "--branch", branch])
-            back = re.search(r"https://([a-f0-9]{8})\.airlanelog\.pages\.dev", text)
-            if code or not back:
-                return f"redeploying the last good build to {branch} failed: roll back in the Cloudflare Pages dashboard NOW"
-            notes.append(f"the last good build is active again on {branch} as {back.group(1)}")
-        code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deployment", "delete", "--project-name", "airlanelog", failed])
-        if code == 0:
-            notes.append(f"the failed deployment {failed} was deleted")
-            return "; ".join(notes)
-        notes.append(f"deleting the failed deployment {failed} failed ({text.strip().splitlines()[-1][:160] if text.strip() else 'no output'})")
-        return "; ".join(notes) + ("" if last_good.is_dir() else ": roll back to the previous deployment in the Cloudflare Pages dashboard NOW")
+        if not last_good.is_dir():
+            return f"no kept build to go back to: roll back deployment {failed} in the Cloudflare Pages dashboard NOW"
+        code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deploy", str(last_good), "--project-name", "airlanelog", "--branch", branch])
+        back = re.search(r"https://([a-f0-9]{8})\.airlanelog\.pages\.dev", text)
+        if code or not back:
+            return f"redeploying the last good build to {branch} failed: roll back in the Cloudflare Pages dashboard NOW"
+        note = f"the last good build is active again on {branch} as {back.group(1)}"
+        code, listing = run_text(["npx", "--yes", "wrangler@4", "pages", "deployment", "list", "--project-name", "airlanelog"])
+        rows = [r for r in listing.splitlines() if re.search(rf"│\s*{re.escape(branch)}\s*│", r)]
+        if code or not rows or back.group(1) not in rows[0]:
+            return f"{note}; the deployment list does not show it as the newest on {branch}, so {failed} was not deleted: delete it in the dashboard"
+        code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deployment", "delete", "--project-name", "airlanelog", failed, "--force"])
+        if code == 0 and "Successfully deleted" in text:
+            return f"{note}; the failed deployment {failed} was deleted"
+        return f"{note}; deleting the failed deployment {failed} failed ({text.strip().splitlines()[-1][:160] if text.strip() else 'no output'}): delete it in the dashboard"
 
     return Steps(
         approve=approve, window=window, site_data=site_data, site_check=site_check, purge=lambda r: retention.purge(r, dry_run=False),
