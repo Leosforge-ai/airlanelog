@@ -6,3 +6,5 @@ dist-last-good/
 public/data/
 # operator details for the Impressum, never in git (same as SeaLaneLog)
 .env*.local
+dist-last-good.tmp/
+dist-last-good.deployment
