@@ -111,7 +111,7 @@ function Direction({ route, meta, index }: { route: RouteFile; meta: Meta; index
               <ComparisonBlock items={types} routeMedian={routeAxis} thresholdPct={threshold} unit={unit} unitShort={unitShort}
                 label={`CO2e per passenger by aircraft type, ${origin} to ${dest}`} />
               <ChartData caption="Aircraft types on this route, from the lowest to the highest estimate" head={['Type', 'Flights', 'Days', 'Aircraft', 'g/pkm median', 'p25', 'p75', 'Method ±%', 'Against the route']}
-                rows={view.compared.map((t) => [t.name ?? t.type, t.flights, t.days, t.aircraft, dec(t.g_per_pkm.median, 0), dec(t.g_per_pkm.p25, 0), dec(t.g_per_pkm.p75, 0), dec(t.method_band_pct, 0), `${t.group ? GROUP_WORDS[t.group].short : ''} ${t.vs_route_pct != null ? `(${t.vs_route_pct > 0 ? '+' : ''}${dec(t.vs_route_pct, 0)}%)` : ''}`])} />
+                rows={view.compared.map((t) => [t.name ?? t.type, t.flights, t.days, t.aircraft, t.g_per_pkm.median ?? '', t.g_per_pkm.p25 ?? '', t.g_per_pkm.p75 ?? '', t.method_band_pct ?? '', `${t.group ? GROUP_WORDS[t.group].short : ''} ${t.vs_route_pct != null ? `(${t.vs_route_pct > 0 ? '+' : ''}${dec(t.vs_route_pct, 0)}%)` : ''}`])} />
             </>
           ) : <p>No aircraft type has enough comparable flights on this direction to be shown.</p>}
           {view.notCompared.length > 0 && (
@@ -138,7 +138,7 @@ function Direction({ route, meta, index }: { route: RouteFile; meta: Meta; index
               <ComparisonBlock compact items={airlines} routeMedian={routeAxis} thresholdPct={threshold} unit={unit} unitShort={unitShort}
                 label={`CO2e per passenger by airline, ${origin} to ${dest}`} />
               <ChartData caption="Operated by, from the lowest to the highest estimate" head={['Airline', 'Flights', 'Days', 'Aircraft', 'g/pkm median', 'p25', 'p75', 'Method ±%', 'Against the route']}
-                rows={view.airlines.map((o) => [o.name ?? o.operator, o.flights, o.days, o.aircraft, dec(o.g_per_pkm.median, 0), dec(o.g_per_pkm.p25, 0), dec(o.g_per_pkm.p75, 0), dec(o.method_band_pct, 0), `${o.group ? GROUP_WORDS[o.group].short : ''} ${o.vs_route_pct != null ? `(${o.vs_route_pct > 0 ? '+' : ''}${dec(o.vs_route_pct, 0)}%)` : ''}`])} />
+                rows={view.airlines.map((o) => [o.name ?? o.operator, o.flights, o.days, o.aircraft, o.g_per_pkm.median ?? '', o.g_per_pkm.p25 ?? '', o.g_per_pkm.p75 ?? '', o.method_band_pct ?? '', `${o.group ? GROUP_WORDS[o.group].short : ''} ${o.vs_route_pct != null ? `(${o.vs_route_pct > 0 ? '+' : ''}${dec(o.vs_route_pct, 0)}%)` : ''}`])} />
             </>
           ) : <p>No airline has enough comparable flights on this direction to be shown.</p>}
           {view.airlinesNotCompared.length > 0 && <p className="text-small text-ink-2">Not compared (too few comparable flights): {view.airlinesNotCompared.map((o) => `${o.name ?? o.operator} (${o.flights})`).join(', ')}.</p>}
