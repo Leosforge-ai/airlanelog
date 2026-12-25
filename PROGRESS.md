@@ -454,3 +454,7 @@ New Gold mart `mart_leg_route_current` (one row per published leg: route as ICAO
 Six re-run days approved and published locally (18 to 23 Dec, owner decision of 2026-12-25). Route window `end=2026-12-23/window=6`: 4,610 route, 2,404 route-by-type and 3,267 route-by-airline cells shown. `site-data` schema 2 exports the window (release picked by release record, never file time), no per-flight rows. New site: start with route search, route pages, type and airline overviews and pages, coverage page. Tests: exporter (suppression, no identifiers, release by record), site (search, route page, not-comparable handling, figure registry with LOAD_CELL_SKIPPED, FUEL_CALIBRATED, NOT_COMPARABLE, OCEAN_GAP).
 
 Review and merge (2026-12-25): the airline type mix leaked counts of small groups (now types meeting the full rule, no counts); `airlanelog.sitecheck` added and clean on the real export; German privacy text and the no-figure message fixed; groups, bands and the unranking rule measured (OWNER_CHECKLIST, route comparison site, items 6 to 9).
+
+### Groups at 15 % (feat/groups-15, 2026-12-25; not merged)
+
+Owner decision: `group_threshold_pct` 25 % to 15 % (seed, site texts, docs, tests). The boundary is exact: 85 of 100 gave -15.000000000000002 and counted as lower, so the difference is rounded before the comparison. Window of 18 to 23 December: types 1,729 same / 190 lower / 207 higher (were 1,976 / 34 / 116), airlines 2,572 / 93 / 98 (were 2,667 / 28 / 68). 199 route files changed, only in `group`; `sitecheck` 0 problems.

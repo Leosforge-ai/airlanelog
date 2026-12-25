@@ -53,7 +53,7 @@ The owner is colourblind, so no meaning is carried by colour alone. A comparison
 1. **words** in the group heading ("Clearly lower", "About the same", "Clearly higher") and in every table and aria-label;
 2. **a drawn symbol**: triangle down, ring, triangle up (SVG, not Unicode glyphs);
 3. **a bar pattern**: solid, hatched, dotted;
-4. **a position**: rows are sorted under their heading, and every row shows the route median as a dashed line inside the shaded ±25% band, so left of the band, in it, or right of it says the group.
+4. **a position**: rows are sorted under their heading, and every row shows the route median as a dashed line inside the shaded ±15% band, so left of the band, in it, or right of it says the group.
 
 The colours themselves were checked with the Machado, Oliveira and Fernandes (2009) simulation at full severity, measured as OKLab distance (0.1 = clearly different):
 

@@ -20,7 +20,7 @@ AirLaneLog rebuilds airline flights from the positions aircraft broadcast openly
 
 ## Positioning
 
-Every figure is an estimate from observed flights, and every filled-in value is declared next to the figure with its share. Comparisons are groups with a 25% threshold, not a league table, because the method's uncertainty is of that size.
+Every figure is an estimate from observed flights, and every filled-in value is declared next to the figure with its share. Comparisons are groups with a 15% threshold, not a league table, because the method's uncertainty is of that size.
 
 ## Operating Context
 

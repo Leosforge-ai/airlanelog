@@ -130,7 +130,7 @@ function Row({ item: r, scale, route, t, id, unitShort, compact, rank = false }:
   const stroke = r.group ? `var(--c-${r.group})` : 'var(--c-ink-2)'
   const h = compact ? 30 : 36
   const mid = h / 2
-  // A difference that rounds to the threshold itself gets a decimal, so that "−25%" never stands under "more than 25% below".
+  // A difference that rounds to the threshold itself gets a decimal, so that "−15%" never stands under "more than 15% below".
   const off = r.vsRoutePct == null ? '' : Math.round(Math.abs(r.vsRoutePct)) === t && t > 0 ? Math.abs(r.vsRoutePct).toFixed(1) : `${Math.abs(Math.round(r.vsRoutePct))}`
   const vs = r.vsRoutePct == null ? '' : `${r.vsRoutePct > 0 ? '+' : r.vsRoutePct < 0 ? '−' : '±'}${off}% against the route`
   return (

@@ -52,7 +52,7 @@ export default function Methodology() {
       <p>
         A figure is shown only when it rests on at least 10 flights on 3 different days flown by 2 different aircraft, in a window of consecutive published days. Smaller cells are not published, and nothing in the files allows one to be worked out. Each day comes from one approved run, and a window never mixes runs made with different methods.
         Medians and the middle half use the comparable, fully observed flights only. Flights seen in part, and not comparable flights, are in the totals and are counted in each figure&rsquo;s fill shares.
-        On a route each aircraft type and each airline is compared with the route as a whole: more than 25% away is <em>clearly lower</em> or <em>clearly higher</em>, closer is <em>about the same</em>. These are groups, not rankings, and the uncertainty of the method is of that size.
+        On a route each aircraft type and each airline is compared with the route as a whole: more than 15% away is <em>clearly lower</em> or <em>clearly higher</em>, closer is <em>about the same</em>. These are groups, not rankings, and the uncertainty of the method is of that size.
       </p>
 
       <h2 id="accuracy">Accuracy, and what is not known</h2>
