@@ -104,6 +104,9 @@ def publish_run(root, day, run, supersedes, rows, block):
     bundle = root / "audit" / run / "audit_bundle.json"
     bundle.parent.mkdir(parents=True, exist_ok=True)
     bundle.write_text(json.dumps({"inputs": {"seed_digests": SEEDS, "load_priors_sha256": "a" * 64, "route_table_sha256": "b" * 64}, "code": {"airlanelog": "0.2.0"}}))
+    manifest = root / "runs" / run / "pipeline_manifest.json"  # the publish time the site shows as "updated": the morning after the day
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    manifest.write_text(json.dumps({"run_id": run, "day": d, "status": "PUBLISHED", "steps": {"publish": {"at": f"{(day + timedelta(days=2)).isoformat()}T08:30:00+00:00", "status": "done"}}}))
     record = root / "gold" / "_releases" / f"dep_date={d}" / f"release-{run}.json"
     record.parent.mkdir(parents=True, exist_ok=True)
     record.write_text(json.dumps({"day": d, "run_id": run, "approval_ref": "r", "audit_bundle_sha256": sha(bundle), "files": files, "supersedes_run_id": supersedes,
@@ -113,3 +116,12 @@ def publish_run(root, day, run, supersedes, rows, block):
 
 def build_window(root: Path, days: int = DAYS):
     return routewindow.build(root, D0 + timedelta(days=days - 1), days)
+
+
+def build_gap_window(root: Path):
+    """The window of daily operation: six calendar days to D0+5, the first four published, the fifth waiting for approval, the sixth failed its quality check."""
+    for i, state in ((4, {"status": "AWAITING_APPROVAL"}), (5, {"status": "QA_FAILED", "steps": {"qa": {"blocked": "gate 3 MASS_BALANCE_ALLOC"}}})):
+        path = root / "work" / (D0 + timedelta(days=i)).isoformat() / "state.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(state))
+    return routewindow.build(root, D0 + timedelta(days=5), 6, allow_missing=True)

@@ -7,6 +7,8 @@
   airlanelog check-archives --data-dir data   # HEAD each recorded adsb.lol asset, no downloads
   airlanelog purge --data-dir data             # dry run
   airlanelog purge --data-dir data --execute   # delete expired partitions
+  airlanelog daily prepare [--day D | --through D]   # run the day(s) to AWAITING_APPROVAL and write the morning summary
+  airlanelog daily publish --day D [D ...] --approval-ref REF   # approve, window, site data, check, purge, deploy behind the wall
 """
 
 from __future__ import annotations
@@ -25,6 +27,27 @@ def _parts(values):
     for day, aa, ab in values or []:
         out[date.fromisoformat(day)] = (Path(aa), Path(ab))
     return out
+
+
+def _daily(args) -> int:
+    from . import daily
+
+    if args.daily_command == "prepare":
+        result = daily.prepare(
+            args.data_dir, day=args.day, through=args.through, start=args.start, airports=args.airports, desnz=args.desnz, routes=args.routes, load_priors=args.load_priors,
+            references={"glec_pdf": args.glec_pdf} if args.glec_pdf else None,
+        )
+        print(json.dumps(result, indent=1, sort_keys=True, default=str))
+        for item in result["days"]:
+            if item.get("summary"):
+                print(f"\n{item['day']}: {item['status']}. Summary: {item['summary']}", file=sys.stderr)
+        if result.get("text"):
+            print(result["text"], file=sys.stderr)
+        return result["code"]
+    steps = daily.real_steps(root=args.data_dir, repo=Path.cwd(), airports=args.airports, desnz=args.desnz, airlines=args.airlines, routes=args.routes, load_priors=args.load_priors)
+    result = daily.publish(args.data_dir, args.day, args.approval_ref, steps, deploy=not args.no_deploy)
+    print(json.dumps(result, indent=1, sort_keys=True, default=str))
+    return 0
 
 
 def main(argv=None) -> int:
@@ -81,6 +104,26 @@ def main(argv=None) -> int:
     rebuild.add_argument("--local-parts", nargs=3, action="append", metavar=("DAY", "TAR_AA", "TAR_AB"),
                          help="read a day from local split archives instead of the release (repeatable)")
 
+    daily = sub.add_parser("daily", help="daily operation: prepare a day for approval, publish approved days (R5)")
+    daily_sub = daily.add_subparsers(dest="daily_command", required=True)
+    for name, text in (("prepare", "run the newest available day (or --day, or every day up to --through) to AWAITING_APPROVAL and write the summary"),
+                       ("publish", "approve the named prepared days with one reference, then window, site data, check, purge, deploy and wall check")):
+        d = daily_sub.add_parser(name, help=text)
+        d.add_argument("--data-dir", type=Path, default=Path("data/candidate-2026-12-18"), help="the standard data directory")
+        d.add_argument("--airports", type=Path, default=Path("data/reference/airports.csv"))
+        d.add_argument("--desnz", type=Path, default=Path("data/reference/desnz-2026-flat.xlsx"))
+        d.add_argument("--routes", type=Path, default=Path("data/reference/vrs/routes.csv.gz"))
+        d.add_argument("--load-priors", type=Path, default=Path("data/reference/loads/load_priors.parquet"))
+        if name == "prepare":
+            d.add_argument("--day", type=date.fromisoformat, help="prepare this day")
+            d.add_argument("--through", type=date.fromisoformat, help="prepare every day without a published run from --from (default: after the newest published day) up to this day, in order")
+            d.add_argument("--from", dest="start", type=date.fromisoformat, help="first day of a --through batch")
+            d.add_argument("--glec-pdf", type=Path, default=None)
+        else:
+            d.add_argument("--day", type=date.fromisoformat, nargs="+", required=True, help="the prepared days to approve, with one reference")
+            d.add_argument("--approval-ref", required=True, help="the human approval reference")
+            d.add_argument("--airlines", type=Path, default=Path("data/reference/airlines.dat"))
+            d.add_argument("--no-deploy", action="store_true", help="stop after the purge: approve, window, site data, check, purge")
     purge = sub.add_parser("purge", help="delete expired Bronze (7 d default, 30 at most) and Silver position (7 d default, 90 at most) partitions")
     purge.add_argument("--data-dir", type=Path, default=Path("data"))
     purge.add_argument("--execute", action="store_true", help="actually delete, the default is a dry run")
@@ -100,6 +143,8 @@ def main(argv=None) -> int:
                 config=RetentionConfig(args.bronze_days, args.silver_position_days),
                 dry_run=not args.execute,
             )
+        elif args.command == "daily":
+            return _daily(args)
         elif args.command == "build-priors":
             from .loadpriors import build_file
 

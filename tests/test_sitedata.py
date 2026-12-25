@@ -7,6 +7,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+import windowfixture
 from windowfixture import AIRLINES_DAT, AIRPORTS_CSV, D0, build_root, build_window
 
 from airlanelog import disclosure, routewindow, sitedata
@@ -36,7 +37,7 @@ def load(out, rel):
 
 def test_the_export_writes_the_window_as_routes_types_operators_days_and_a_method_block(lake, tmp_path):
     out, index = export(lake, tmp_path)
-    assert index["window"] == {"end": "2026-12-21", "days": 4} and [d["day"] for d in index["days"]] == ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"]
+    assert index["window"] == {"start": "2026-12-18", "end": "2026-12-21", "days": 4, "updated_at": "2026-12-23T08:30:00+00:00"} and [d["day"] for d in index["days"]] == ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"]
     names = sorted(str(p.relative_to(out)) for p in out.rglob("*.json"))
     assert {"index.json", "meta.json", "search.json", "types/index.json", "operators/index.json", "routes/EDDF-EGLL.json", "routes/EGLL-KJFK.json", "types/A320.json", "operators/DLH.json", "days/2026-12-18.json"} <= set(names)
     assert not [n for n in names if "leg" in n or "hour" in n or "analysis" in n]  # no single flight, no hour of the day
@@ -227,7 +228,7 @@ def test_the_method_block_names_every_kind_with_its_share_in_the_window(lake, tm
 def test_the_fixture_of_the_site_tests_is_what_the_exporter_writes(tmp_path):
     """site/tests/fixtures/published is the export of this synthetic window, so the site tests read files of the real schema."""
     root = build_root(tmp_path)
-    build_window(root)
+    windowfixture.build_gap_window(root)
     (tmp_path / "airports.csv").write_text(AIRPORTS_CSV)
     (tmp_path / "airlines.dat").write_text(AIRLINES_DAT)
     out = tmp_path / "site-data"

@@ -5,8 +5,21 @@ ADS-B tracks, with separate passenger, belly freight and freighter outputs.
 The pipeline (`airlanelog run --day D`) ingests a day with a commercial admission filter, rebuilds legs and fuel with OpenAP,
 infers missing airports from a callsign route table, resolves passenger and cargo loads in layers from open statistics,
 allocates emissions, runs 14 QA gates and, only after a human approval reference, publishes Gold Parquet, static website files and an audit bundle.
-Every filled-in value is flagged and disclosed (see [DISCLOSURES](docs/DISCLOSURES.md)). M0 to M8a are built and merged; the cloud
-mirror and the public site (M8) are planned, and no release has been approved yet. The test suite runs on synthetic data.
+Every filled-in value is flagged and disclosed (see [DISCLOSURES](docs/DISCLOSURES.md)). The pipeline, the route-window export and the
+public site (behind a Cloudflare Access wall) are built; days are approved by a human, one at a time or in a batch (see Daily operation below).
+The test suite runs on synthetic data.
+
+## Daily operation
+
+Each morning, from the checkout at the revision that will be approved (clean working tree):
+
+```
+make daily-prepare                      # newest day whose next-day archive exists, run to AWAITING_APPROVAL, summary in $DAILY_DATA_DIR/daily/<day>/summary.md
+make daily-prepare THROUGH=2026-12-30   # catch up several days in order
+make daily-publish DAYS="2026-12-24 2026-12-25" REF=TICKET-1   # approve, window, site data, check, purge, deploy behind the wall
+```
+
+`prepare` exits 3 when the archive is not there yet, 4 when a day failed a blocking check (the summary names the gate), 5 when there is nothing to do. `publish` stops at the first failing step and says which; run the same command again after fixing it. Needs `site/node_modules`, a built `site/.env.production.local` and a wrangler login for the deploy; add `--no-deploy` (call the command directly) to stop after the purge. Automatic approval is off and not implemented: see `seeds/daily.toml`.
 
 ## Local checks
 
@@ -127,7 +140,8 @@ Makefile                      `make test`: pytest and ruff; `make purge` (dry ru
 setup.py                      Builds the duplicate-key C extension
 sql                           Link to src/airlanelog/sql
 src/airlanelog/
-  cli.py                      `airlanelog run`, `rebuild`, `purge`, `check-archives`, `build-priors`
+  cli.py                      `airlanelog run`, `rebuild`, `purge`, `check-archives`, `build-priors`, `daily prepare|publish`
+  daily.py                    Daily operation: prepare a day for approval, the morning summary, publish steps in order
   pipeline.py                 One day end to end, resumable, approval-gated publishing
   archive.py, releases.py, archive_check.py   adsb.lol split tar streaming, release lookup, archive checks
   traces.py, _unique.c        Whole-trace admission (pre-Bronze filter), duplicate-key fast path

@@ -6,14 +6,14 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from windowfixture import AIRLINES_DAT, AIRPORTS_CSV, build_root, build_window
+from windowfixture import AIRLINES_DAT, AIRPORTS_CSV, build_gap_window, build_root
 
 from airlanelog import sitedata
 
 ROOT = Path(__file__).resolve().parent.parent
 with tempfile.TemporaryDirectory() as tmp:
     root = build_root(Path(tmp))
-    build_window(root)
+    build_gap_window(root)
     (Path(tmp) / "airports.csv").write_text(AIRPORTS_CSV)
     (Path(tmp) / "airlines.dat").write_text(AIRLINES_DAT)
     out = ROOT / "site/tests/fixtures/published"

@@ -15,3 +15,17 @@ export const regionName = (code: string) => REGION_NAMES[code] ?? code
 
 export const BODY_NAMES: Record<string, string> = { NARROWBODY: 'Narrow-body', WIDEBODY: 'Wide-body', REGIONAL: 'Regional', UNKNOWN: 'Unknown' }
 export const bodyName = (code: string | null) => BODY_NAMES[code ?? 'UNKNOWN'] ?? String(code)
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+/** "18 December 2026" from 2026-12-18 (no time zone arithmetic: the day is the UTC departure day). */
+export const longDay = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`
+/** "18 to 23 December 2026", or "18 December to 2 January 2027" when the months differ. */
+export function dayRange(start: string, end: string): string {
+  if (start === end) return longDay(start)
+  const [a, b] = [longDay(start), longDay(end)]
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${Number(start.slice(8, 10))} to ${b}`
+  if (start.slice(0, 4) === end.slice(0, 4)) return `${a.slice(0, a.lastIndexOf(' '))} to ${b}`
+  return `${a} to ${b}`
+}
+/** "25 December 2026, 08:28 UTC" from an ISO time, or "not recorded". */
+export const updatedAt = (iso: string | null | undefined) => (iso ? `${longDay(iso.slice(0, 10))}, ${iso.slice(11, 16)} UTC` : 'not recorded')

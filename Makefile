@@ -45,3 +45,13 @@ site-deploy-preview:
 	scripts/site_deploy.sh wall-check
 site-deploy:
 	scripts/site_deploy.sh main
+
+# Daily operation (R5). One command each; see README.md. DAILY_DATA_DIR is the standard data directory.
+DAILY_DATA_DIR ?= data/candidate-2026-12-18
+.PHONY: daily-prepare daily-publish
+# make daily-prepare [DAY=2026-12-24 | THROUGH=2026-12-30]: run to AWAITING_APPROVAL and write the morning summary (exit 3: archive not there yet, 4: QA failed, 5: nothing to do)
+daily-prepare:
+	uv run --locked airlanelog daily prepare --data-dir $(DAILY_DATA_DIR) $(if $(DAY),--day $(DAY)) $(if $(THROUGH),--through $(THROUGH))
+# make daily-publish DAYS="2026-12-24 2026-12-25" REF=TICKET: approve those days with one reference and publish behind the wall
+daily-publish:
+	uv run --locked airlanelog daily publish --data-dir $(DAILY_DATA_DIR) --day $(DAYS) --approval-ref $(REF)

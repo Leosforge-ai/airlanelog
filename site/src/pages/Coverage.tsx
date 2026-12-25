@@ -2,7 +2,7 @@ import { WithBase, WithResource, useResource } from '../DataContext.tsx'
 import Figure from '../components/Figure.tsx'
 import { link } from '../nav.tsx'
 import { loadDay } from '../lib/data.ts'
-import { dec, int, pct, regionName } from '../lib/format.ts'
+import { dayRange, dec, int, longDay, pct, regionName, updatedAt } from '../lib/format.ts'
 import type { DayFile, Meta, SiteIndex } from '../lib/types.ts'
 
 export default function Coverage() {
@@ -28,6 +28,22 @@ export function Sections({ days, meta }: { days: DayFile[]; meta: Meta }) {
   const suppressed = Object.entries(w.cells_suppressed)
   return (
     <>
+      <h2 id="days">Which days are in the data</h2>
+      <p>
+        The comparisons use the days from {longDay(w.start)} to {longDay(w.end)} that were published: {dayRange(w.start, w.end)}, {w.included_days.length} of {w.days} days. Last updated {updatedAt(w.updated_at)}.
+        A day that was not approved, or failed a check, is left out and does not hold the other days back.
+      </p>
+      <div className="table-wrap" role="region" aria-label="Days of the window" tabIndex={0}>
+        <table className="data">
+          <caption>Days of the window and whether they are in the data</caption>
+          <thead><tr><th scope="col">Day</th><th scope="col">In the data</th><th scope="col">Why not</th></tr></thead>
+          <tbody>
+            {[...w.included_days.map((d) => ({ day: d, reason: null as string | null })), ...w.missing_days.map((m) => ({ day: m.day, reason: m.reason }))].sort((a, b) => a.day.localeCompare(b.day)).map((d) => (
+              <tr key={d.day}><td className="left">{longDay(d.day)}</td><td>{d.reason ? '✖ left out' : '✔ included'}</td><td className="left">{d.reason ?? ''}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <h2 id="regions">Which regions are covered, on which day</h2>
       <p>
         A region is covered on a day when at most 15% of its flights lack a known airport (airports taken from the public route table count as known and are flagged). Flights between Europe and North America are a region of their own with the same limit.
@@ -58,7 +74,7 @@ export function Sections({ days, meta }: { days: DayFile[]; meta: Meta }) {
 
       <h2 id="shown">What is shown, and what is held back</h2>
       <p>
-        The comparison covers the {w.days} days to {w.end} ({int(w.legs)} flights in covered regions with known airports). A route, a route by aircraft type or a route by airline is shown only with at least {w.rules.min_flights} flights on {w.rules.min_days} days by {w.rules.min_aircraft} different aircraft.
+        The comparison covers {dayRange(w.start, w.end)} ({w.included_days.length} published days, {int(w.legs)} flights in covered regions with known airports). A route, a route by aircraft type or a route by airline is shown only with at least {w.rules.min_flights} flights on {w.rules.min_days} days by {w.rules.min_aircraft} different aircraft.
         Shown: {Object.entries(w.cells_shown).map(([k, v]) => `${int(v)} ${k === 'ROUTE' ? 'routes' : k === 'ROUTE_TYPE' ? 'route-by-type cells' : 'route-by-airline cells'}`).join(', ')}.
         Held back: {suppressed.map(([k, v]) => `${int(v.cells)} ${k === 'ROUTE' ? 'routes' : k === 'ROUTE_TYPE' ? 'route-by-type cells' : 'route-by-airline cells'}`).join(', ')}
         (some only because their remainder would have let a small cell be worked out).

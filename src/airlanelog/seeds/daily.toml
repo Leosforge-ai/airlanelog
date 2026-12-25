@@ -1,0 +1,24 @@
+# Daily operation (R5): what the morning summary flags, and the auto-approval switch.
+version = "r5-1"
+
+[summary]
+# A day whose flights or tonnes lie further than this many percent from the median of the previous published days (up to 7) is flagged in words.
+total_band_pct = 20.0
+# A region that is open is flagged when its share of unknown airports is within this many percentage points of the gate limit.
+near_limit_points = 3.0
+# The share of not comparable flights moving by more than this many points against the previous published day is flagged.
+not_comparable_jump_points = 10.0
+# Withheld legs above this share of the eligible legs are flagged (the gate stops a day at 0.1 percent; this warns earlier).
+withheld_note_pct = 0.05
+
+[auto_approval]
+# OFF, and it stays off until the owner switches it on in a reviewed change. The code can say whether a prepared day WOULD qualify
+# (`daily.auto_approval_check`, shown in the summary as "would qualify"), but nothing approves a day from it: with enabled = true the
+# commands refuse to run, so a mistaken edit of this file cannot publish anything.
+enabled = false
+# Conditions a day must meet to qualify once the owner decides to use it.
+require_all_gates_pass = true      # no BLOCKING gate failed and no WARNING gate other than the two known ones (see allowed_warning_gates)
+allowed_warning_gates = ["UNKNOWN_SENTINEL_SHARE", "INTENSITY_BAND"]
+max_run_warnings = 0               # warnings of the run itself (for example NO_LOAD_PRIORS)
+total_band_pct = 15.0              # legs and tonnes within this many percent of the 7-day median
+min_history_days = 3               # published days needed for that median

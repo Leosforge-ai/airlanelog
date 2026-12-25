@@ -28,7 +28,10 @@ test('there is no single flight in the data: no leg file, no hour, no date or ti
   const files = walk(FIXTURE, (p) => p.endsWith('.json')).map((p) => p.slice(FIXTURE.length + 1))
   assert.ok(!files.some((f) => /leg|hour|analysis/.test(f)), files.join())
   const all = walk(FIXTURE, (p) => p.endsWith('.json')).map(text).join('\n')
-  assert.doesNotMatch(all, /leg_key|aircraft_sk|dep_date|T\d\d:\d\d/)
+  // The one time of day in the data is when the newest day was published (meta and index "updated_at"), not the time of any flight.
+  const times = [...all.matchAll(/"([a-z_]+)":"[0-9-]+T\d\d:\d\d[^"]*"/g)].map((m) => m[1])
+  assert.deepEqual([...new Set(times)], ['updated_at'])
+  assert.doesNotMatch(all.replace(/"updated_at":"[^"]*"/g, ''), /leg_key|aircraft_sk|dep_date|T\d\d:\d\d/)
 })
 
 test('the router knows the pages and the codes of routes, types and airlines, and nothing else', () => {

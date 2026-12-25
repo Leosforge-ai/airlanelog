@@ -80,16 +80,57 @@ def window_days(end: date, days: int) -> list[str]:
     return [(end - timedelta(days=i)).isoformat() for i in range(days - 1, -1, -1)]
 
 
-def gather(root: Path, end: date, days: int) -> tuple[list[dict], list[Path]]:
-    """One verified run and one leg mart file per day of the window, or a clear refusal."""
-    chosen, paths = [], []
+def missing_reason(root: Path, day: str) -> str:
+    """Why a day has no published run, in words, from what the data directory holds (never from a guess about the archive)."""
+    state_file = root / "work" / day / "state.json"
+    if not state_file.is_file():
+        return "not processed (no run yet, or the adsb.lol archive was not available)"
+    try:
+        state = json.loads(state_file.read_text())
+    except (OSError, ValueError):
+        return "its run record could not be read"
+    status = state.get("status")
+    if status == "QA_FAILED":
+        return "its run failed a blocking quality check and was not published: " + str((state.get("steps", {}).get("qa") or {}).get("blocked") or "see the run summary")
+    if status == "AWAITING_APPROVAL":
+        return "its run passed the checks but has not been approved yet"
+    return f"its run is unfinished (status {status or 'unknown'})"
+
+
+def newest_published_day(root: Path) -> date | None:
+    """The newest day that has a release record, or None."""
+    base = root / "gold" / "_releases"
+    days = sorted(p.name.removeprefix("dep_date=") for p in base.glob("dep_date=*") if any(p.glob("release-*.json"))) if base.is_dir() else []
+    return date.fromisoformat(days[-1]) if days else None
+
+
+def gather(root: Path, end: date, days: int, allow_missing: bool = False) -> tuple[list[dict], list[Path], list[dict]]:
+    """One verified run and one leg mart file per published day of the window, and the days left out with the reason, or a clear refusal.
+
+    With ``allow_missing`` a day without a published run is left out (a day that is not approved never blocks the others), and so is a day built with
+    another method than the newest day of the window (a window never averages two methods). Without it every day has to be there.
+    """
+    chosen, paths, missing = [], [], []
     for day in window_days(end, days):
+        if allow_missing and not _releases(root, day):
+            missing.append({"day": day, "reason": missing_reason(root, day)})
+            continue
         release = current_run(root, day)
         verified = _verify_release(root, release)
         if LEG_MART not in verified:
             raise SafeError(f"{day} (run {release['run_id'][:8]}) was published without {LEG_MART}: restate the day with the current code")
         chosen.append({"day": day, "run_id": release["run_id"], "method": method(root, release), "release": release})
         paths.append(verified[LEG_MART])
+    if allow_missing:
+        if not chosen:
+            raise SafeError(f"no day from {window_days(end, days)[0]} to {end} has a published run")
+        newest = chosen[-1]["method"]
+        kept = [(c, p) for c, p in zip(chosen, paths, strict=True) if not _differences(newest, c["method"])]
+        for c, p in zip(chosen, paths, strict=True):
+            if (c, p) not in kept:
+                missing.append({"day": c["day"], "reason": "published, but built with an earlier method than the newest day (" + ", ".join(_differences(newest, c["method"])) + "): restate it to include it"})
+        chosen, paths = [c for c, _ in kept], [p for _, p in kept]
+        missing.sort(key=lambda m: m["day"])
     first = chosen[0]
     for other in chosen[1:]:
         diff = _differences(first["method"], other["method"])
@@ -98,7 +139,7 @@ def gather(root: Path, end: date, days: int) -> tuple[list[dict], list[Path]]:
                 f"the runs of {first['day']} ({first['run_id'][:8]}) and {other['day']} ({other['run_id'][:8]}) were built with different methods "
                 f"({', '.join(diff)}): a window never averages them together, restate the days with one method"
             )
-    return chosen, paths
+    return chosen, paths, missing
 
 
 def _cells_sql(paths: list[Path]) -> str:
@@ -242,16 +283,24 @@ def verify_window(parquet: Path, manifest: dict) -> list[str]:
     return problems
 
 
-def build(root: Path, end: date, days: int) -> dict:
-    """Write the window mart and its manifest under gold/mart_route_window. An existing window is verified, never replaced."""
-    chosen, paths = gather(root, end, days)
+def build(root: Path, end: date, days: int | None = None, *, allow_missing: bool = False, replace_changed: bool = False) -> dict:
+    """Write the window mart and its manifest under gold/mart_route_window. An existing window is verified, never replaced.
+
+    ``days`` defaults to the length in the seed (``window_days``). ``allow_missing`` leaves out the days without a published run and lists them with the reason.
+    ``replace_changed``: when the same window (same end, same length) already exists but a late approval has changed which days it holds, the old one is moved to
+    ``_replaced/`` (kept, not deleted) and the new one is written; without it a window that would differ is refused.
+    """
+    days = days or rules()["window_days"]
+    chosen, paths, missing = gather(root, end, days, allow_missing)
     shown, names, suppressed = compute(paths)
     out = root / "gold" / MART / f"end={end.isoformat()}" / f"window={days}"
     r = rules()
     manifest = {
         "version": r["version"],
         "end": end.isoformat(),
+        "start": chosen[0]["day"],
         "days": days,
+        "missing_days": missing,
         "rules": {k: r[k] for k in ("min_flights", "min_days", "min_aircraft")},
         "runs": [
             {"day": c["day"], "run_id": c["run_id"], "approval_ref": c["release"]["approval_ref"], "leg_mart_sha256": _sha256(p),
@@ -265,6 +314,12 @@ def build(root: Path, end: date, days: int) -> dict:
         "cells_suppressed": suppressed,
         "disclosure": disclosure_note(),
     }
+    if replace_changed and (out / "manifest.json").is_file():
+        have = json.loads((out / "manifest.json").read_text())
+        if [(u["day"], u["run_id"]) for u in have["runs"]] != [(u["day"], u["run_id"]) for u in manifest["runs"]]:
+            moved = root / "gold" / MART / "_replaced" / f"end={end.isoformat()}" / f"window={days}-{have['file_sha256'][:8]}"
+            moved.parent.mkdir(parents=True, exist_ok=True)
+            out.rename(moved)
     return _write(out, shown, names, manifest)
 
 
