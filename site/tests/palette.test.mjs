@@ -117,7 +117,7 @@ test('the colours of the brand marks stay apart for the common colour vision def
     const marks = Object.entries(PROJECTS).map(([n, p]) => [n, p[mode].mark])
     for (const kind of [undefined, 'protanopia', 'deuteranopia', 'tritanopia']) {
       for (let i = 0; i < marks.length; i++) for (let j = i + 1; j < marks.length; j++) {
-        // Sealanelog (blue) and Faretakt (green) in the light theme under tritanopia are the known close pair of kit/BRAND.md: their marks differ in shape.
+        // SeaLaneLog (blue) and Faretakt (green) in the light theme under tritanopia are the known close pair of kit/BRAND.md: their marks differ in shape.
         if (mode === 'light' && kind === 'tritanopia' && [marks[i][0], marks[j][0]].sort().join() === 'faretakt,sealanelog') continue
         const d = distance(marks[i][1], marks[j][1], kind)
         assert.ok(d >= 0.07, `${mode} ${kind ?? 'typical'}: ${marks[i][0]} and ${marks[j][0]} are ${d.toFixed(3)} apart`)

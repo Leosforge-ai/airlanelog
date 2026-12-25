@@ -1,7 +1,7 @@
 import { PRODUCT_NAME } from '../brand.ts'
 import { ContactEmail, operator } from '../operator.tsx'
 
-// No block "Verantwortlich nach § 18 Abs. 2 MStV": the site is informational (modelled data, no editorial articles or opinion), as on Sealanelog.
+// No block "Verantwortlich nach § 18 Abs. 2 MStV": the site is informational (modelled data, no editorial articles or opinion), as on SeaLaneLog.
 export default function Impressum() {
   return (
     <main className="doc" lang="de">

@@ -2,7 +2,7 @@
 
 Written 2026-12-25 on branch `design/visual-system`, identity swapped to the Leosforge kit on `feat/leosforge-identity`. The tokens live in `src/tokens.css` and `src/tailwind-theme.css` (from the kit) and `src/styles.css` (type scale, widths, radii), the same colours in `src/lib/palette.ts` for the tests, the shared components in `src/components/ui.tsx`, `src/components/Comparison.tsx`, `src/components/Logo.tsx` and `src/components/parts.tsx`. `/design` shows the system; `/design/route` is the reference route page on a frozen copy of sample figures. Both exist only in the dev server (`npm run dev`), never in a published build, so frozen figures cannot be mistaken for current ones.
 
-**Identity: the Leosforge "Cut" kit** (chosen by the owner on 2026-12-25; the kit is `leosforge-brand/kit/`, read `kit/BRAND.md`). Airlanelog's mark is the Leosforge block with a climbing cut (level, 45 degrees, level), in the project accent gold. What comes from the kit, and where it lives here:
+**Identity: the Leosforge "Cut" kit** (chosen by the owner on 2026-12-25; the kit is `leosforge-brand/kit/`, read `kit/BRAND.md`). AirLaneLog's mark is the Leosforge block with a climbing cut (level, 45 degrees, level), in the project accent gold. What comes from the kit, and where it lives here:
 
 | Kit file | In this site |
 |---|---|
@@ -13,7 +13,7 @@ Written 2026-12-25 on branch `design/visual-system`, identity swapped to the Leo
 | `airlanelog/favicon/*`, `social/social-preview.png` | `public/` (favicon.ico and .svg, apple-touch-icon, icon-192/512, maskable icon, `site.webmanifest`, `social-preview.png`); `index.html` has the icon, manifest, `og:*` and `twitter:*` tags, the images pointing at this site's own `https://airlanelog.leosforge.xyz/social-preview.png`. |
 | `preview/palette.json` | not copied; `src/lib/palette.ts` holds the same colours for the tests. |
 
-To take a new version of the kit: copy `tokens.css`, `tailwind-theme.css`, the fonts and the files above, apply the one comment fix, update `palette.ts` and run `tests/palette.test.mjs`, which compares `palette.ts` with `tokens.css` value by value and tests every colour in it. The kit does not define the three group colours, their tints, `note` or `modelled`: those are this site's, carried through the kit file unchanged. Do not redraw, recolour or re-set the mark or the name (BRAND.md, "Do not").
+To take a new version of the kit: copy `tokens.css`, `tailwind-theme.css`, the fonts and the files above, update `palette.ts` and run `tests/palette.test.mjs`, which compares `palette.ts` with `tokens.css` value by value and tests every colour in it. The kit does not define the three group colours, their tints, `note` or `modelled`: those are this site's, carried through the kit file unchanged. Do not redraw, recolour or re-set the mark or the name (BRAND.md, "Do not").
 
 ## Direction
 
@@ -46,7 +46,7 @@ Light theme (dark values in `tokens.css` and `palette.ts`). Contrast is against 
 | `ink-3` | #66676a | captions, chart labels (smallest text) | 5.2 on bg |
 | `line` / `line-strong` | #e1e0db / #8c8c89 | hairlines / control borders, axis | line-strong 3.4 |
 | `frame` / `frame-ink` / `frame-ink-2` | #16171a / #f6f5f2 / #a2a3a6 | masthead | 7.1 |
-| `mark` / `mark-frame` | #b38700 / #e6b219 | the Airlanelog mark on the page / on the masthead (dark theme: #e6b219 for both) | 3.0 on bg, 9.2 on frame |
+| `mark` / `mark-frame` | #b38700 / #e6b219 | the AirLaneLog mark on the page / on the masthead (dark theme: #e6b219 for both) | 3.0 on bg, 9.2 on frame |
 | `accent-text` | #816200 (dark: #e6b219) | the accent as text | 5.2 on bg |
 | `sign` / `sign-ink` | #e6b219 / #16171a | route sign, selection, current-page bar, skip link | 9.2 |
 | `link` | #1a4fc4 | links, focus ring | 7.1 |
