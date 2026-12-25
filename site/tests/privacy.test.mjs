@@ -56,7 +56,7 @@ test('the retention periods of the privacy notice are those of the code', () => 
   assert.match(code, /SILVER_POSITION_DAYS\s*=\s*90/)
 })
 
-test('the Impressum takes the operator from the build environment and shows the contact address of the Sealanelog site', () => {
+test('the Impressum takes the operator from the build environment and shows the contact address of the SeaLaneLog site', () => {
   const operator = text(join(SITE, 'src', 'operator.tsx'))
   for (const key of ['NAME', 'CARE_OF', 'STREET', 'CITY']) assert.match(operator, new RegExp(`VITE_OPERATOR_${key}`))
   assert.match(operator, /contact@leosforge\.xyz/)

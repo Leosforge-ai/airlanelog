@@ -84,7 +84,7 @@ is unverified, so UK short and long-haul freighter legs receive no fallback row.
 
 ## The public site (feat/site)
 
-1. **Impressum values**: the name, c/o, street and city come from `site/.env.production.local` (`VITE_OPERATOR_NAME`, `_CARE_OF`, `_STREET`, `_CITY`), as on Sealanelog, so they are not in git. I did not read that file. Without them the build fails (a local preview shows marked placeholders).
+1. **Impressum values**: the name, c/o, street and city come from `site/.env.production.local` (`VITE_OPERATOR_NAME`, `_CARE_OF`, `_STREET`, `_CITY`), as on SeaLaneLog, so they are not in git. I did not read that file. Without them the build fails (a local preview shows marked placeholders).
 2. **Privacy notice**: it describes the planned set-up (Cloudflare Pages, Cloudflare Access with its `CF_Authorization` cookie, no analytics, no external request) and must be checked against the real one at launch, and by counsel. Check the removal address and the statement that requests are handled by hand.
 3. **Per-flight rows on the site**: removed on 2026-12-25 (feat/route-comparison-site). The site shows only cells that pass display rule A, no single flights and no hour sums.
 4. **AI label**: the footer and the privacy notice say the texts were drafted with AI assistance and are not yet reviewed. Review them and change the line.
@@ -175,8 +175,8 @@ Run `make purge` by hand first and check the list. A published run needs no posi
 
 ## Leosforge "Cut" identity (feat/leosforge-identity, 2026-12-25; not merged, not deployed)
 
-1. **Applied from the kit**: colours (light and dark, project gold), fonts (Host Grotesk for headings, Atkinson Hyperlegible Next for text), the Airlanelog logo (block with the climbing cut), favicons and app icons, web manifest, social preview with og/twitter tags pointing at the site's own `https://airlanelog.leosforge.xyz/social-preview.png`. The old logo, the old favicon and every old palette value are gone. Details: site/DESIGN.md.
-2. **Name spelling**: the logo, the favicon title and the social image say "Airlanelog", the page texts, the Impressum and the privacy notice say "AirLaneLog". They now differ on every page. Say which spelling to keep; renaming is `PRODUCT_NAME` in `site/src/brand.ts` plus the texts and the alt text of the logo.
-3. **Kit bug, fixed in the kit** (review, 2026-12-25): the header comment of `kit/tokens.css` contained a star-slash (`fonts/*/*.woff2`) that ended the comment early and made the CSS invalid for Tailwind. Fixed in the kit (local commit cddd25f in leosforge-brand); the site's `src/tokens.css` is now the kit's file unchanged.
+1. **Applied from the kit**: colours (light and dark, project gold), fonts (Host Grotesk for headings, Atkinson Hyperlegible Next for text), the AirLaneLog logo (block with the climbing cut), favicons and app icons, web manifest, social preview with og/twitter tags pointing at the site's own `https://airlanelog.leosforge.xyz/social-preview.png`. The old logo, the old favicon and every old palette value are gone. Details: site/DESIGN.md.
+2. **Name spelling (decided 2026-12-25)**: AirLaneLog and SeaLaneLog everywhere. The kit's logo files, favicon, social image and manifest were redrawn with that spelling and are in place (fix/airlanelog-name); page texts, titles, meta tags, Impressum and privacy notice already used it. Internal names (package, command, file and folder names, the `data-project` value) stay lower case `airlanelog`.
+3. **Kit comment bug**: fixed in the kit (its `tokens.css` header comment no longer contains a star-slash), so the site's copy is the kit file as it is.
 4. **Social image**: the Open Graph image is an absolute URL on this site, behind the Access wall; link previews from outside will not show it until the site is public.
 5. **Tests**: the palette test now reads `tokens.css`, checks every shipped colour (also the accents of the four other Leosforge projects), WCAG AA, and the colour-vision simulation; the group colours of the site were not changed.

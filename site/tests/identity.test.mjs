@@ -41,7 +41,7 @@ test('the masthead takes the dark lockup, the footer both, and the logo keeps th
   assert.match(surface, /lockup-light\.svg"[^>]*class="block logo-on-light"/)
   assert.match(surface, /lockup-dark\.svg"[^>]*class="block logo-on-dark"/)
   for (const height of [28, 24]) assert.ok(height >= 20, 'BRAND.md: a lockup is at least 20 px tall')
-  for (const file of ['dark', 'light']) assert.match(text(join(SITE, 'public', 'brand', `airlanelog-lockup-${file}.svg`)), /aria-label="Airlanelog"/)
+  for (const file of ['dark', 'light']) assert.match(text(join(SITE, 'public', 'brand', `airlanelog-lockup-${file}.svg`)), /aria-label="AirLaneLog"/)
 })
 
 test('tokens.css has no comment that ends early (a star-slash inside a comment broke Tailwind once)', () => {
@@ -49,4 +49,25 @@ test('tokens.css has no comment that ends early (a star-slash inside a comment b
   const left = strip(text(join(SITE, 'src', 'tokens.css')))
   assert.ok(!left.includes('*/') && !left.includes('/*'), 'a comment ends early or never ends')
   assert.ok(strip('/* fonts/*/*.woff2 */ a{}').includes('*/'), 'the check finds the old fault')
+})
+
+test('the names are spelled AirLaneLog and SeaLaneLog in every visible text, title, meta tag, manifest and logo file (owner decision 2026-12-25)', () => {
+  const wrong = /\b(?:Airlanelog|AirlaneLog|AirLanelog|Airlanelog|Sealanelog|SealaneLog|SeaLanelog|AIRLANELOG|SEALANELOG)\b/
+  const files = [
+    ...walk(join(SITE, 'src'), (p) => /\.(tsx?|css)$/.test(p)),
+    join(SITE, 'index.html'), join(SITE, 'public', 'site.webmanifest'), join(SITE, 'public', 'favicon.svg'), join(SITE, 'DESIGN.md'), join(SITE, 'PRODUCT.md'),
+    ...walk(join(SITE, 'public', 'brand'), (p) => p.endsWith('.svg')),
+    ...walk(join(SITE, 'tests'), (p) => /\.mjs$/.test(p) && !p.endsWith('identity.test.mjs')),
+  ]
+  for (const f of files) assert.doesNotMatch(text(f), wrong, f)
+  const html = text(join(SITE, 'index.html'))
+  assert.match(html, /<title>AirLaneLog<\/title>/)
+  assert.match(html, /property="og:site_name" content="AirLaneLog"/)
+  assert.match(html, /property="og:title" content="AirLaneLog"/)
+  assert.match(html, /name="twitter:title" content="AirLaneLog"/)
+  assert.equal(JSON.parse(text(join(SITE, 'public', 'site.webmanifest'))).name, 'AirLaneLog')
+  assert.match(text(join(SITE, 'public', 'favicon.svg')), /aria-label="AirLaneLog"/)
+  assert.match(text(join(SITE, 'src', 'brand.ts')), /PRODUCT_NAME = 'AirLaneLog'/)
+  // The legal texts take the name from PRODUCT_NAME and spell no product name of their own.
+  for (const page of ['Impressum', 'Datenschutz']) assert.doesNotMatch(text(join(SITE, 'src', 'pages', `${page}.tsx`)).replace(/\{PRODUCT_NAME\}/g, ''), /\bAirLaneLog\b/, `${page} names the product only through PRODUCT_NAME`)
 })

@@ -408,11 +408,11 @@ This ends the empty Gold of run a8be8715: `gold.v_publishable` requires a verifi
 
 ## The public site, built locally (feat/site)
 
-Owner decision of 2026-12-23: build the site locally and say what is needed from Cloudflare. `site/` is a static React 19, Vite 7, Tailwind 4 and TypeScript app (the stack of Sealanelog, system fonts only) that reads only the published files: `airlanelog site-data` (`sitedata.py`) verifies the release record, the Gold Parquet digests and the audit bundle of every published day and writes plain JSON under `site/public/data/`.
+Owner decision of 2026-12-23: build the site locally and say what is needed from Cloudflare. `site/` is a static React 19, Vite 7, Tailwind 4 and TypeScript app (the stack of SeaLaneLog, system fonts only) that reads only the published files: `airlanelog site-data` (`sitedata.py`) verifies the release record, the Gold Parquet digests and the audit bundle of every published day and writes plain JSON under `site/public/data/`.
 Nothing but Gold and the static files goes in, and an identifier-like key refuses the export. Per-flight rows carry the figures (CO2e rounded to two significant digits) and flags, no airport, airline, aircraft, flight number or time of day (review fix: with exact figures to 0.1 kg, unique for 98% of the legs, and the hour, 231 airports and 39 routes with a single flight could be matched to a row and then to a timetable; the hour is now only summed over all flights). The export refuses a day with an unverified factor set.
 Pages: home, data (routes, airports, airlines, aircraft types, anonymous single flights), analysis (dashboards, coverage of the regions with the legs needed to open each closed one, why there is no forecast), methodology, disclosures (generated from the disclosure block of the data, with the verification record of the emission factors), sources and credits, Impressum and privacy notice (German binding, English version).
 Every figure goes through `<Figure>`, which puts the kinds of filled-in values that can change it, with their share of legs, and the fuel model caveat next to it. Okabe and Ito palette with patterns and direct labels, contrast tested. No cookies, no browser storage, no external request, no analytics.
-Preview: `make site-preview SITE_DATA_DIR=data/candidate-2026-12-18`, then http://127.0.0.1:4173. `make test` also runs the site tests and the type check (27 node tests, 9 Python tests of the export). The live aircraft map is a marked placeholder: it needs the provider's permission and a privacy review. The operator details of the Impressum are read from the untracked `site/.env.production.local` (as on Sealanelog).
+Preview: `make site-preview SITE_DATA_DIR=data/candidate-2026-12-18`, then http://127.0.0.1:4173. `make test` also runs the site tests and the type check (27 node tests, 9 Python tests of the export). The live aircraft map is a marked placeholder: it needs the provider's permission and a privacy review. The operator details of the Impressum are read from the untracked `site/.env.production.local` (as on SeaLaneLog).
 
 ### First upload of the site, behind the access wall (2026-12-24)
 
@@ -465,4 +465,8 @@ Route search matched any text containing the typed letters ("FRA" inside "San Fr
 
 ### Leosforge "Cut" identity (feat/leosforge-identity, 2026-12-25; not merged)
 
-Tokens, fonts, logo, favicons, manifest and social image from the brand kit; palette.ts and its tests follow tokens.css; DESIGN.md points at the kit. Open: "Airlanelog" (logo) against "AirLaneLog" (texts); one-line fix needed in the kit's tokens.css comment.
+Tokens, fonts, logo, favicons, manifest and social image from the brand kit; palette.ts and its tests follow tokens.css; DESIGN.md points at the kit. Open: "AirLaneLog" (logo) against "AirLaneLog" (texts); one-line fix needed in the kit's tokens.css comment.
+
+### Names (fix/airlanelog-name, 2026-12-25; not merged)
+
+Owner decision: AirLaneLog and SeaLaneLog everywhere. Redrawn logo lockups, favicon, social image and manifest from the kit (leosforge-brand 3a27250) in place; comments, docs, meta tags and tests use the spelling, and a test fails if the old one returns. Internal names stay lower case `airlanelog`.

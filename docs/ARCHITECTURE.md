@@ -57,7 +57,7 @@ space for staging, spill, reference data and retained run versions.
 
 The [DuckDB settings](../sql/01_schema.sql) in `control.retention_policy` record the periods below, and `airlanelog purge` enforces them (see the Retention paragraph of the pipeline section below).
 
-The original defaults (Bronze, a hot buffer, Silver positions and Gold snapshots) came from the sibling project Sealanelog at revision `25a4066`, whose evidence is not repeated here. AirLaneLog's own decisions below replace them.
+The original defaults (Bronze, a hot buffer, Silver positions and Gold snapshots) came from the sibling project SeaLaneLog at revision `25a4066`, whose evidence is not repeated here. AirLaneLog's own decisions below replace them.
 
 | Data | AirLaneLog setting |
 | --- | --- |

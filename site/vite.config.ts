@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       {
-        // The Impressum needs the operator's name and address, which are not in git (same rule as Sealanelog): fail the build without them.
+        // The Impressum needs the operator's name and address, which are not in git (same rule as SeaLaneLog): fail the build without them.
         name: 'operator-details',
         buildStart() {
           const missing = ['NAME', 'CARE_OF', 'STREET', 'CITY'].map((key) => `VITE_OPERATOR_${key}`).filter((key) => !env[key]?.trim())
