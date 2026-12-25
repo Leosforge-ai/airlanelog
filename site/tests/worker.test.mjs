@@ -59,7 +59,7 @@ test('a valid message is sent once, from noreply to contact, with its own token'
   assert.equal(send.url, 'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/email/sending/send')
   assert.equal(send.init.headers.authorization, 'Bearer fake-token-123')
   const mail = JSON.parse(send.init.body)
-  assert.equal(mail.from, 'noreply@leosforge.xyz')
+  assert.equal(mail.from, 'noreply@airlanelog.leosforge.xyz')
   assert.equal(mail.subject, 'AirLaneLog contact form')
   assert.equal(mail.to, 'contact@leosforge.xyz')
   assert.equal(mail.reply_to, 'ada@example.org')
