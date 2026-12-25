@@ -1,39 +1,40 @@
 import type { ReactNode } from 'react'
-import { PRODUCT_NAME } from '../brand.ts'
+import { Logo } from './Logo.tsx'
 import { go, link } from '../nav.tsx'
 
 const NAV: [string, string][] = [['/', 'Routes'], ['/types', 'Aircraft types'], ['/airlines', 'Airlines'], ['/coverage', 'Data quality and coverage'], ['/methodology', 'Method'], ['/disclosures', 'Disclosures'], ['/sources', 'Sources']]
 
+/** The frame of every page: a dark masthead with the sign mark and the navigation, the page, and a quiet footer with the licence and notices. */
 export default function Layout({ current, children }: { current: string; children: ReactNode }) {
   return (
-    <>
+    <div className="flex min-h-screen flex-col">
       <a className="skip" href="#main">Skip to the content</a>
-      <header style={{ borderBottom: '1px solid var(--line)' }}>
-        <div className="wide" style={{ paddingTop: '0.4rem', paddingBottom: '0.4rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-          <a href="/" onClick={(e) => { e.preventDefault(); go('/') }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '1.1rem', color: '#fff', textDecoration: 'none', minHeight: 44 }}>
-            <img src="/favicon.svg" alt="" width="26" height="26" />{PRODUCT_NAME}
+      <header className="bg-frame text-frame-ink">
+        <div className="mx-auto flex max-w-[var(--container-frame)] flex-wrap items-center gap-x-6 px-5 sm:px-8">
+          <a href="/" onClick={(e) => { e.preventDefault(); go('/') }} className="inline-flex min-h-14 items-center gap-2.5 text-[1.125rem] font-extrabold tracking-[0.01em] text-frame-ink no-underline hover:text-frame-ink">
+            <Logo />
           </a>
-          <nav className="nav" aria-label="Main">
-            {NAV.map(([to, label]) => (
-              <span key={to}>{link(to, label, undefined, current === to)}</span>
-            ))}
+          <nav className="nav -mx-3 flex basis-full overflow-x-auto whitespace-nowrap pb-1 lg:mx-0 lg:basis-auto lg:flex-1 lg:justify-end lg:pb-0" aria-label="Main">
+            {NAV.map(([to, label]) => <span key={to} className="flex">{link(to, label, undefined, current === to)}</span>)}
           </nav>
         </div>
       </header>
-      <div id="main" tabIndex={-1}>{children}</div>
-      <footer style={{ borderTop: '1px solid var(--line)' }}>
-        <div className="wide muted" style={{ fontSize: '0.88rem', paddingTop: '1rem', paddingBottom: '1.5rem' }}>
-          <nav aria-label="Legal" className="nav" style={{ display: 'flex', flexWrap: 'wrap' }}>
-            {link('/impressum', 'Impressum')}{link('/datenschutz', 'Datenschutz')}{link('/sources', 'Sources and credits')}{link('/disclosures', 'Disclosures')}
-          </nav>
-          <p style={{ margin: '0.5rem 0' }}>
-            {PRODUCT_NAME} v{__APP_VERSION__}. A private preview: figures are estimates, not a certified report and not for navigation. The code is licensed under the PolyForm Noncommercial License 1.0.0:
-            source-available, not open source. Data derived from adsb.lol are under ODbL-1.0 (see Sources). Texts of this site were drafted with AI assistance (EU AI Act, Art. 50) and
-            are not yet reviewed by the operator.
-          </p>
+      <div id="main" tabIndex={-1} className="flex-1 outline-none">{children}</div>
+      <footer className="border-t border-line bg-surface">
+        <div className="mx-auto grid max-w-[var(--container-frame)] gap-6 px-5 py-8 sm:grid-cols-[1fr_2fr] sm:px-8">
+          <div>
+            <p className="!m-0 font-extrabold"><Logo size={22} tone="surface" /></p>
+            <nav aria-label="Legal" className="footer-nav mt-2 flex flex-wrap gap-x-4">
+              {link('/impressum', 'Impressum')}{link('/datenschutz', 'Datenschutz')}{link('/sources', 'Sources and credits')}{link('/disclosures', 'Disclosures')}{import.meta.env.DEV && link('/design', 'Design system')}
+            </nav>
+          </div>
+          <div className="space-y-2 text-small text-ink-2 [&_p]:m-0 [&_p]:max-w-[var(--container-read)]">
+            <p><strong className="text-ink">A private preview.</strong> Figures are estimates, not a certified report and not for navigation.</p>
+            <p>Version {__APP_VERSION__}. The code is licensed under the PolyForm Noncommercial License 1.0.0: source-available, not open source. Data derived from adsb.lol are under ODbL-1.0 (see Sources). Font: Atkinson Hyperlegible Next, SIL Open Font License 1.1.</p>
+            <p>Texts of this site were drafted with AI assistance (EU AI Act, Art. 50) and are not yet reviewed by the operator.</p>
+          </div>
         </div>
       </footer>
-    </>
+    </div>
   )
 }

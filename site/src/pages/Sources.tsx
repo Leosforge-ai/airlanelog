@@ -43,8 +43,8 @@ export default function Sources() {
         <section key={g.group}>
           <h2>{g.group}</h2>
           {g.rows.map((r) => (
-            <div key={r.name} className="panel" style={{ margin: '0.6rem 0' }}>
-              <h3 style={{ margin: 0 }}>{r.href ? <a href={r.href} rel="noreferrer noopener">{r.name}</a> : r.name}</h3>
+            <div key={r.name} className="card my-3">
+              <h3 className="!m-0">{r.href ? <a href={r.href} rel="noreferrer noopener">{r.name}</a> : r.name}</h3>
               <p><strong>Used for.</strong> {r.use}</p>
               <p><strong>Licence.</strong> {r.licence}</p>
               <p className="muted"><strong>Credit.</strong> {r.credit}</p>

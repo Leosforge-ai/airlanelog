@@ -1,47 +1,67 @@
 import { useState } from 'react'
 import { WithBase, useResource, WithResource } from '../DataContext.tsx'
 import Figure from '../components/Figure.tsx'
-import { link } from '../nav.tsx'
+import { go, link } from '../nav.tsx'
 import { loadDay } from '../lib/data.ts'
 import { routePath } from '../lib/router.ts'
 import { airportName, searchRoutes } from '../lib/view.ts'
 import { int, regionName, tonnes } from '../lib/format.ts'
 import type { DayFile, Meta, SearchFile } from '../lib/types.ts'
 import { PRODUCT_NAME } from '../brand.ts'
+import { Note, RouteSign } from '../components/ui.tsx'
 
 export default function Home() {
   return (
     <main className="wide">
-      <h1>{PRODUCT_NAME}: how much CO2e does a flight on your route cause?</h1>
-      <p>
-        {PRODUCT_NAME} rebuilds airline flights from the positions that aircraft broadcast openly and estimates the fuel and CO2e of each, then compares aircraft types and airlines <strong>on the same route</strong>.
-        Every figure is an estimate from a model, and everything that had to be filled in is shown next to it.
-      </p>
-      <p className="banner" role="note">
-        <strong>Private preview.</strong> The fuel model was checked against what US airlines report per flight hour, not against measured fuel of single flights. Do not use the figures as a certified emissions report or for navigation.
-      </p>
-      <WithBase>{({ meta, search, index }) => (
-        <>
-          <RouteSearch search={search} />
-          <p className="muted">
-            {int(index.routes)} routes have enough flights to be shown: at least {meta.window.rules.min_flights} flights on {meta.window.rules.min_days} days by {meta.window.rules.min_aircraft} different aircraft, in the {meta.window.days} days to {meta.window.end}.
-            Smaller routes are not shown: one day, one aircraft or a handful of flights would say more about that flight than about the route.
-          </p>
-          <h2>Busiest routes seen</h2>
-          <ul>{[...new Map(search.routes.map((r) => [r.key, r])).values()].slice(0, 8).map((r) => {
-            const a = search.airports.find((x) => x.icao === r.origin)
-            const b = search.airports.find((x) => x.icao === r.dest)
-            return <li key={r.key}>{link(routePath(r.key), `${a ? (a.city ?? a.name) : r.origin} – ${b ? (b.city ?? b.name) : r.dest}`)} <span className="muted">({r.key})</span></li>
-          })}</ul>
-          <h2>More</h2>
-          <ul>
-            <li>{link('/types', 'Aircraft types')}: which types emit less per passenger-km at a given distance, and which are not compared and why.</li>
-            <li>{link('/airlines', 'Airlines')}: with the aircraft they fly, because most of what separates airlines on a route is the aircraft.</li>
-            <li>{link('/coverage', 'Data quality and coverage')}: which regions are covered on which day, what is filled in, how the fuel model was checked and what is not modelled.</li>
-          </ul>
-          <DayTotals meta={meta} last={index.days[index.days.length - 1].day} />
-        </>
-      )}</WithBase>
+      <header className="mb-8">
+        <h1 className="!mb-3"><span className="sr-only">{PRODUCT_NAME}: </span>How much CO2e does a flight on your route cause?</h1>
+        <p className="lead !mt-0">
+          {PRODUCT_NAME} rebuilds airline flights from the positions that aircraft broadcast openly and estimates the fuel and CO2e of each, then compares aircraft types and airlines <strong className="text-ink">on the same route</strong>.
+          Every figure is an estimate from a model, and everything that had to be filled in is shown next to it.
+        </p>
+      </header>
+      <WithBase>{({ meta, search, index }) => {
+        const busiest = [...new Map(search.routes.map((r) => [r.key, r])).values()].slice(0, 8)
+        const ap = (icao: string) => search.airports.find((x) => x.icao === icao)
+        return (
+          <>
+            <RouteSearch search={search} />
+            <p className="text-small text-ink-2">
+              {int(index.routes)} routes have enough flights to be shown: at least {meta.window.rules.min_flights} flights on {meta.window.rules.min_days} days by {meta.window.rules.min_aircraft} different aircraft, in the {meta.window.days} days to {meta.window.end}.
+              Smaller routes are not shown: one day, one aircraft or a handful of flights would say more about that flight than about the route.
+            </p>
+            <Note title="Private preview.">
+              The fuel model was checked against what US airlines report per flight hour, not against measured fuel of single flights. Do not use the figures as a certified emissions report or for navigation.
+            </Note>
+
+            <h2>Busiest routes seen</h2>
+            <ul className="!list-none !p-0 grid gap-2 sm:grid-cols-2">{busiest.map((r) => {
+              const a = ap(r.origin)
+              const b = ap(r.dest)
+              return (
+                <li key={r.key} className="!m-0 !max-w-none">
+                  <a href={routePath(r.key)} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); go(routePath(r.key)) }}
+                    className="flex min-h-14 items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-3 py-2 no-underline text-ink hover:border-line-strong hover:text-ink">
+                    <RouteSign size="small" from={a?.iata ?? r.origin} to={b?.iata ?? r.dest} both />
+                    <span className="min-w-0 leading-tight">
+                      <span className="block font-bold">{a ? (a.city ?? a.name) : r.origin} – {b ? (b.city ?? b.name) : r.dest}</span>
+                      <span className="block text-caption text-ink-3">{int(r.flights)} flights · ({r.key})</span>
+                    </span>
+                  </a>
+                </li>
+              )
+            })}</ul>
+
+            <h2>More</h2>
+            <dl className="m-0 grid gap-x-6 gap-y-3 sm:grid-cols-[13rem_1fr]">
+              <dt className="font-bold">{link('/types', 'Aircraft types')}</dt><dd className="m-0 text-ink-2">Which types emit less per passenger-km at a given distance, and which are not compared and why.</dd>
+              <dt className="font-bold">{link('/airlines', 'Airlines')}</dt><dd className="m-0 text-ink-2">With the aircraft they fly, because most of what separates airlines on a route is the aircraft.</dd>
+              <dt className="font-bold">{link('/coverage', 'Data quality and coverage')}</dt><dd className="m-0 text-ink-2">Which regions are covered on which day, what is filled in, how the fuel model was checked and what is not modelled.</dd>
+            </dl>
+            <DayTotals meta={meta} last={index.days[index.days.length - 1].day} />
+          </>
+        )
+      }}</WithBase>
     </main>
   )
 }
@@ -53,20 +73,25 @@ export function RouteSearch({ search, initial = ['', ''] }: { search: SearchFile
   const hits = from.trim().length >= 2 || to.trim().length >= 2 ? searchRoutes(search, from, to) : []
   const typed = from.trim().length >= 2 || to.trim().length >= 2
   return (
-    <section aria-labelledby="search-h">
-      <h2 id="search-h">Find a route</h2>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <label>From <br /><input className="search" type="search" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="FRA, Frankfurt, Heathrow…" aria-label="From: airport code, city or name" /></label>
-        <label>To <br /><input className="search" type="search" value={to} onChange={(e) => setTo(e.target.value)} placeholder="JFK, New York…" aria-label="To: airport code, city or name" /></label>
+    <section aria-labelledby="search-h" className="card !p-5 sm:!p-7 border-line-strong">
+      <h2 id="search-h" className="!mt-0 !mb-4">Find a route</h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-small font-bold">From<input className="search mt-1" type="search" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="FRA, Frankfurt, Heathrow…" aria-label="From: airport code, city or name" /></label>
+        <label className="text-small font-bold">To<input className="search mt-1" type="search" value={to} onChange={(e) => setTo(e.target.value)} placeholder="JFK, New York…" aria-label="To: airport code, city or name" /></label>
       </div>
-      <p className="muted" style={{ fontSize: '0.9rem' }}>Both directions of a pair are one route page. With only one box filled, every route from or to a match is listed.</p>
+      <p className="!mb-0 mt-3 text-small text-ink-2">Both directions of a pair are one route page. With only one box filled, every route from or to a match is listed.</p>
       <div aria-live="polite">
-        {typed && hits.length === 0 && <p>No route with enough flights matches. Try an airport code, or check that both ends are in a region that is covered (see {link('/coverage', 'coverage')}).</p>}
+        {typed && hits.length === 0 && <p className="!mb-0 mt-4 font-semibold">No route with enough flights matches. Try an airport code, or check that both ends are in a region that is covered (see {link('/coverage', 'coverage')}).</p>}
         {hits.length > 0 && (
-          <ul>{hits.map((h) => {
+          <ul className="!list-none !p-0 !mb-0 mt-4 border-t border-line">{hits.map((h) => {
             const a = search.airports.find((x) => x.icao === h.from)
             const b = search.airports.find((x) => x.icao === h.to)
-            return <li key={h.key}>{link(routePath(h.key), `${airportName(a ? { ...a, continent: '' } : undefined, h.from)} ⇄ ${airportName(b ? { ...b, continent: '' } : undefined, h.to)}`)} <span className="muted">{int(h.flights)} flights seen on up to {h.days} days</span></li>
+            return (
+              <li key={h.key} className="!m-0 !max-w-none flex flex-wrap items-baseline justify-between gap-x-4 border-b border-line py-2.5">
+                <span className="font-bold">{link(routePath(h.key), `${airportName(a ? { ...a, continent: '' } : undefined, h.from)} ⇄ ${airportName(b ? { ...b, continent: '' } : undefined, h.to)}`)}</span>
+                <span className="text-small text-ink-2">{int(h.flights)} flights seen on up to {h.days} days</span>
+              </li>
+            )
           })}</ul>
         )}
       </div>
@@ -82,15 +107,15 @@ function DayTotals({ meta, last }: { meta: Meta; last: string }) {
       const closed = day.regions.filter((r) => !r.open)
       return (
         <>
-          <h2>Context: the last day, {day.day}</h2>
-          <Figure id="day-totals">
+          <div className="mt-14"><Figure id="day-totals" level={2}>
+            <p className="!mt-0 text-small text-ink-2">{day.day}, the last day of the window.</p>
             <div className="kpi">
               <div className="panel"><b>{int(day.legs)}</b><span>flights in the covered regions: {open.map((r) => regionName(r.region)).join(', ')}</span></div>
               <div className="panel"><b>{tonnes(day.totals.wtw_full_leg_kg)}</b><span>CO2e (estimate, well to wake) of the fully observed flights; {int(day.totals.legs_observed_segment_only)} flights seen only in part are not added</span></div>
               <div className="panel"><b>{closed.length}</b><span>regions not covered that day because too many flights lack a known airport ({closed.map((r) => regionName(r.region)).join(', ')}). {link('/coverage', 'Why')}</span></div>
             </div>
-          </Figure>
-          <p className="muted">Totals are context: the comparisons above use {meta.window.days} days of flights, not one.</p>
+          </Figure></div>
+          <p className="text-small text-ink-2">Totals are context: the comparisons above use {meta.window.days} days of flights, not one.</p>
         </>
       )
     }}</WithResource>

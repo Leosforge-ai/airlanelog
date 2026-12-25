@@ -7,9 +7,9 @@ import type { DayFile, Meta, SiteIndex } from '../lib/types.ts'
 
 export default function Coverage() {
   return (
-    <main className="doc">
+    <main className="wide">
       <h1>Data quality and coverage</h1>
-      <p>
+      <p className="lead">
         What the site covers, what had to be filled in and how much, how the fuel model was checked, and what it does not model. Written to be read before trusting a figure.
       </p>
       <WithBase>{({ index, meta }) => <Body index={index} meta={meta} />}</WithBase>

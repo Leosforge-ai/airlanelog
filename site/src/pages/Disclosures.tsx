@@ -19,8 +19,8 @@ export default function Disclosures() {
               <ul>{meta.general.map((g) => <li key={g}>{g}</li>)}{meta.window.disclosure.map((g) => <li key={g}>{g}</li>)}</ul>
               <h2>The kinds, with their share of the {int(meta.window.legs)} flights of the window</h2>
               {meta.kinds.map((k) => (
-                <section key={k.code} id={k.code} className="panel" style={{ margin: '0.8rem 0' }}>
-                  <h3 style={{ margin: 0 }}>{k.title} <code style={{ fontSize: '0.8rem', fontWeight: 400 }}>{k.code}</code></h3>
+                <section key={k.code} id={k.code} className="card my-3 scroll-mt-6">
+                  <h3 className="!m-0">{k.title} <code className="ml-1 text-caption font-normal">{k.code}</code></h3>
                   <p><strong>{k.window_pct === 0 ? 'No flight of the window.' : `${pct(k.window_pct)} of flights.`}</strong> {k.text}</p>
                   <p className="muted"><strong>Measured effect.</strong> {EFFECTS[k.code]}</p>
                 </section>
@@ -35,8 +35,8 @@ export default function Disclosures() {
                 <>
                   <p>Status <strong>{v.status}</strong>{v.verified_by ? `: ${v.verified_by}, ${v.verified_on}` : ''}. Record version {v.seed_version}, digest <code>{v.seed_sha256.slice(0, 16)}…</code>.</p>
                   {v.constants.map((c) => (
-                    <div key={c.name} className="panel" style={{ margin: '0.6rem 0' }}>
-                      <h3 style={{ margin: 0 }}>{c.name.replaceAll('_', ' ')} = {c.value} {c.unit}</h3>
+                    <div key={c.name} className="card my-3">
+                      <h3 className="!m-0">{c.name.replaceAll('_', ' ')} = {c.value} {c.unit}</h3>
                       <p>{c.method}</p>
                       <ul>{c.sources.map((s) => <li key={s.document + s.locator}>{s.document}, {s.edition}, {s.locator}</li>)}</ul>
                       {c.caveat && <p className="muted"><strong>Caveat.</strong> {c.caveat}</p>}
