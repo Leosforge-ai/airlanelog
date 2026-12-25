@@ -514,3 +514,47 @@ def test_a_run_named_in_any_release_record_is_never_stale(failed_lake):
     release(failed_lake, "2026-12-21", F)  # F becomes a published run too: two current runs, the day is skipped, nothing deleted
     result = purge(failed_lake, RECENT, dry_run=False)
     assert result["partitions"] == [] and len(left(failed_lake)) == 6
+
+
+# Run tables (runs/<run>/): they go with the positions of a superseded or stale run; the current run's stay.
+
+
+def run_tables(root, run, day=None, status=None, at=None):
+    path = root / "runs" / run
+    (path / "fact_flight_leg").mkdir(parents=True, exist_ok=True)
+    (path / "fact_flight_leg" / "data_0.parquet").write_bytes(b"t" * 50)
+    if day:
+        (path / "pipeline_manifest.json").write_text(json.dumps({"run_id": run, "day": day, "status": status, "steps": {"build": {"at": at}}}))
+    return path
+
+
+def test_the_tables_of_a_superseded_run_go_and_the_current_run_keeps_its_own(day_lake):
+    run_tables(day_lake, A)
+    run_tables(day_lake, B)
+    result = purge(day_lake, RECENT, dry_run=False)
+    assert not (day_lake / "runs" / A).exists() and (day_lake / "runs" / B / "fact_flight_leg" / "data_0.parquet").exists()
+    tables = [p for p in result["partitions"] if p["kind"] == "superseded_run_tables"]
+    assert [(p["path"], p["run_id"], p["superseded_by"], p["bytes"]) for p in tables] == [(f"runs/{A}", A, B, 50)]
+    assert (day_lake / "audit" / A / "audit_bundle.json").exists()  # the audit bundle of the superseded run stays
+    log = [json.loads(line) for line in (day_lake / "retention_log.jsonl").read_text().splitlines()]
+    assert any(p["kind"] == "superseded_run_tables" for entry in log for p in entry["partitions"])
+
+
+def test_a_failed_run_is_found_from_its_pipeline_manifest_when_its_state_archive_is_gone(failed_lake):
+    (failed_lake / f"work/2026-12-21/state-{F}.json").unlink()
+    run_tables(failed_lake, F, "2026-12-21", "QA_FAILED", "2026-12-21T10:00:00+00:00")
+    run_tables(failed_lake, B, "2026-12-21", "PUBLISHED", "2026-12-21T12:00:00+00:00")
+    result = purge(failed_lake, RECENT, dry_run=False)
+    assert sorted(p["kind"] for p in result["partitions"]) == ["stale_positions"] * 3 + ["stale_run_tables"]
+    assert not (failed_lake / "runs" / F).exists() and (failed_lake / "runs" / B).exists()
+    assert left(failed_lake) == [f"run-{B}-0.parquet"] * 3
+
+
+def test_a_run_that_is_any_days_current_state_is_never_stale(failed_lake):
+    # F's own manifest says it failed before B was built, but F is now the live attempt of the day (state.json): kept with its tables
+    (failed_lake / f"work/2026-12-21/state-{F}.json").unlink()
+    write_state(failed_lake, "2026-12-21", F, "QA_FAILED", "2026-12-21T10:00:00+00:00", archived=False)
+    write_state(failed_lake, "2026-12-21", B, "PUBLISHED", "2026-12-21T12:00:00+00:00")
+    run_tables(failed_lake, F, "2026-12-21", "QA_FAILED", "2026-12-21T10:00:00+00:00")
+    assert purge(failed_lake, RECENT, dry_run=False)["partitions"] == []
+    assert (failed_lake / "runs" / F).exists() and len(left(failed_lake)) == 6
