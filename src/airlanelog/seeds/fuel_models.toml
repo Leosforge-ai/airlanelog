@@ -49,6 +49,7 @@ code = "A20N"
 model = "A320"
 scale = 0.84
 comparable = false
+reason = "Runs on the A320 model with the ratio found for the A321neo; no airline report allows a check for this type."
 unc_pct = 15.0
 evidence = "no clean yardstick in our legs; ratio borrowed from A21N; NKS (BTS only, no December legs) reports A20N/A320 fuel per hour 0.86 and A21N/A321 0.84; F9 fleet total 2,654 kg/h (BTS) against 1,940 kg/h (model before the correction)"
 
@@ -57,6 +58,7 @@ code = "A19N"
 model = "A319"
 scale = 0.84
 comparable = false
+reason = "Runs on the A319 model with the ratio found for the A321neo; no airline report allows a check for this type."
 unc_pct = 15.0
 evidence = "no yardstick; ratio borrowed from A21N"
 
@@ -80,6 +82,7 @@ evidence = "B77W 183,470 h, AAL and UAL; whole-flight 0.71, cruise-only 0.71; ca
 code = "B77L"
 cruise_scale = 0.71
 comparable = false
+reason = "A freighter on the 777-300ER model; the ratio was checked on two freight airlines only."
 unc_pct = 15.0
 evidence = "uses the B77W model; the B77W cruise-only factor is applied. Freighter carriers FDX and CKS (no reference types of their own, judged against the median reference ratio of the passenger carriers) give 0.63 and 0.67: the 0.72 may leave the 777F up to about 12% high"
 
@@ -109,102 +112,119 @@ evidence = "B789 418,720 h, AAL, ASA and UAL; whole-flight 0.83, cruise-only 0.8
 [[type]]
 code = "B744"
 comparable = false
+reason = "Only freight airlines report this type, so the model cannot be told apart from those airlines' habits."
 unc_pct = 40.0
 evidence = "freighter carriers only (GTI, CKS, UPS; none flies a reference type, so carrier and type cannot be separated): model 1.27 to 1.41 times the yardstick against the passenger carriers' median reference ratio; not corrected"
 
 [[type]]
 code = "B748"
 comparable = false
+reason = "Only freight airlines report this type, so the model cannot be told apart from those airlines' habits."
 unc_pct = 30.0
 evidence = "freighter carriers only (UPS, GTI; no reference types): model 1.23 to 1.39 times the yardstick against the median reference ratio; not corrected"
 
 [[type]]
 code = "A359"
 comparable = false
+reason = "Only one airline (Delta) reports this type in the US figures, so the model could not be checked."
 unc_pct = 40.0
 evidence = "one carrier (DAL, 189,040 h): model 1.33 to 1.37 times the yardstick; not corrected (one carrier); the band covers the offset"
 
 [[type]]
 code = "A333"
 comparable = false
+reason = "Only one usable airline report exists for this type, so the model could not be checked."
 unc_pct = 20.0
 evidence = "one usable carrier (DAL; ASA's line of 1,518 kg/h is a quarter of DAL's and implausible, probably a part-period filing): model 0.90 of the yardstick after the reference share; not corrected"
 
 [[type]]
 code = "CRJ9"
 comparable = false
+reason = "One airline only, and the model uses the drag figures of another aircraft."
 unc_pct = 30.0
 evidence = "one carrier with legs (SKW; BTS has EDV, JIA and SKW within 1% of each other): model 0.80 of the yardstick; the model uses the E75L drag polar; not corrected"
 
 [[type]]
 code = "CRJ2"
 comparable = false
+reason = "One airline only, and the model is an Embraer 145 with the drag figures of another aircraft."
 unc_pct = 50.0
 evidence = "one carrier (SKW): model 0.65 of the yardstick; the model is an E145 airframe with the E75L drag polar; not corrected"
 
 [[type]]
 code = "E290"
 comparable = false
+reason = "A geared-turbofan type on the model of an older engine; no airline report to check it."
 unc_pct = 30.0
 evidence = "an E190-E2 (geared turbofan) on the E190 model (CF34-10E5): the same flaw as the A320 family neos, no yardstick"
 
 [[type]]
 code = "AT72"
 comparable = false
+reason = "A turboprop modelled with a jet aircraft model."
 unc_pct = 50.0
 evidence = "a turboprop on an E145 jet model"
 
 [[type]]
 code = "AT75"
 comparable = false
+reason = "A turboprop modelled with a jet aircraft model."
 unc_pct = 50.0
 evidence = "a turboprop on an E145 jet model"
 
 [[type]]
 code = "AT76"
 comparable = false
+reason = "A turboprop modelled with a jet aircraft model."
 unc_pct = 50.0
 evidence = "a turboprop on an E145 jet model"
 
 [[type]]
 code = "MD11"
 comparable = false
+reason = "A three-engine freighter modelled with a 777 model."
 unc_pct = 40.0
 evidence = "a three-engine freighter on the B773 model"
 
 [[type]]
 code = "SU95"
 comparable = false
+reason = "Modelled with the model of an Embraer E170."
 unc_pct = 40.0
 evidence = "a Superjet on the E170 model"
 
 [[type]]
 code = "A306"
 comparable = false
+reason = "Modelled with the model of another aircraft (an A330)."
 unc_pct = 50.0
 evidence = "an A300-600 on the A332 model; freighter carriers UPS and FDX (no reference types) put the model about 1.45 times their fuel per hour"
 
 [[type]]
 code = "A310"
 comparable = false
+reason = "Modelled with the model of another aircraft (an A319)."
 unc_pct = 30.0
 evidence = "an A310 on the A319 model"
 
 [[type]]
 code = "B762"
 comparable = false
+reason = "Modelled with the model of another aircraft (a 767-300)."
 unc_pct = 30.0
 evidence = "a 767-200 on the B763 model with the B752 drag polar"
 
 [[type]]
 code = "B733"
 comparable = false
+reason = "Modelled with the model of another aircraft (a 737-400)."
 unc_pct = 30.0
 evidence = "a 737-300 on the B734 model"
 
 [[type]]
 code = "B735"
 comparable = false
+reason = "Modelled with the model of another aircraft (a 737-400)."
 unc_pct = 30.0
 evidence = "a 737-500 on the B734 model"
 

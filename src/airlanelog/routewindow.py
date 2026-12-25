@@ -20,7 +20,9 @@ import duckdb
 
 from . import disclosure
 from .errors import SafeError
-from .sitedata import FORBIDDEN_KEY, _sha256, _verify_release
+from .releasefiles import FORBIDDEN_KEY
+from .releasefiles import sha256_file as _sha256
+from .releasefiles import verify_release as _verify_release
 
 MART = "mart_route_window"
 LEG_MART = "mart_leg_route_current"

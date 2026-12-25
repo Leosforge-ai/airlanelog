@@ -1,50 +1,41 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { forbiddenKeys, validateDay } from '../src/lib/data.ts'
-import { allRows, checkLegs, decodeKinds } from '../src/lib/legs.ts'
-import { fixtureDay } from './helpers.mjs'
+import { forbiddenKeys, validate } from '../src/lib/data.ts'
+import { matchRoute } from '../src/lib/router.ts'
+import { fixture, walk, text } from './helpers.mjs'
+import { FIXTURE } from './helpers.mjs'
 
-test('the published fixture is a consistent day', () => {
-  const { entry, parts } = fixtureDay()
-  assert.deepEqual(validateDay(entry, parts), [])
-  assert.equal(parts.legs.n, 2)
+test('the published fixture is schema 2 and every file passes the checks of the site', () => {
+  const f = fixture()
+  for (const [name, file] of Object.entries({ index: f.index, meta: f.meta, search: f.search, types: f.types, operators: f.operators })) assert.equal(validate(name, file), file)
+  assert.equal(validate('route', f.route('EDDF-EGLL'), (r) => (r.route_key === 'EDDF-EGLL' ? null : 'wrong')).route_key, 'EDDF-EGLL')
+  assert.throws(() => validate('route', f.route('EDDF-EGLL'), (r) => (r.route_key === 'KJFK-LTFM' ? null : 'is another route')), /is another route/)
+  assert.throws(() => validate('old', { ...f.index, schema: 1 }), /schema 1/)
 })
 
-test('a summary of another run, another day or without disclosure is refused', () => {
-  const { entry, parts } = fixtureDay()
-  assert.match(validateDay(entry, { ...parts, summary: { ...parts.summary, run_id: 'other' } })[0], /another run/)
-  assert.match(validateDay(entry, { ...parts, routes: { ...parts.routes, day: '2020-01-01' } })[0], /routes is for another day/)
-  assert.match(validateDay(entry, { ...parts, summary: { ...parts.summary, disclosure: { kinds: [] } } }).join(), /no disclosure block/)
-})
-
-test('no identifier-like key can reach the site, at any depth', () => {
-  const { entry, parts } = fixtureDay()
+test('no identifier-like key can reach the site, at any depth, and the fixture has none', () => {
+  const f = fixture()
   for (const key of ['icao24', 'registration', 'callsign', 'flight', 'tail_number', 'ownOp', 'desc', 'aircraft_sk', 'leg_key', 'origin_airport_sk', 'operator_sk']) {
-    const bad = { ...parts, types: { ...parts.types, rows: [{ ...parts.types.rows[0], [key]: 'x' }] } }
-    assert.match(validateDay(entry, bad).join(), /identifier-like key/, key)
+    const bad = { ...f.route('EDDF-EGLL'), directions: [{ ...f.route('EDDF-EGLL').directions[0], [key]: 'x' }] }
+    assert.throws(() => validate('route', bad), /identifier-like/, key)
   }
-  assert.deepEqual(forbiddenKeys({ origin_icao: 'EDDF', icao_airline_code: 'DLH', legs: 2, doc8643_typecode: 'A320' }), [])
+  assert.deepEqual(forbiddenKeys({ origin: 'EDDF', operator: 'DLH', flights: 3, doc8643_typecode: 'A320' }), [])
   assert.deepEqual(forbiddenKeys({ a: [{ b: { aircraft_sk: 1 } }] }), ['/a[0]/b/aircraft_sk'])
+  for (const path of walk(FIXTURE, (p) => p.endsWith('.json'))) assert.deepEqual(forbiddenKeys(JSON.parse(text(path))), [], path)
 })
 
-test('the fixture carries no identifier key, no leg key and no exact time anywhere', () => {
-  const { parts } = fixtureDay()
-  for (const [name, part] of Object.entries(parts)) assert.deepEqual(forbiddenKeys(part), [], name)
-  const legs = JSON.stringify(parts.legs)
-  assert.doesNotMatch(legs, /2026-12-18T|T\d\d:\d\d|leg_key|aircraft/)
-  assert.deepEqual(Object.keys(parts.legs.columns).filter((k) => /time|ts|hour|airport|icao|date/.test(k)), [])
+test('there is no single flight in the data: no leg file, no hour, no date or time of a flight', () => {
+  const files = walk(FIXTURE, (p) => p.endsWith('.json')).map((p) => p.slice(FIXTURE.length + 1))
+  assert.ok(!files.some((f) => /leg|hour|analysis/.test(f)), files.join())
+  const all = walk(FIXTURE, (p) => p.endsWith('.json')).map(text).join('\n')
+  assert.doesNotMatch(all, /leg_key|aircraft_sk|dep_date|T\d\d:\d\d/)
 })
 
-test('legs decode: kinds from the bit mask, columns checked against their dictionaries', () => {
-  const { parts } = fixtureDay()
-  const rows = allRows(parts.legs)
-  assert.equal(rows.length, 2)
-  assert.deepEqual(rows.map((r) => r.kinds.sort()), [['INFERRED_AIRPORT', 'MODELLED_LOAD'], ['PARTIAL_TRACK']].sort())
-  assert.deepEqual(decodeKinds(0b101, ['A', 'B', 'C']), ['A', 'C'])
-  assert.deepEqual(checkLegs(parts.legs), [])
-  const broken = structuredClone(parts.legs)
-  broken.columns.grade[0] = 9
-  broken.columns.wtw_kg = broken.columns.wtw_kg.slice(1)
-  broken.columns.kinds[0] = 2 ** 20
-  assert.deepEqual(checkLegs(broken).sort(), ['column wtw_kg has 1 entries, expected 2', 'grade index out of range', 'kind mask out of range'].sort())
+test('the router knows the pages and the codes of routes, types and airlines, and nothing else', () => {
+  assert.deepEqual(matchRoute('/'), { name: '/' })
+  assert.deepEqual(matchRoute('/coverage/'), { name: '/coverage' })
+  assert.deepEqual(matchRoute('/route/EDDF-KJFK'), { name: 'route', param: 'EDDF-KJFK' })
+  assert.deepEqual(matchRoute('/type/A20N'), { name: 'type', param: 'A20N' })
+  assert.deepEqual(matchRoute('/airline/DLH'), { name: 'airline', param: 'DLH' })
+  for (const bad of ['/route/../etc', '/route/edd-kj', '/type/', '/type/A320/../x', '/airline/DLH/x', '/data', '/analysis', '/route/EDDF-KJFK-X']) assert.deepEqual(matchRoute(bad), { name: '/404' }, bad)
 })

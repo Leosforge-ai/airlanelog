@@ -1,4 +1,3 @@
-import { WithDay } from '../DataContext.tsx'
 import { link } from '../nav.tsx'
 import { PRODUCT_NAME } from '../brand.ts'
 
@@ -8,7 +7,7 @@ export default function Methodology() {
     <main className="doc">
       <h1>Methodology</h1>
       <p className="banner" role="note">
-        This page is a plain-language summary. The full text is <code>docs/METHODOLOGY.md</code> and <code>docs/DISCLOSURES.md</code> of the project. Every number below that is a measurement was measured on one day (2026-12-18). None of it is a validation against measured fuel.
+        This page is a plain-language summary. The full text is <code>docs/METHODOLOGY.md</code> and <code>docs/DISCLOSURES.md</code> of the project. Numbers that are measurements are named as such; none of them is a validation against measured fuel of single flights.
       </p>
 
       <h2 id="overview">From positions to emissions</h2>
@@ -18,7 +17,7 @@ export default function Methodology() {
         <li><strong>Model the fuel.</strong> The OpenAP model integrates the fuel flow along the track: climb, cruise, descent and a taxi and take-off allowance. It runs for an empty, a default (80% of payload capacity) and a full aircraft; the range between empty and full is shown with every figure.</li>
         <li><strong>Turn fuel into emissions.</strong> Fuel is multiplied by factors for well to wake (production and combustion) of jet kerosene. Radiative forcing and other non-CO2 effects are not included.</li>
         <li><strong>Split between passengers and freight.</strong> Passenger flights share their emissions between passengers and belly cargo by equal mass (100 kg per passenger, ISO 14083 option for aviation). Freighters carry all of it as freight.</li>
-        <li><strong>Check, then publish.</strong> Fourteen checks run on every day. A region is published only if at most 15% of its flights lack a known airport. A person approves each publication.</li>
+        <li><strong>Check, then publish.</strong> Fourteen checks run on every day. A region is published only if at most 15% of its flights lack a known airport (flights between Europe and North America count as a region of their own). A person approves each publication.</li>
       </ol>
 
       <h2 id="factors">Emission factors</h2>
@@ -31,28 +30,40 @@ export default function Methodology() {
       <p>An airport not seen on the ground is taken from the public VRS callsign route table, but only if the route is unique for the callsign and the observed track agrees with it. Tested on flights whose airports are known, the table named the right airport 97.9% to 98.8% of the time; flights that really lack an airport are harder than the test, so the true precision is not known. These flights are flagged, and flights seen only in part are counted apart.</p>
 
       <h2 id="intensity">Emissions per passenger-km and per tonne-km</h2>
-      <p>They divide the emissions of the passenger or freight share by the transport work (carried mass times distance). A flight has no such figure when it has no transport distance: it ends where it began (training, an air return), is shorter than 50 km, flies more than twice the straight line (a hold or a detour), or has an unknown airport. Its emissions stay in every total in kilograms. A value above 25,000 g per tonne-km or 2,500 g per passenger-km stops the release.</p>
+      <p>They divide the emissions of the passenger or freight share by the transport work (carried mass times distance). A flight has no such figure when it has no transport distance: it ends where it began (training, an air return), is shorter than 50 km, flies more than twice the straight line (a hold or a detour), or has an unknown airport. Its emissions stay in every total in kilograms. A flight whose figure is above 25,000 g per tonne-km or 2,500 g per passenger-km is not plausible (its fuel, load or distance is wrong) and is withheld whole: it is in no total, and the number withheld is published. A day is stopped only when more than 1 in 1,000 flights are withheld.</p>
 
       <h2 id="spoofing">Spoofed or jammed positions</h2>
-      <p>Some regions broadcast false positions (a steady 54 knots at 8,000 ft with positions pinned within 3 km of an airport was seen on 2026-12-18). A flight whose reported speed stays under 80 knots more than 3,000 feet above a nearby airport for more than 5% of its readings gets no fuel estimate and is not in the totals. 253 of 39,512 legs (0.64%) were affected on the published day: 187 in Europe, 38 between regions and 28 in Asia. They are not in the figures.</p>
+      <p>Some regions broadcast false positions (a steady 54 knots at 8,000 ft with positions pinned within 3 km of an airport was seen on 2026-12-18). A flight whose reported speed stays under 80 knots more than 3,000 feet above a nearby airport for more than 5% of its readings gets no fuel estimate and is not in the totals. About 0.6% of the legs of a day are affected. They are not in the figures.</p>
+
+      <h2 id="fuel-check">How the fuel model was checked, and where it was not</h2>
+      <p>
+        The OpenAP fuel model was compared, aircraft type by aircraft type, with the fuel that US airlines report to their government per hour in the air (US DOT Form 41, October 2025 to September 2026). That comparison found the models of the Boeing 737 and Airbus A320 families within about 8%, the Airbus A321neo about 20% too low and the Boeing 777, 767, 757 and 787-9 between 18% and 47% too high, because OpenAP scales one generic fuel-flow curve by the engine&rsquo;s take-off fuel flow where it has no fitted curve.
+        The estimates of those types are corrected with ratios taken from that comparison: the cruise and descent fuel flow of the large old types is scaled (climb is left alone), the A321neo runs on the A321 model times 0.84. <strong>The ratios come from US airlines&rsquo; reports and are assumed to hold for other airlines.</strong>
+        Types that could not be checked, or run on another aircraft&rsquo;s model, are marked <em>not comparable</em>: they stay in the totals with a wider uncertainty and are never ranked or compared. See {link('/coverage#fuel-check', 'the list')}.
+      </p>
+
+      <h2 id="ocean">Europe to North America, and the ocean</h2>
+      <p>
+        Flights between Europe and North America are a region of their own with the same limit as every other region. On a transatlantic flight a median of about half of the distance has no received positions. That stretch is filled in with a straight flight at the speeds before and after it, without wind or the real ocean track.
+        The share is shown for every such flight and route, the uncertainty grows with it (measured up to 40%, extrapolated beyond), and a flight with more than 80% filled in is not compared.
+      </p>
+
+      <h2 id="routes">Routes over several days, and what is shown</h2>
+      <p>
+        A figure is shown only when it rests on at least 10 flights on 3 different days flown by 2 different aircraft, in a window of consecutive published days. Smaller cells are not published, and nothing in the files allows one to be worked out. Each day comes from one approved run, and a window never mixes runs made with different methods.
+        Medians and the middle half use the comparable, fully observed flights only. Flights seen in part, and not comparable flights, are in the totals and are counted in each figure&rsquo;s fill shares.
+        On a route each aircraft type and each airline is compared with the route as a whole: more than 25% away is <em>clearly lower</em> or <em>clearly higher</em>, closer is <em>about the same</em>. These are groups, not rankings, and the uncertainty of the method is of that size.
+      </p>
 
       <h2 id="accuracy">Accuracy, and what is not known</h2>
-      <WithDay>{(data) => (
-        <p>
-          <strong>The fuel model has not been validated against measured fuel</strong>, because no measured fuel of airlines is available to the project. What was measured is how much each filling-in changes a result (see the {link('/disclosures', 'disclosures')}):
-          swapping a type&rsquo;s model for a neighbour&rsquo;s changes a flight&rsquo;s fuel by 14.1% typically; the payload range from an empty to a full aircraft is a median 10.1% below to 2.9% above the middle value; bridging 10 to 40% of a flight changes fuel by 0.2% to 2.8%;
-          using ground speed for airspeed (most points have no broadcast airspeed, so wind is not modelled) changes fuel by 5.8% on the 44 flights where it could be tested, and a linear extrapolation, which is an assumption and not a measurement, suggests about 11% if it applies to all points.
-          The per-flight uncertainty combines four of these as independent errors (an assumption) and has a median of about 11% on this day ({int(data.legs.n)} flights). It does not contain the error of the model itself, and flights seen only in part are too low by an amount that is shown but not added.
-        </p>
-      )}</WithDay>
       <ul>
-        <li>The range shown (low to high) is an empty to a full aircraft, not a confidence interval.</li>
-        <li>Errors from loads and fuel are largely shared between flights of a type, so the uncertainty of a total does not shrink with the number of flights.</li>
-        <li>The test on one day, the thin samples (44 flights for the airspeed test, 14 aircraft pairs for the model swap) and the biased hold-out for airports are limits, and are said next to the numbers.</li>
+        <li><strong>No measured fuel of single flights exists in this project.</strong> The check against US airlines&rsquo; fleet figures says how the average of a type per flight hour compares; it does not validate any one flight.</li>
+        <li>Each figure has two bars that are never merged: the spread of the real flights (the middle half) and the uncertainty of the method. The second does not shrink with more flights, because most of it is shared by all flights of a type: the model, the load assumption, the missing wind.</li>
+        <li>What was measured is how much each filling-in changes a result: swapping a type&rsquo;s model for a neighbour&rsquo;s changes a flight&rsquo;s fuel by 14% typically; the payload range from an empty to a full aircraft is a median 10% below to 3% above the middle value; ground speed in place of airspeed (no wind) is about 6% on the few flights where it could be tested.</li>
+        <li>Per-passenger figures rest on loads that are priors from open statistics. In Europe all airlines on a route share the route&rsquo;s average load, and seats are the average of the type, so airline differences there come from the aircraft, not from how full they are.</li>
         <li>This is not a certified emissions report and not a statement under any regulation. Where a standard such as ISO 14083 is named, it is a reference for definitions, and certification is not claimed.</li>
       </ul>
     </main>
   )
 }
 
-function int(n: number) { return n.toLocaleString('en-GB') }

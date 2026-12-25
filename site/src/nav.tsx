@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { useEffect, useState } from 'react'
-import { matchRoute, type Route } from './lib/router.ts'
+import { matchRoute, type Match } from './lib/router.ts'
 
 /** Same-origin navigation without a reload. The hash after the path is kept for in-page anchors. */
 export function go(path: string) {
@@ -20,7 +20,7 @@ export function link(path: string, label: ReactNode, className?: string, current
   return <a href={path} onClick={click} className={className} aria-current={current ? 'page' : undefined}>{label}</a>
 }
 
-export function usePath(): Route {
+export function usePath(): Match {
   const [path, setPath] = useState(() => matchRoute(window.location.pathname))
   useEffect(() => {
     const onPop = () => setPath(matchRoute(window.location.pathname))

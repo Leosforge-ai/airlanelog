@@ -1,192 +1,220 @@
-"""The data of the public site, built from a synthetic published release (the same files and schema as a real one)."""
+"""The data of the public site (R4a): the route comparison, built from the route window and the releases it names."""
 
 import hashlib
 import json
+import re
+from datetime import timedelta
 from pathlib import Path
 
-import duckdb
 import pytest
+from windowfixture import AIRLINES_DAT, AIRPORTS_CSV, D0, build_root, build_window
 
-from airlanelog import sitedata
+from airlanelog import disclosure, routewindow, sitedata
 from airlanelog.errors import SafeError
 
 ROOT = Path(__file__).resolve().parent.parent
-RUN = "11111111-2222-3333-4444-555555555555"
-DAY = "2026-12-18"
-KINDS = ["INFERRED_AIRPORT", "PARTIAL_TRACK", "MODELLED_LOAD"]
-
-
-def sha(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def pq(root, mart, select):
-    path = root / f"gold/{mart}/dep_date={DAY}/run-{RUN}.parquet"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with duckdb.connect() as db:
-        db.execute(f"COPY ({select}) TO '{path}' (FORMAT parquet)")
-    return path
-
-
-def agg_row(**extra):
-    base = {f"pct_fill_{k.lower()}": 0.0 for k in KINDS}
-    return {"legs": 2, "legs_observed_segment_only": 1, "wtw_full_leg_kg": 1000.0, "wtw_full_leg_low_kg": 900.0, "wtw_full_leg_high_kg": 1100.0,
-            "wtw_observed_segment_only_kg": 300.0, **base, **extra}
-
-
-def build_release(tmp_path):
-    """A synthetic published release with the files and schema of a real one."""
-    root = tmp_path / "lake"
-    legs = """SELECT * FROM (VALUES
-        ('a'::VARCHAR, 101::BIGINT, TIMESTAMPTZ '2026-12-18 07:15:00+00', 1::BIGINT, 2::BIGINT, 'FULL_LEG', ['PARTIAL_TRACK']::VARCHAR[], 'B', 12.5, 900.5, 1100.5, 1000.25::DECIMAL(25,8), 'EXACT', 'ROUTE', NULL::VARCHAR, 55.5, 540.0),
-        ('b', 102, TIMESTAMPTZ '2026-12-18 07:45:00+00', 1, 3, 'OBSERVED_SEGMENT_ONLY', ['INFERRED_AIRPORT','MODELLED_LOAD'], 'C', 20.0, 400.0, 600.0, 500.0, 'SYNONYM', 'CLASS_DISTANCE_DEFAULT', 'OBSERVED_SEGMENT_ONLY', NULL, NULL)
-      ) t(leg_key, aircraft_sk, dep_ts_utc, origin_airport_sk, dest_airport_sk, fuel_track_coverage, fill_kinds, fuel_quality_grade, fuel_rel_uncertainty_pct,
-          wtw_low_kg, wtw_high_kg, wtw_no_rf_kg, fuel_model_class, load_grain, intensity_null_reason, intensity_g_per_pkm_modelled, intensity_g_per_tkm_modelled)"""
-    files = {
-        "mart_leg_emissions_current": pq(root, "mart_leg_emissions_current", f"SELECT leg_key, aircraft_sk, dep_ts_utc, fuel_track_coverage, fill_kinds, fuel_quality_grade, fuel_rel_uncertainty_pct, wtw_low_kg, wtw_high_kg, wtw_no_rf_kg FROM ({legs})"),
-        "mart_leg_flags_current": pq(root, "mart_leg_flags_current", f"SELECT leg_key, fuel_model_class, load_grain, intensity_null_reason, intensity_g_per_pkm_modelled, intensity_g_per_tkm_modelled FROM ({legs})"),
-        "mart_emissions_by_route_day": pq(
-            root, "mart_emissions_by_route_day",
-            """SELECT * FROM (VALUES ('EDDF','EGLL',3,1,1500.0,500.0,1400.0,1600.0), ('EGLL','EDDF',2,0,800.0,0.0,700.0,900.0)) t(origin_icao, dest_icao, legs, legs_observed_segment_only,
-               wtw_full_leg_kg, wtw_observed_segment_only_kg, wtw_full_leg_low_kg, wtw_full_leg_high_kg)""",
-        ),
-    }
-    static = root / "static" / f"dt={DAY}" / f"run-{RUN}"
-    static.mkdir(parents=True)
-    disclosure = {"kinds": [{"code": k, "title": k, "text": k, "legs": 1, "pct": 50.0} for k in KINDS], "general": [], "intensity_rules": [], "uncertainty": {"text": [], "grades": []}, "factor_verification": None, "sources": [], "source_notes": [], "legs": 2, "version": "t"}
-    rows = [{"icao_airline_code": "DLH", **agg_row()}]
-    summary = {
-        "day": DAY, "run_id": RUN, "totals": {"legs": 2, "legs_observed_segment_only": 1, "wtw_full_leg_kg": 1000.0, "wtw_observed_segment_only_kg": 300.0},
-        "regions": [
-            {"region": "EU", "legs": 100, "pct_observed": 20.0, "pct_with_inferred": 10.0, "threshold_pct": 15.0, "gate_basis": "OBSERVED_PLUS_INFERRED", "open": True, "pct_without_neither": 11.0},
-            {"region": "AS", "legs": 200, "pct_observed": 80.0, "pct_with_inferred": 60.0, "threshold_pct": 15.0, "gate_basis": "OBSERVED_PLUS_INFERRED", "open": False, "pct_without_neither": 62.0},
-        ],
-        "disclosure": disclosure, "attribution": [], "factors": [{"factor_standard": "ISO14083_CORSIA", "factor_version": "t", "is_factor_verified": True}], "units": "kg CO2e", "load_note": "x", "routes_listed": 1, "routes_total": 2, "totals_note": "x",
-    }
-    for name, value in {
-        "summary.json": summary,
-        "operators.json": {"day": DAY, "disclosure": disclosure, "rows": rows},
-        "types.json": {"day": DAY, "disclosure": disclosure, "rows": [{"doc8643_typecode": "A320", "body_class": "NARROWBODY", **agg_row()}]},
-        "routes.json": {"day": DAY, "disclosure": disclosure, "limit": 500, "total": 2, "rows": [{"origin_icao": "EDDF", "dest_icao": "EGLL", **agg_row()}]},
-    }.items():
-        (static / name).write_text(json.dumps(value))
-    audit = root / "audit" / RUN / "audit_bundle.json"
-    audit.parent.mkdir(parents=True)
-    audit.write_text("{}")
-    record = {
-        "run_id": RUN, "day": DAY, "audit_bundle_sha256": sha(audit), "run_digest": "d" * 64, "approval_ref": "x", "supersedes_run_id": None, "code_override": [],
-        "static": {"bytes": 1, "dir": f"static/dt={DAY}/run-{RUN}"},
-        "files": [{"path": str(p.relative_to(root)), "sha256": sha(p), "rows": 2, "bytes": 1, "disclosure": ""} for p in files.values()],
-    }
-    path = root / "gold/_releases" / f"dep_date={DAY}" / f"release-{RUN}.json"
-    path.parent.mkdir(parents=True)
-    path.write_text(json.dumps(record))
-    return root
 
 
 @pytest.fixture
-def release(tmp_path):
-    return build_release(tmp_path)
+def lake(tmp_path):
+    root = build_root(tmp_path)
+    build_window(root)
+    (tmp_path / "airports.csv").write_text(AIRPORTS_CSV)
+    (tmp_path / "airlines.dat").write_text(AIRLINES_DAT)
+    return root
 
 
-def test_the_export_writes_every_file_of_the_day_and_an_index(release, tmp_path):
-    out = tmp_path / "site-data"
-    index = sitedata.export_site_data(release, out)
-    assert [d["day"] for d in index["days"]] == [DAY] and index["days"][0]["legs"] == 2
-    assert json.loads((out / "index.json").read_text()) == index
-    assert sorted(p.name for p in (out / "days" / DAY).iterdir()) == sorted(
-        ["summary.json", "routes.json", "operators.json", "types.json", "legs.json", "airports.json", "coverage.json", "analysis.json"]
-    )
+def export(lake, tmp_path, name="out", **kw):
+    out = tmp_path / name
+    index = sitedata.export_site_data(lake, out, tmp_path / "airports.csv", tmp_path / "airlines.dat", **kw)
+    return out, index
 
 
-def test_legs_carry_rounded_figures_but_no_identifier_airport_or_time_of_day(release, tmp_path):
-    out = tmp_path / "site-data"
-    sitedata.export_site_data(release, out)
-    legs = json.loads((out / "days" / DAY / "legs.json").read_text())
-    assert legs["n"] == 2 and set(legs["columns"]) == set(sitedata.LEG_COLUMNS) and "hour" not in legs["columns"] and "by_hour" not in legs
-    # two significant digits: 1000.2 kg cannot be matched exactly to an airport or route with a single flight
-    assert legs["columns"]["wtw_kg"] == [500.0, 1000.0]
-    # the hour of departure only summed over all flights, with the exact figures
-    analysis = json.loads((out / "days" / DAY / "analysis.json").read_text())
-    hours = {h["hour"]: h for h in analysis["by_hour"] if h["legs"]}
-    assert list(hours) == [7] and hours[7]["legs"] == 2 and len(analysis["by_hour"]) == 24
-    assert hours[7]["full_leg_kg"] == 1000.2  # the exact Gold figure of the fully observed leg
-    text = (out / "days" / DAY / "legs.json").read_text()
-    for forbidden in ("leg_key", "aircraft", "airport", "07:15", "07:45", "2026-12-18T"):
-        assert forbidden not in text
-    # the flags are a bit mask over the order of the disclosure kinds
-    kinds = legs["dictionaries"]["kinds"]
-    decoded = [[k for i, k in enumerate(kinds) if mask >> i & 1] for mask in legs["columns"]["kinds"]]
-    assert sorted(map(sorted, decoded)) == [["INFERRED_AIRPORT", "MODELLED_LOAD"], ["PARTIAL_TRACK"]]
-    assert legs["columns"]["g_per_pkm"] == [None, 55.5] and legs["dictionaries"]["null_reason"] == ["OBSERVED_SEGMENT_ONLY"]
+def load(out, rel):
+    return json.loads((out / rel).read_text())
 
 
-def test_airports_add_up_the_route_day_mart_with_full_and_partial_legs_apart(release, tmp_path):
-    out = tmp_path / "site-data"
-    airports = tmp_path / "airports.csv"
-    airports.write_text("id,ident,type,name,latitude_deg,longitude_deg,elevation_ft,continent,iso_country,iso_region,municipality,scheduled_service,icao_code\n"
-                        "1,EDDF,large_airport,Frankfurt Main,50,8,364,EU,DE,DE-HE,Frankfurt,yes,EDDF\n")
-    sitedata.export_site_data(release, out, airports)
-    rows = {r["icao"]: r for r in json.loads((out / "days" / DAY / "airports.json").read_text())["rows"]}
-    assert rows["EDDF"]["dep_legs"] == 3 and rows["EDDF"]["dep_full_leg_kg"] == 1500.0 and rows["EDDF"]["arr_legs"] == 2 and rows["EDDF"]["arr_full_leg_kg"] == 800.0
-    assert rows["EDDF"]["name"] == "Frankfurt Main" and rows["EDDF"]["continent"] == "EU" and rows["EGLL"]["name"] is None
+def test_the_export_writes_the_window_as_routes_types_operators_days_and_a_method_block(lake, tmp_path):
+    out, index = export(lake, tmp_path)
+    assert index["window"] == {"end": "2026-12-21", "days": 4} and [d["day"] for d in index["days"]] == ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"]
+    names = sorted(str(p.relative_to(out)) for p in out.rglob("*.json"))
+    assert {"index.json", "meta.json", "search.json", "types/index.json", "operators/index.json", "routes/EDDF-EGLL.json", "routes/EGLL-KJFK.json", "types/A320.json", "operators/DLH.json", "days/2026-12-18.json"} <= set(names)
+    assert not [n for n in names if "leg" in n or "hour" in n or "analysis" in n]  # no single flight, no hour of the day
+    assert index["bytes"] == sum(p.stat().st_size for p in out.rglob("*.json") if p != out / "index.json")
 
 
-def test_coverage_says_how_many_legs_must_get_an_airport_to_open_a_region(release, tmp_path):
-    out = tmp_path / "site-data"
-    sitedata.export_site_data(release, out)
-    rows = {r["region"]: r for r in json.loads((out / "days" / DAY / "coverage.json").read_text())["regions"]}
-    assert rows["EU"]["open"] and rows["EU"]["legs_to_resolve_to_open"] == 0 and rows["EU"]["inferred_by_route_table_legs"] == 10
-    # 200 legs, 60% unknown with inferred airports, limit 15%: 45% of 200 legs, 90 legs, have to be resolved
-    assert rows["AS"]["legs_to_resolve_to_open"] == 90 and rows["AS"]["unknown_with_inferred_legs"] == 120
+def test_a_route_file_has_both_directions_each_with_types_operators_spread_and_fill_shares(lake, tmp_path):
+    out, _ = export(lake, tmp_path)
+    route = load(out, "routes/EDDF-EGLL.json")
+    assert route["route_key"] == "EDDF-EGLL" and route["band"] == "short" and 600 < route["distance_km"] < 700
+    assert set(route["airports"]) == {"EDDF", "EGLL"} and route["airports"]["EDDF"]["iata"] == "FRA" and route["airports"]["EGLL"]["city"] == "London"
+    east, west = route["directions"]
+    assert (east["origin"], east["dest"]) == ("EDDF", "EGLL") and (west["origin"], west["dest"]) == ("EGLL", "EDDF")
+    cell = east["route"]
+    assert cell["flights"] == 4 * 3 * 4 and cell["days"] == 4 and cell["compared"] and cell["g_per_pkm"]["median"] == 100.0
+    assert cell["g_per_pkm"]["p25"] <= cell["g_per_pkm"]["median"] <= cell["g_per_pkm"]["p75"] and cell["method_band_pct"] == 11.0
+    assert cell["fills"]["MODELLED_LOAD"] > 0 and cell["load_layers"] == {"ROUTE": 100.0}
+    types = {t["type"]: t for t in east["types"]}
+    assert types["A320"]["group"] == "same" and types["A320"]["vs_route_pct"] == 0.0 and types["A320"]["name"] == "Airbus A320"
+    assert {o["operator"]: o["name"] for o in east["operators"]} == {"DLH": "Deutsche Lufthansa AG", "BAW": "British Airways"}
 
 
-def test_analysis_sums_the_published_rows(release, tmp_path):
-    out = tmp_path / "site-data"
-    sitedata.export_site_data(release, out)
-    a = json.loads((out / "days" / DAY / "analysis.json").read_text())
-    assert a["totals"]["full_leg_kg"] == 1000.0 and a["totals"]["full_leg_low_kg"] == 900.0 and a["totals"]["partial_kg"] == 300.0
-    assert [b["body_class"] for b in a["by_body_class"]] == ["NARROWBODY"] and a["by_body_class"][0]["partial_kg"] == 300.0
+def test_a_type_that_is_not_comparable_is_listed_with_its_reason_and_never_grouped(lake, tmp_path):
+    out, _ = export(lake, tmp_path)
+    east = load(out, "routes/EDDF-EGLL.json")["directions"][0]
+    neo = next(t for t in east["types"] if t["type"] == "A20N")
+    assert neo["compared"] is False and neo["group"] is None and neo["vs_route_pct"] is None and neo["g_per_pkm"]["median"] is None
+    assert "Runs on the A320 model" in neo["not_compared_reason"] and neo["total_co2e_kg"] > 0 and neo["flights"] == 16  # inside the totals
+    assert east["route"]["pct_not_comparable"] == pytest.approx(100 * 16 / 48, abs=0.1)
+    index = {r["code"]: r for r in load(out, "types/index.json")["rows"]}
+    assert index["A20N"]["not_ranked_reason"] and index["A20N"]["bands"] == {} and index["A320"]["not_ranked_reason"] is None and "short" in index["A320"]["bands"]
+    short = index["A320"]["bands"]["short"]
+    assert short["median"] == 100.0 and short["p25"] <= short["median"] <= short["p75"] and short["flights"] >= 10 and short["method_band_pct"] == 11.0
+    assert load(out, "types/A20N.json")["not_ranked_reason"]
 
 
-def test_a_changed_gold_file_or_audit_bundle_or_foreign_static_files_stop_the_export(release, tmp_path):
-    gold = next(release.glob("gold/mart_leg_flags_current/*/*.parquet"))
-    original = gold.read_bytes()
-    gold.write_bytes(original + b"x")
-    with pytest.raises(SafeError, match="does not match its release record"):
-        sitedata.export_site_data(release, tmp_path / "a")
-    gold.write_bytes(original)
-    (release / "audit" / RUN / "audit_bundle.json").write_text("{ }")
-    with pytest.raises(SafeError, match="audit bundle"):
-        sitedata.export_site_data(release, tmp_path / "b")
-    (release / "audit" / RUN / "audit_bundle.json").write_text("{}")
-    summary = next(release.glob("static/*/*/summary.json"))
-    data = json.loads(summary.read_text())
-    summary.write_text(json.dumps({**data, "run_id": "other"}))
-    with pytest.raises(SafeError, match="another run"):
-        sitedata.export_site_data(release, tmp_path / "c")
+def test_the_groups_use_the_threshold_of_the_seed(lake, tmp_path):
+    out, _ = export(lake, tmp_path)
+    west = load(out, "routes/EDDF-EGLL.json")["directions"][1]  # one airline, one type: 125 g per passenger, the route median
+    assert west["types"][0]["group"] == "same"
+    assert sitedata._group(80.0, 100.0, 25.0) == ("same", -20.0) and sitedata._group(74.9, 100.0, 25.0)[0] == "lower" and sitedata._group(125.1, 100.0, 25.0)[0] == "higher"
+    assert sitedata._group(None, 100.0, 25.0) == (None, None) and sitedata._group(90.0, None, 25.0) == (None, None)
+    assert routewindow.rules()["group_threshold_pct"] == 25.0
 
 
-def test_a_field_that_looks_like_an_identifier_is_refused_at_any_depth(release, tmp_path):
-    routes = next(release.glob("static/*/*/routes.json"))
-    data = json.loads(routes.read_text())
-    data["rows"][0]["callsign"] = "DLH123"
-    routes.write_text(json.dumps(data))
-    with pytest.raises(SafeError, match="identifier-like"):
-        sitedata.export_site_data(release, tmp_path / "d")
+def test_a_transatlantic_route_shows_the_ocean_gap_share(lake, tmp_path):
+    out, _ = export(lake, tmp_path)
+    route = load(out, "routes/EGLL-KJFK.json")
+    assert route["band"] == "long" and route["directions"][0]["route"]["ocean_gap_share_pct"]["median"] > 50
+    assert route["directions"][0]["route"]["fills"]["OCEAN_GAP"] == 100.0
+    assert "ocean_gap_share_pct" not in load(out, "routes/EDDF-EGLL.json")["directions"][0]["route"]
+
+
+def test_a_cell_under_the_display_rule_is_nowhere_in_the_data(lake, tmp_path):
+    out, index = export(lake, tmp_path)
+    assert not (out / "routes" / "EHAM-LFPG.json").exists()
+    everything = "\n".join(p.read_text() for p in out.rglob("*.json"))
+    assert "EHAM" not in everything and "LFPG" not in everything and "Schiphol" not in everything  # not in the index, not in a day, not in a search
+    assert sum(r["flights"] for r in load(out, "search.json")["routes"] if r["key"] == "EDDF-EGLL") > 0
+    # the counts of suppressed cells are published, the cells are not
+    meta = load(out, "meta.json")["window"]
+    assert meta["cells_suppressed"]["ROUTE"]["cells"] == 1 and meta["rules"] == {"min_flights": 10, "min_days": 3, "min_aircraft": 2}
+    assert index["routes"] == 2
+
+
+def test_every_type_and_operator_row_passes_the_rule_itself(lake, tmp_path):
+    out, _ = export(lake, tmp_path)
+    for kind in ("types", "operators"):
+        for path in (out / kind).glob("*.json"):
+            if path.name == "index.json":
+                continue
+            for band in json.loads(path.read_text())["bands"].values():
+                assert band["flights"] >= 10 and band["days"] >= 3 and band["aircraft"] >= 2, path.name
+
+
+def test_no_identifier_key_and_no_single_flight_in_any_file(lake, tmp_path):
+    out, _ = export(lake, tmp_path)
+    for path in out.rglob("*.json"):
+        assert not sitedata.forbidden_keys(json.loads(path.read_text())), path
+    text = "\n".join(p.read_text() for p in out.rglob("*.json"))
+    for forbidden in ("leg_key", "aircraft_sk", "icao24", "registration", "callsign", "dep_date", "2026-12-18T"):
+        assert forbidden not in text, forbidden
     assert sitedata.forbidden_keys({"a": [{"icao24": 1}], "ok": {"aircraft_sk": 2, "leg_key": 3, "registration": 4}}) == ["/a[0]/icao24", "/ok/aircraft_sk", "/ok/leg_key", "/ok/registration"]
-    assert sitedata.forbidden_keys({"origin_icao": "EDDF", "icao_airline_code": "DLH", "legs": 3}) == []
+    assert sitedata.forbidden_keys({"origin_icao": "EDDF", "operator": "DLH", "flights": 3}) == []
 
 
-def test_nothing_published_means_nothing_to_export(tmp_path):
-    with pytest.raises(SafeError, match="no published day"):
-        sitedata.export_site_data(tmp_path, tmp_path / "out")
+def test_each_day_is_read_by_release_record_not_by_file_time(lake, tmp_path):
+    """Day 2 has two runs; the record of the superseded run is the newest file. The run nothing supersedes counts, its figures are the ones shown."""
+    out, _ = export(lake, tmp_path)
+    day = load(out, "days/2026-12-19.json")
+    assert day["run_id"].endswith("0000000000bb") and day["supersedes_run_id"].endswith("0000000000aa")
+    cell = load(out, "routes/EDDF-EGLL.json")["directions"][0]["route"]
+    assert cell["g_per_pkm"]["median"] == 100.0  # the superseded run would have tripled it
+    assert [r["run_id"][-2:] for r in load(out, "meta.json")["window"]["runs"]] == ["00", "bb", "00", "00"]
 
 
-def test_the_fixture_of_the_site_tests_is_what_the_exporter_writes(release, tmp_path):
-    """site/tests/fixtures/published is the export of this synthetic release, so the site tests read files of the real schema."""
+def test_a_window_built_from_a_run_that_is_no_longer_current_is_refused(lake, tmp_path):
+    from windowfixture import day_legs, publish_run
+
+    newer = "00000002-0000-4000-8000-0000000000cc"
+    day = D0.replace(day=20)
+    publish_run(lake, day, newer, "00000002-0000-4000-8000-000000000000", day_legs(day, newer, 2), json.loads((next(lake.glob("static/dt=2026-12-18/*/summary.json"))).read_text())["disclosure"])
+    with pytest.raises(SafeError, match="current run of that day is 00000002"):
+        export(lake, tmp_path)
+
+
+def test_windows_of_several_lengths_for_one_end_day_are_refused_unless_one_is_named(lake, tmp_path):
+    routewindow.build(lake, D0 + timedelta(days=3), 3)  # the same end day, another length
+    with pytest.raises(SafeError, match="several lengths"):
+        export(lake, tmp_path)
+    _out, index = export(lake, tmp_path, "named", days=4)
+    assert index["window"]["days"] == 4
+    with pytest.raises(SafeError, match="no route window"):
+        sitedata.export_site_data(lake / "nowhere", tmp_path / "x")
+
+
+def test_a_changed_window_file_or_gold_file_or_audit_bundle_stops_the_export(lake, tmp_path):
+    window = next(lake.glob("gold/mart_route_window/*/*/mart_route_window.parquet"))
+    original = window.read_bytes()
+    window.write_bytes(original + b"x")
+    with pytest.raises(SafeError, match="window file does not match"):
+        export(lake, tmp_path, "a")
+    window.write_bytes(original)
+    mart = next(lake.glob("gold/mart_leg_route_current/dep_date=2026-12-20/*.parquet"))
+    data = mart.read_bytes()
+    mart.write_bytes(data + b"x")
+    with pytest.raises(SafeError, match="does not match its release record"):
+        export(lake, tmp_path, "b")
+    mart.write_bytes(data)
+    bundle = next(lake.glob("audit/00000003*/audit_bundle.json"))
+    text = bundle.read_text()
+    bundle.write_text(text + " ")
+    with pytest.raises(SafeError, match="audit bundle"):
+        export(lake, tmp_path, "c")
+
+
+def test_a_day_with_an_unverified_factor_set_is_refused(lake, tmp_path):
+    summary = next(lake.glob("static/dt=2026-12-21/*/summary.json"))
+    data = json.loads(summary.read_text())
+    summary.write_text(json.dumps({**data, "factors": []}))
+    with pytest.raises(SafeError, match="not verified"):
+        export(lake, tmp_path)
+
+
+def test_search_lists_airports_with_codes_names_and_cities_and_the_routes_of_the_window(lake, tmp_path):
+    out, _ = export(lake, tmp_path)
+    search = load(out, "search.json")
+    airports = {a["icao"]: a for a in search["airports"]}
+    assert airports["KJFK"] == {"icao": "KJFK", "iata": "JFK", "name": "John F Kennedy International Airport", "city": "New York", "country": "US"}
+    assert {(r["origin"], r["dest"]) for r in search["routes"]} == {("EDDF", "EGLL"), ("EGLL", "EDDF"), ("EGLL", "KJFK")}
+    assert all(r["key"] == "-".join(sorted((r["origin"], r["dest"]))) for r in search["routes"])
+
+
+def test_day_files_carry_the_gate_of_every_region_and_the_counts_of_filled_in_kinds(lake, tmp_path):
+    out, _ = export(lake, tmp_path)
+    day = load(out, "days/2026-12-18.json")
+    regions = {r["region"]: r for r in day["regions"]}
+    assert regions["EU"]["open"] and regions["AS"]["open"] is False and regions["AS"]["legs_to_resolve_to_open"] == 90
+    assert day["kinds"]["OCEAN_GAP"] == 3 and "ocean_gap" in day
+
+
+def test_the_method_block_names_every_kind_with_its_share_in_the_window(lake, tmp_path):
+    out, _ = export(lake, tmp_path)
+    meta = load(out, "meta.json")
+    assert [k["code"] for k in meta["kinds"]] == list(disclosure.CODES)
+    shares = {k["code"]: k["window_pct"] for k in meta["kinds"]}
+    assert shares["OCEAN_GAP"] > 0 and shares["NOT_COMPARABLE"] > 0 and shares["FUEL_CALIBRATED"] > 0 and shares["INFERRED_AIRPORT"] == 0
+    assert meta["window"]["method_sha256"] and meta["attribution"][0]["id"] == "ADSBLOL"
+
+
+def test_the_fixture_of_the_site_tests_is_what_the_exporter_writes(tmp_path):
+    """site/tests/fixtures/published is the export of this synthetic window, so the site tests read files of the real schema."""
+    root = build_root(tmp_path)
+    build_window(root)
+    (tmp_path / "airports.csv").write_text(AIRPORTS_CSV)
+    (tmp_path / "airlines.dat").write_text(AIRLINES_DAT)
     out = tmp_path / "site-data"
-    sitedata.export_site_data(release, out)
+    sitedata.export_site_data(root, out, tmp_path / "airports.csv", tmp_path / "airlines.dat")
     fixture = ROOT / "site/tests/fixtures/published"
     produced = sorted(p.relative_to(out) for p in out.rglob("*.json"))
     assert produced == sorted(p.relative_to(fixture) for p in fixture.rglob("*.json"))
@@ -194,10 +222,48 @@ def test_the_fixture_of_the_site_tests_is_what_the_exporter_writes(release, tmp_
         assert json.loads((out / rel).read_text()) == json.loads((fixture / rel).read_text()), f"{rel} differs: regenerate with tests/make_site_fixture.py"
 
 
-def test_a_day_with_an_unverified_factor_set_is_refused(release, tmp_path):
-    summary = next(release.glob("static/*/*/summary.json"))
-    data = json.loads(summary.read_text())
-    for factors in ([], [{"factor_standard": "ISO14083_CORSIA", "factor_version": "t", "is_factor_verified": False}]):
-        summary.write_text(json.dumps({**data, "factors": factors}))
-        with pytest.raises(SafeError, match="not verified"):
-            sitedata.export_site_data(release, tmp_path / "out")
+def test_the_size_of_the_data_stays_small_enough_for_a_static_host(lake, tmp_path):
+    out, index = export(lake, tmp_path)
+    assert index["files"] < 20000 and max(p.stat().st_size for p in out.rglob("*.json")) < 300_000 and hashlib and re
+
+
+def test_the_type_mix_of_an_airline_gives_no_counts_and_only_types_that_meet_the_rule(tmp_path, monkeypatch):
+    """An airline by aircraft type across routes is not a window cell. A type flown by one aircraft must not appear, and no count may let it be
+    computed back from the airline's total (review: LOT's E75L, 33 flights by one aircraft, was listed with its count)."""
+    import windowfixture
+
+    plain = windowfixture.day_legs
+
+    def one_airframe(day, run, i):  # DLH's A20N flown by a single aircraft
+        return [({**a, "aircraft_sk": 7}, b) if a["doc8643_typecode"] == "A20N" else (a, b) for a, b in plain(day, run, i)]
+
+    for name, legs in (("normal", plain), ("single", one_airframe)):
+        monkeypatch.setattr(windowfixture, "day_legs", legs)
+        root = windowfixture.build_root(tmp_path / name)
+        windowfixture.build_window(root)
+        (tmp_path / "airports.csv").write_text(AIRPORTS_CSV)
+        (tmp_path / "airlines.dat").write_text(AIRLINES_DAT)
+        out = tmp_path / f"out-{name}"
+        sitedata.export_site_data(root, out, tmp_path / "airports.csv", tmp_path / "airlines.dat")
+        mix = load(out, "operators/DLH.json")["type_mix"]
+        assert all(set(t) == {"type", "name"} for t in mix)
+        assert {t["type"] for t in mix} == ({"A320", "A20N"} if name == "normal" else {"A320"})
+
+
+def test_the_independent_site_check_passes_on_an_export_and_catches_a_leak(lake, tmp_path):
+    from airlanelog import sitecheck
+
+    out, _ = export(lake, tmp_path)
+    assert sitecheck.check(lake, out) == []
+    path = out / "operators" / "DLH.json"
+    body = json.loads(path.read_text())
+    body["type_mix"] = [{**t, "flights": 16} for t in body["type_mix"]] + [{"type": "B738", "name": "x"}]
+    body["callsign"] = "DLH123"
+    path.write_text(json.dumps(body))
+    route = out / "routes" / "EDDF-EGLL.json"
+    r = json.loads(route.read_text())
+    r["directions"][0]["route"]["flights"] += 1
+    route.write_text(json.dumps(r))
+    found = "\n".join(sitecheck.check(lake, out))
+    for needle in ("identifier key /callsign", "identifier-like value /callsign = DLH123", "type mix carries ['flights']", "type B738 is under the rule", "against the file"):
+        assert needle in found, needle

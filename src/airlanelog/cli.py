@@ -56,7 +56,10 @@ def main(argv=None) -> int:
     site = sub.add_parser("site-data", help="write the static data of the public site from the published releases (Gold and static files only)")
     site.add_argument("--data-dir", type=Path, default=Path("data"))
     site.add_argument("--out", type=Path, default=Path("site/public/data"))
-    site.add_argument("--airports", type=Path, default=Path("data/reference/airports.csv"), help="OurAirports snapshot for airport names")
+    site.add_argument("--airports", type=Path, default=Path("data/reference/airports.csv"), help="OurAirports snapshot for airport names and positions")
+    site.add_argument("--airlines", type=Path, default=Path("data/reference/airlines.dat"), help="OpenFlights airlines.dat for airline names")
+    site.add_argument("--end", help="end day of the route window (default: the latest window)")
+    site.add_argument("--days", type=int, help="length of the route window (needed when one end day has windows of several lengths)")
     window = sub.add_parser("route-window", help="combine the published days of a window into route cells, with the display rule (R3)")
     window.add_argument("--data-dir", type=Path, default=Path("data"))
     window.add_argument("--end", type=date.fromisoformat, required=True, help="last day of the window")
@@ -104,7 +107,7 @@ def main(argv=None) -> int:
         elif args.command == "site-data":
             from .sitedata import export_site_data
 
-            result = export_site_data(args.data_dir, args.out, args.airports)
+            result = export_site_data(args.data_dir, args.out, args.airports, args.airlines, args.end, args.days)
         elif args.command == "route-window":
             from .routewindow import build as build_window
 

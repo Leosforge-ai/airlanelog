@@ -18,3 +18,12 @@ method_seeds = [
     "load_uncertainty.toml", "regions.toml", "route_inference.toml", "types.toml",
 ]
 method_inputs = ["load_priors_sha256", "route_table_sha256"]
+
+# The site (R4a). Distance bands of a route (great-circle kilometres between its airports) for the rankings of types and airlines: a figure per passenger
+# depends on the distance, so types and airlines are only compared inside a band. Upper limits of the short and the medium band.
+band_limits_km = [1500, 4000]
+# Groups on a route, never ranks: a type or an airline is "clearly lower" or "clearly higher" than the route's median per passenger when it differs by
+# more than this many percent, and "about the same" otherwise (plan section B: 25% between different types, measured components: model error and load).
+group_threshold_pct = 25.0
+# A type listed in the rankings needs at least this share of its flights comparable; below it the type is listed apart.
+type_comparable_min_share_pct = 50.0

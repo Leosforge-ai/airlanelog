@@ -1,13 +1,10 @@
 import type { ReactNode } from 'react'
 import { PRODUCT_NAME } from '../brand.ts'
-import { useData } from '../DataContext.tsx'
 import { go, link } from '../nav.tsx'
-import type { Route } from '../lib/router.ts'
 
-const NAV: [Route, string][] = [['/', 'Home'], ['/data', 'Data'], ['/analysis', 'Analysis'], ['/methodology', 'Methodology'], ['/disclosures', 'Disclosures'], ['/sources', 'Sources']]
+const NAV: [string, string][] = [['/', 'Routes'], ['/types', 'Aircraft types'], ['/airlines', 'Airlines'], ['/coverage', 'Data quality and coverage'], ['/methodology', 'Method'], ['/disclosures', 'Disclosures'], ['/sources', 'Sources']]
 
-export default function Layout({ path, children }: { path: Route; children: ReactNode }) {
-  const { state, selectDay } = useData()
+export default function Layout({ current, children }: { current: string; children: ReactNode }) {
   return (
     <>
       <a className="skip" href="#main">Skip to the content</a>
@@ -19,16 +16,9 @@ export default function Layout({ path, children }: { path: Route; children: Reac
           </a>
           <nav className="nav" aria-label="Main">
             {NAV.map(([to, label]) => (
-              <span key={to}>{link(to, label, undefined, path === to)}</span>
+              <span key={to}>{link(to, label, undefined, current === to)}</span>
             ))}
           </nav>
-          {state.status === 'ready' && state.index.days.length > 1 && (
-            <label style={{ fontSize: '0.9rem' }}>Day{' '}
-              <select value={state.entry.day} onChange={(e) => selectDay(e.target.value)} style={{ minHeight: 44, background: '#0b1b2e', color: '#e2e8f0', border: '1px solid var(--line)', borderRadius: 8, padding: '0 0.5rem' }}>
-                {state.index.days.map((d) => <option key={d.day}>{d.day}</option>)}
-              </select>
-            </label>
-          )}
         </div>
       </header>
       <div id="main" tabIndex={-1}>{children}</div>
@@ -38,7 +28,7 @@ export default function Layout({ path, children }: { path: Route; children: Reac
             {link('/impressum', 'Impressum')}{link('/datenschutz', 'Datenschutz')}{link('/sources', 'Sources and credits')}{link('/disclosures', 'Disclosures')}
           </nav>
           <p style={{ margin: '0.5rem 0' }}>
-            {PRODUCT_NAME} v{__APP_VERSION__}. A private preview: not for navigation, not a certified report. The code is licensed under the PolyForm Noncommercial License 1.0.0:
+            {PRODUCT_NAME} v{__APP_VERSION__}. A private preview: figures are estimates, not a certified report and not for navigation. The code is licensed under the PolyForm Noncommercial License 1.0.0:
             source-available, not open source. Data derived from adsb.lol are under ODbL-1.0 (see Sources). Texts of this site were drafted with AI assistance (EU AI Act, Art. 50) and
             are not yet reviewed by the operator.
           </p>

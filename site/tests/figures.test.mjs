@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { join } from 'node:path'
 import { FIGURES, FUEL_KINDS, INTENSITY_KINDS } from '../src/lib/figures.ts'
 import { EFFECTS } from '../src/content/effects.ts'
-import { SITE, documentedKinds, fixtureDay, text, walk } from './helpers.mjs'
+import { SITE, documentedKinds, fixture, text, walk } from './helpers.mjs'
 
 /** Every figure id written in a page: <Figure id="x"> or an expression with quoted ids. */
 const used = () => {
@@ -11,7 +11,7 @@ const used = () => {
   for (const file of walk(join(SITE, 'src'), (p) => p.endsWith('.tsx'))) {
     for (const m of text(file).matchAll(/<Figure id=(?:"([a-z-]+)"|\{([^}]+)\})/g)) {
       if (m[1]) ids.add(m[1])
-      else for (const q of m[2].matchAll(/'((?:chart|table|kpi|coverage)-[a-z-]+)'/g)) ids.add(q[1])
+      else for (const q of m[2].matchAll(/'([a-z]+-[a-z]+)'/g)) ids.add(q[1])
     }
   }
   return ids
@@ -42,13 +42,13 @@ test('every figure that shows emissions carries the fuel model caveat, every int
 
 test('the Figure component always puts the strip with the kinds and the caveat next to the figure', () => {
   const source = text(join(SITE, 'src', 'components', 'Figure.tsx'))
-  for (const needle of ['disclosure-strip', 'spec.kinds', 'not validated against measured fuel', 'spec.fuelModel', 'spec.intensityRules', "throw new Error(`figure ${id} is not in lib/figures.ts`)"]) assert.ok(source.includes(needle), needle)
+  for (const needle of ['disclosure-strip', 'spec.kinds', 'spec.fuelModel', 'spec.intensityRules', 'Fuel is modelled. The model was checked against what US airlines report', "throw new Error(`figure ${id} is not in lib/figures.ts`)"]) assert.ok(source.includes(needle), needle)
 })
 
 test('the registered kinds exist in the disclosure block of the published data, and every kind of the doc has its measured effect on the disclosures page', () => {
-  const { parts } = fixtureDay()
-  const codes = new Set(parts.summary.disclosure.kinds.map((k) => k.code))
-  for (const spec of Object.values(FIGURES)) assert.ok(spec.kinds.some((k) => codes.has(k)) || spec.kinds.length, 'fixture kinds are a subset of the real ones')
+  const codes = new Set(fixture().meta.kinds.map((k) => k.code))
+  for (const spec of Object.values(FIGURES)) for (const kind of spec.kinds) assert.ok(codes.has(kind), `${kind} is not in the published kinds`)
+  for (const kind of ['LOAD_CELL_SKIPPED', 'FUEL_CALIBRATED', 'NOT_COMPARABLE', 'OCEAN_GAP']) assert.ok(FUEL_KINDS.includes(kind) || INTENSITY_KINDS.includes(kind), `${kind} is not in the registry`)
   assert.deepEqual(Object.keys(EFFECTS).sort(), documentedKinds().sort())
   for (const [code, effect] of Object.entries(EFFECTS)) assert.ok(effect.length > 40, code)
 })

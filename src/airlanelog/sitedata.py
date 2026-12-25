@@ -1,54 +1,37 @@
-"""Static data for the public site, built only from the published release of a day: its static JSON and its Gold Parquet.
+"""Static data for the public site (R4a): the route comparison, from the published releases and the route window, nothing else.
 
-Never Silver, never positions, never identifiers. The site reads ``site/public/data/`` and nothing else. Per-leg data
-leaves out the aircraft key, the leg key, the airports and any time of day: what remains is the figures, rounded to two
-significant digits, and the flags of the leg. Exact figures to 0.1 kg were unique for 98% of the legs and matched the
-airports and routes with a single flight, which with the hour of departure named a scheduled flight; the hour is therefore
-only published summed over all flights (analysis.json), and the per-leg figures are rounded. Every file is checked against the release record
-first, and a file with a field that looks like an identifier stops the export.
+Never Bronze, Silver, positions or identifiers, and no row of a single flight. The site reads ``site/public/data/`` and nothing else:
+
+* ``index.json``      the days, the window they form, the files and their sizes;
+* ``meta.json``       the method block: kinds of filled-in values with their share, the rules, the fuel model checks, the credits;
+* ``search.json``     the airports and the directed routes of the window (for the search box);
+* ``routes/<KEY>.json``  one file per route, both directions: the route, its aircraft types, its operators, each with spread, uncertainty and fill shares;
+* ``types/<CODE>.json``, ``operators/<ICAO>.json`` and the two indexes: per distance band, only from cells that pass the display rule;
+* ``days/<day>.json`` the day totals and the gate of each region.
+
+A cell is in the data only when it passes display rule A (10 flights on 3 days by 2 aircraft, ``seeds/route_window.toml``) and the window mart says so;
+every aggregate over cells (types, operators) is built from the legs of shown cells only, and has to pass the rule itself. Each day is taken from the one
+release record nothing supersedes, never from the newest file. Every file is checked against the release record and the window manifest first, and a key
+that looks like an identifier stops the export.
 """
 
 from __future__ import annotations
 
 import csv
-import hashlib
 import json
 import math
-import re
+import tomllib
+from importlib.resources import files
 from pathlib import Path
 
 import duckdb
 
+from . import disclosure, routewindow
 from .errors import SafeError
+from .releasefiles import FORBIDDEN_KEY, forbidden_keys, sha256_file, verify_release  # noqa: F401  (re-exported for the tests)
 
-SCHEMA = 1
-# Field names that must never reach the site, checked on every key of every JSON file written.
-FORBIDDEN_KEY = re.compile(r"icao24|regist|callsign|flight$|^tail|^hex$|ownop|^desc$|aircraft_sk|leg_key|airport_sk|operator_sk|_sk$", re.IGNORECASE)
-GRADES = ("A", "B", "C", "D")
-COVERAGE = ("FULL_LEG", "OBSERVED_SEGMENT_ONLY")
-STATIC_FILES = ("summary.json", "routes.json", "operators.json", "types.json")
-LEG_COLUMNS = (
-    "wtw_kg", "low_kg", "high_kg", "grade", "coverage", "kinds", "load_layer", "fuel_class",
-    "g_per_pkm", "g_per_tkm", "null_reason", "fuel_unc_pct",
-)
-
-
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def forbidden_keys(value, path="") -> list[str]:
-    """Every key in a JSON value that looks like an identifier, with its path."""
-    found = []
-    if isinstance(value, dict):
-        for key, inner in value.items():
-            if FORBIDDEN_KEY.search(str(key)):
-                found.append(f"{path}/{key}")
-            found.extend(forbidden_keys(inner, f"{path}/{key}"))
-    elif isinstance(value, list):
-        for i, inner in enumerate(value[:50]):  # rows have the same keys, the first are enough
-            found.extend(forbidden_keys(inner, f"{path}[{i}]"))
-    return found
+SCHEMA = 2
+BANDS = ("short", "medium", "long")
 
 
 def _write(path: Path, value) -> int:
@@ -61,116 +44,17 @@ def _write(path: Path, value) -> int:
     return len(text.encode())
 
 
-def current_releases(root: Path) -> dict[str, dict]:
-    """The newest release record of every published day (readers find the current run by the newest record)."""
-    out = {}
-    base = root / "gold" / "_releases"
-    for day_dir in sorted(base.glob("dep_date=*")) if base.exists() else []:
-        records = sorted(day_dir.glob("release-*.json"), key=lambda p: p.stat().st_mtime)
-        if records:
-            out[day_dir.name.removeprefix("dep_date=")] = json.loads(records[-1].read_text())
-    return out
+def _num(value, digits=1):
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return None
+    return round(float(value), digits)
 
 
-def _verify_release(root: Path, release: dict) -> dict[str, Path]:
-    """Check the audit bundle and every Gold file against the release record. Returns {mart: parquet path}."""
-    run = release["run_id"]
-    bundle = root / "audit" / run / "audit_bundle.json"
-    if not bundle.is_file() or _sha256(bundle) != release["audit_bundle_sha256"]:
-        raise SafeError(f"the audit bundle of run {run[:8]} does not match its release record")
-    paths = {}
-    for entry in release["files"]:
-        path = root / entry["path"]
-        if not path.is_file() or _sha256(path) != entry["sha256"]:
-            raise SafeError(f"{entry['path']} does not match its release record")
-        paths[path.parts[-3]] = path
-    return paths
+# --- reference names -------------------------------------------------------------------------------------------------------------------------
 
 
-def _legs(parquet: dict[str, Path], kinds: list[str]) -> dict:
-    """Per-leg figures and flags without any identifier, airport or exact time."""
-    db = duckdb.connect()
-    em, fl = str(parquet["mart_leg_emissions_current"]), str(parquet["mart_leg_flags_current"])
-    rows = db.execute(
-        """SELECT extract(hour FROM e.dep_ts_utc AT TIME ZONE 'UTC')::INTEGER, e.wtw_no_rf_kg::DOUBLE, e.wtw_low_kg::DOUBLE, e.wtw_high_kg::DOUBLE,
-                  e.fuel_quality_grade, e.fuel_track_coverage, e.fill_kinds, f.load_grain, f.fuel_model_class,
-                  f.intensity_g_per_pkm_modelled::DOUBLE, f.intensity_g_per_tkm_modelled::DOUBLE, f.intensity_null_reason, e.fuel_rel_uncertainty_pct::DOUBLE
-           FROM read_parquet(?) e JOIN read_parquet(?) f USING (leg_key)
-           ORDER BY 1, 2, 3, 4, 5""",
-        [em, fl],
-    ).fetchall()
-    layers = sorted({r[7] for r in rows if r[7]})
-    classes = sorted({r[8] for r in rows if r[8]})
-    reasons = sorted({r[11] for r in rows if r[11]})
-    bit = {k: 1 << i for i, k in enumerate(kinds)}
-
-    def r(value, digits):
-        return None if value is None or (isinstance(value, float) and math.isnan(value)) else round(float(value), digits)
-
-    def sig2(value):
-        """Two significant digits, so that a leg cannot be matched exactly to an airport or route with one flight."""
-        if value is None or (isinstance(value, float) and math.isnan(value)) or value == 0:
-            return r(value, 1)
-        return round(float(value), 1 - math.floor(math.log10(abs(float(value)))))
-
-    cols = {name: [] for name in LEG_COLUMNS}
-    for _hour, wtw, low, high, grade, cov, fill, layer, fclass, pkm, tkm, reason, unc in rows:
-        cols["wtw_kg"].append(sig2(wtw))
-        cols["low_kg"].append(sig2(low))
-        cols["high_kg"].append(sig2(high))
-        cols["grade"].append(GRADES.index(grade))
-        cols["coverage"].append(COVERAGE.index(cov))
-        cols["kinds"].append(sum(bit[k] for k in fill or []))
-        cols["load_layer"].append(layers.index(layer) if layer else None)
-        cols["fuel_class"].append(classes.index(fclass) if fclass else None)
-        cols["g_per_pkm"].append(r(pkm, 1))
-        cols["g_per_tkm"].append(r(tkm, 0))
-        cols["null_reason"].append(reasons.index(reason) if reason else None)
-        cols["fuel_unc_pct"].append(r(unc, 1))
-    by_hour = [{"hour": h, "legs": 0, "full_leg_kg": 0.0} for h in range(24)]
-    for hour, wtw, *_rest in rows:
-        by_hour[hour]["legs"] += 1
-        if _rest[3] == "FULL_LEG":
-            by_hour[hour]["full_leg_kg"] += wtw or 0.0
-    for h in by_hour:
-        h["full_leg_kg"] = round(h["full_leg_kg"], 1)
-    return {
-        "n": len(rows),
-        "by_hour": by_hour,
-        "dictionaries": {"grade": list(GRADES), "coverage": list(COVERAGE), "kinds": kinds, "load_layer": layers, "fuel_class": classes, "null_reason": reasons},
-        "columns": cols,
-    }
-
-
-def _airports(parquet: dict[str, Path], airports_csv: Path | None) -> list[dict]:
-    """Airports from the route-day mart: legs and full-leg emissions leaving and arriving, never mixing partial legs in."""
-    db = duckdb.connect()
-    path = str(parquet["mart_emissions_by_route_day"])
-    out = {}
-    for side, other in (("origin", "dep"), ("dest", "arr")):
-        for icao, legs, partial, full, low, high in db.execute(
-            f"""SELECT {side}_icao, sum(legs), sum(legs_observed_segment_only), sum(wtw_full_leg_kg)::DOUBLE,
-                       sum(wtw_full_leg_low_kg)::DOUBLE, sum(wtw_full_leg_high_kg)::DOUBLE FROM read_parquet(?)
-                WHERE {side}_icao IS NOT NULL GROUP BY 1""",
-            [path],
-        ).fetchall():
-            a = out.setdefault(icao, {"icao": icao})
-            a[f"{other}_legs"] = int(legs)
-            a[f"{other}_partial_legs"] = int(partial)
-            a[f"{other}_full_leg_kg"] = round(full or 0.0, 1)
-            a[f"{other}_full_leg_low_kg"] = round(low or 0.0, 1)
-            a[f"{other}_full_leg_high_kg"] = round(high or 0.0, 1)
-    names = airport_names(airports_csv, set(out))
-    rows = []
-    for icao, a in out.items():
-        info = names.get(icao, {})
-        rows.append({**{k: 0 for k in ("dep_legs", "dep_partial_legs", "arr_legs", "arr_partial_legs")}, **a,
-                     "name": info.get("name"), "country": info.get("country"), "continent": info.get("continent")})
-    return sorted(rows, key=lambda r: (-(r.get("dep_full_leg_kg", 0.0) + r.get("arr_full_leg_kg", 0.0)), r["icao"]))
-
-
-def airport_names(airports_csv: Path | None, wanted: set[str]) -> dict[str, dict]:
-    """Name, country and continent of the airports used, from the OurAirports snapshot (public domain)."""
+def airport_table(airports_csv: Path | None, wanted: set[str]) -> dict[str, dict]:
+    """Name, city, codes and position of the airports used, from the OurAirports snapshot (public domain)."""
     if not airports_csv or not Path(airports_csv).is_file():
         return {}
     out = {}
@@ -178,102 +62,334 @@ def airport_names(airports_csv: Path | None, wanted: set[str]) -> dict[str, dict
         for row in csv.DictReader(f):
             code = row.get("icao_code") or row.get("ident")
             if code in wanted and code not in out:
-                out[code] = {"name": row["name"], "country": row["iso_country"], "continent": row["continent"]}
+                out[code] = {
+                    "icao": code, "iata": row.get("iata_code") or None, "name": row["name"], "city": row.get("municipality") or None,
+                    "country": row["iso_country"], "continent": row["continent"],
+                    "lat": float(row["latitude_deg"]), "lon": float(row["longitude_deg"]),
+                }
     return out
 
 
-def coverage(summary: dict) -> dict:
-    """Per region: how far from open, and how many legs would have to get a known airport to open it. Arithmetic on the gate rows."""
-    rows = []
-    for r in summary["regions"]:
-        legs, limit = r["legs"], r["threshold_pct"]
-        observed = round(legs * r["pct_observed"] / 100)
-        with_inferred = round(legs * r["pct_with_inferred"] / 100)
-        need = max(0, math.ceil(legs * (r["pct_with_inferred"] - limit) / 100 - 1e-9))
-        rows.append(
-            {
-                "region": r["region"], "legs": legs, "open": r["open"], "limit_pct": limit, "basis": r["gate_basis"],
-                "unknown_observed_legs": observed, "unknown_with_inferred_legs": with_inferred,
-                "pct_observed": r["pct_observed"], "pct_with_inferred": r["pct_with_inferred"],
-                "inferred_by_route_table_legs": observed - with_inferred,
-                "legs_to_resolve_to_open": need,
-            }
-        )
-    return {"regions": rows, "basis": "A region is open when at most the limit share of its legs lacks an airport, counting the airports taken from the route table as known."}
+def airline_names(airlines_dat: Path | None, wanted: set[str]) -> dict[str, str]:
+    """Names of the airlines by ICAO designator, from OpenFlights airlines.dat (ODbL-1.0)."""
+    if not airlines_dat or not Path(airlines_dat).is_file():
+        return {}
+    out = {}
+    with open(airlines_dat, newline="", encoding="utf-8") as f:
+        for row in csv.reader(f):
+            if len(row) > 4 and row[4] in wanted and row[4] not in out and row[1] not in ("", "\\N"):
+                out[row[4]] = row[1]
+    return out
 
 
-def analysis(files: dict, legs: dict, by_hour: list[dict]) -> dict:
-    """Totals and splits for the analysis page, summed from the published rows so that the page does no arithmetic of its own."""
-    ops = files["operators.json"]["rows"]
-    types = files["types.json"]["rows"]
-    tot = files["summary.json"]["totals"]
-    by_body: dict[str, dict] = {}
-    for r in types:
-        b = by_body.setdefault(r["body_class"] or "UNKNOWN", {"body_class": r["body_class"] or "UNKNOWN", "legs": 0, "full_leg_kg": 0.0, "low_kg": 0.0, "high_kg": 0.0, "partial_legs": 0, "partial_kg": 0.0})
-        b["legs"] += r["legs"]
-        b["partial_legs"] += r["legs_observed_segment_only"]
-        b["full_leg_kg"] += r["wtw_full_leg_kg"] or 0.0
-        b["low_kg"] += r["wtw_full_leg_low_kg"] or 0.0
-        b["high_kg"] += r["wtw_full_leg_high_kg"] or 0.0
-        b["partial_kg"] += r["wtw_observed_segment_only_kg"] or 0.0
-    for b in by_body.values():
-        for k in ("full_leg_kg", "low_kg", "high_kg", "partial_kg"):
-            b[k] = round(b[k], 1)
+def type_names() -> dict[str, str]:
+    data = tomllib.loads(files("airlanelog").joinpath("seeds", "types.toml").read_text())
+    return {a["code"]: a["name"] for a in data["aircraft"]}
+
+
+def distance_km(a: dict, b: dict) -> float:
+    la1, lo1, la2, lo2 = (math.radians(x) for x in (a["lat"], a["lon"], b["lat"], b["lon"]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 12742.0 * math.asin(math.sqrt(h))
+
+
+def band_of(km: float | None, limits: list[float]) -> str | None:
+    if km is None:
+        return None
+    return BANDS[0] if km < limits[0] else BANDS[1] if km < limits[1] else BANDS[2]
+
+
+# --- the window and the legs behind it ---------------------------------------------------------------------------------------------------------
+
+
+def find_window(root: Path, end: str | None, days: int | None) -> Path:
+    """The one window the site shows. Several lengths for one end day are refused: two overlapping windows can be differenced to a suppressed cell."""
+    base = root / "gold" / routewindow.MART
+    windows = sorted(base.glob("end=*/window=*/manifest.json")) if base.is_dir() else []
+    if end:
+        windows = [w for w in windows if w.parent.parent.name == f"end={end}"]
+    if days:
+        windows = [w for w in windows if w.parent.name == f"window={days}"]
+    if not windows:
+        raise SafeError("no route window found: run `airlanelog route-window` first")
+    last = max(w.parent.parent.name for w in windows)
+    windows = [w for w in windows if w.parent.parent.name == last]
+    if len(windows) > 1:
+        raise SafeError(f"the end day {last.removeprefix('end=')} has windows of several lengths ({', '.join(w.parent.name for w in windows)}): name one with --days, the site shows one")
+    return windows[0]
+
+
+def load_window(root: Path, manifest_path: Path) -> tuple[dict, Path, list[dict], dict[str, dict]]:
+    """The manifest, the verified window file, and for every day the release (from the record, not the file time) with its verified Gold files."""
+    manifest = json.loads(manifest_path.read_text())
+    parquet = manifest_path.parent / manifest["file"]
+    if sha256_file(parquet) != manifest["file_sha256"]:
+        raise SafeError("the window file does not match its manifest")
+    problems = routewindow.verify_window(parquet, manifest)
+    if problems:
+        raise SafeError("the window fails its own check: " + "; ".join(problems))
+    releases, marts = [], {}
+    for entry in manifest["runs"]:
+        release = routewindow.current_run(root, entry["day"])
+        if release["run_id"] != entry["run_id"]:
+            raise SafeError(f"the window used run {entry['run_id'][:8]} for {entry['day']}, but the current run of that day is {release['run_id'][:8]}: build the window again")
+        paths = verify_release(root, release)
+        if sha256_file(paths[routewindow.LEG_MART]) != entry["leg_mart_sha256"]:
+            raise SafeError(f"the leg mart of {entry['day']} is not the one the window was built from")
+        releases.append(release)
+        marts[entry["day"]] = paths
+    return manifest, parquet, releases, marts
+
+
+def _leg_table(db, marts: dict[str, dict]) -> None:
+    """One row per published leg of the window, with the load layer, seat basis and ocean gap share from the flags mart, no identifier column."""
+    leg_files = [str(p[routewindow.LEG_MART]) for p in marts.values()]
+    flag_files = [str(p["mart_leg_flags_current"]) for p in marts.values()]
+    db.execute("CREATE TEMP TABLE leg_mart AS SELECT * FROM read_parquet(?)", [leg_files])
+    db.execute("CREATE TEMP TABLE flags AS SELECT leg_key, load_grain, seat_basis, ocean_gap_share_pct FROM read_parquet(?)", [flag_files])
+    db.execute(
+        """CREATE TEMP TABLE legs AS
+           SELECT m.*, f.load_grain, f.seat_basis, f.ocean_gap_share_pct,
+                  (m.comparable AND m.fuel_track_coverage = 'FULL_LEG') AS comp
+           FROM leg_mart m LEFT JOIN flags f USING (leg_key)
+           WHERE m.origin_icao IS NOT NULL AND m.dest_icao IS NOT NULL"""
+    )
+
+
+def _shares(db, keys: str, where: str, column: str) -> dict:
+    """Share in percent of each value of ``column`` among the legs of a cell, for the cells in ``shown``."""
+    out: dict = {}
+    for row in db.execute(
+        f"""SELECT {keys}, {column}, 100.0 * count(*) / sum(count(*)) OVER (PARTITION BY {keys}) FROM legs l
+            WHERE {column} IS NOT NULL AND EXISTS (SELECT 1 FROM shown s WHERE {where}) GROUP BY {keys}, {column}"""
+    ).fetchall():
+        out.setdefault(tuple(row[:-2]), {})[row[-2]] = round(row[-1], 1)
+    return out
+
+
+# --- cells -----------------------------------------------------------------------------------------------------------------------------------
+
+
+def _cell(row: dict, kinds: list[str], extra: dict) -> dict:
+    fills = {k: round(row[f"pct_fill_{k.lower()}"], 1) for k in kinds if (row.get(f"pct_fill_{k.lower()}") or 0) > 0}
     return {
-        "totals": {
-            "legs": tot["legs"],
-            "partial_legs": tot["legs_observed_segment_only"],
-            "full_leg_kg": round(tot["wtw_full_leg_kg"], 1),
-            "full_leg_low_kg": round(sum(r["wtw_full_leg_low_kg"] or 0.0 for r in ops), 1),
-            "full_leg_high_kg": round(sum(r["wtw_full_leg_high_kg"] or 0.0 for r in ops), 1),
-            "partial_kg": round(tot["wtw_observed_segment_only_kg"], 1),
-            "operators": len(ops),
-            "types": len(types),
-            "routes": files["routes.json"]["total"],
-        },
-        "by_body_class": sorted(by_body.values(), key=lambda b: -b["full_leg_kg"]),
-        "by_hour": by_hour,
-        "legs_in_distribution_files": legs["n"],
+        "flights": int(row["flights"]), "days": int(row["days"]), "aircraft": int(row["aircraft"]),
+        "flights_compared": int(row["flights_compared"]), "compared": bool(row["comparison_shown"]),
+        "co2e_per_flight_kg": {"median": _num(row["wtw_median_kg"]), "p25": _num(row["wtw_p25_kg"]), "p75": _num(row["wtw_p75_kg"])},
+        "g_per_pkm": {"median": _num(row["g_per_pkm_median"]), "p25": _num(row["g_per_pkm_p25"]), "p75": _num(row["g_per_pkm_p75"])},
+        "g_per_tkm": {"median": _num(row["g_per_tkm_median"]), "p25": _num(row["g_per_tkm_p25"]), "p75": _num(row["g_per_tkm_p75"])},
+        "total_co2e_kg": _num(row["wtw_total_kg"], 0), "method_band_pct": _num(row["method_band_pct"]),
+        "pct_partial_legs": _num(row["pct_partial_legs"]), "pct_not_comparable": _num(row["pct_not_comparable"]), "fills": fills, **extra,
     }
 
 
-def export_site_data(root: Path, out: Path, airports_csv: Path | None = None) -> dict:
-    """Write the site data of every published day under ``out`` and return the index."""
+def _group(value, reference, threshold: float) -> tuple[str | None, float | None]:
+    """Lower, about the same or higher than the reference (the route's median per passenger), in percent difference. Never a rank."""
+    if value is None or not reference:
+        return None, None
+    diff = 100.0 * (value / reference - 1.0)
+    return ("lower" if diff < -threshold else "higher" if diff > threshold else "same"), round(diff, 1)
+
+
+def _type_reason(code: str, rules: dict, share_not_comparable: float | None, limit: float) -> str | None:
+    """Why a type is listed apart, in words; None when it can be ranked."""
+    from .fuel import fuel_rules
+
+    rule = fuel_rules().get(code)
+    if rule is not None and not rule["comparable"]:
+        return rule["reason"]
+    if share_not_comparable is not None and share_not_comparable > 100.0 - limit:
+        return "Most of its flights are not comparable (a very large part of the flight was filled in over the ocean, or the fuel model could not be checked)."
+    return None
+
+
+# --- the export ------------------------------------------------------------------------------------------------------------------------------
+
+
+def export_site_data(root: Path, out: Path, airports_csv: Path | None = None, airlines_dat: Path | None = None, end: str | None = None, days: int | None = None) -> dict:
+    """Write the site data of the window under ``out`` and return the index."""
     root, out = Path(root), Path(out)
-    releases = current_releases(root)
-    if not releases:
-        raise SafeError("no published day found: nothing to put on the site")
-    days = []
-    for day, release in sorted(releases.items()):
-        parquet = _verify_release(root, release)
-        static_dir = root / release["static"]["dir"]
-        files = {name: json.loads((static_dir / name).read_text()) for name in STATIC_FILES}
-        if files["summary.json"]["run_id"] != release["run_id"]:
-            raise SafeError(f"the static files of {day} belong to another run than the release record")
-        summary = files["summary.json"]
-        # Gold publishes only a verified primary factor; the site refuses anything else as a second line of defence.
-        if not summary.get("factors") or not all(f.get("is_factor_verified") is True for f in summary["factors"]):
-            raise SafeError(f"the factor set of {day} is not verified: nothing of it goes on the site")
-        kinds = [k["code"] for k in summary["disclosure"]["kinds"]]
-        route_airports = _airports(parquet, airports_csv)
-        base = out / "days" / day
-        sizes = {name: _write(base / name, value) for name, value in files.items()}
-        legs = _legs(parquet, kinds)
-        by_hour = legs.pop("by_hour")  # summed over all flights only, never per leg
-        sizes["legs.json"] = _write(base / "legs.json", legs)
-        sizes["analysis.json"] = _write(base / "analysis.json", analysis(files, legs, by_hour))
-        sizes["airports.json"] = _write(base / "airports.json", {"day": day, "rows": route_airports})
-        sizes["coverage.json"] = _write(base / "coverage.json", coverage(summary))
-        days.append(
-            {
-                "day": day,
-                "run_id": release["run_id"],
-                "audit_bundle_sha256": release["audit_bundle_sha256"],
-                "run_digest": release["run_digest"],
-                "legs": summary["totals"]["legs"],
-                "bytes": sizes,
-            }
+    manifest_path = find_window(root, end, days)
+    manifest, parquet, releases, marts = load_window(root, manifest_path)
+    rules = routewindow.rules()
+    limits, threshold = rules["band_limits_km"], float(rules["group_threshold_pct"])
+    min_share = float(rules["type_comparable_min_share_pct"])
+    kinds = list(disclosure.CODES)
+
+    db = duckdb.connect()
+    _leg_table(db, marts)
+    db.execute("CREATE TEMP TABLE cells AS SELECT * FROM read_parquet(?)", [str(parquet)])
+    cur = db.execute("SELECT * FROM cells")
+    names = [d[0] for d in cur.description]
+    cells = [dict(zip(names, r, strict=True)) for r in cur.fetchall()]
+    db.execute("CREATE TEMP TABLE shown AS SELECT level, origin_icao, dest_icao, doc8643_typecode, operator_icao FROM cells")
+    layer = {
+        "ROUTE": _shares(db, "l.origin_icao, l.dest_icao", "s.level = 'ROUTE' AND s.origin_icao = l.origin_icao AND s.dest_icao = l.dest_icao", "l.load_grain"),
+        "ROUTE_TYPE": _shares(db, "l.origin_icao, l.dest_icao, l.doc8643_typecode", "s.level = 'ROUTE_TYPE' AND s.origin_icao = l.origin_icao AND s.dest_icao = l.dest_icao AND s.doc8643_typecode = l.doc8643_typecode", "l.load_grain"),
+        "ROUTE_OPERATOR": _shares(db, "l.origin_icao, l.dest_icao, l.operator_icao", "s.level = 'ROUTE_OPERATOR' AND s.origin_icao = l.origin_icao AND s.dest_icao = l.dest_icao AND s.operator_icao = l.operator_icao", "l.load_grain"),
+    }
+    seats = {
+        "ROUTE": _shares(db, "l.origin_icao, l.dest_icao", "s.level = 'ROUTE' AND s.origin_icao = l.origin_icao AND s.dest_icao = l.dest_icao", "l.seat_basis"),
+        "ROUTE_TYPE": _shares(db, "l.origin_icao, l.dest_icao, l.doc8643_typecode", "s.level = 'ROUTE_TYPE' AND s.origin_icao = l.origin_icao AND s.dest_icao = l.dest_icao AND s.doc8643_typecode = l.doc8643_typecode", "l.seat_basis"),
+        "ROUTE_OPERATOR": _shares(db, "l.origin_icao, l.dest_icao, l.operator_icao", "s.level = 'ROUTE_OPERATOR' AND s.origin_icao = l.origin_icao AND s.dest_icao = l.dest_icao AND s.operator_icao = l.operator_icao", "l.seat_basis"),
+    }
+    gap = {
+        (o, d): (_num(m), _num(p))
+        for o, d, m, p in db.execute(
+            """SELECT origin_icao, dest_icao, median(ocean_gap_share_pct), quantile_cont(ocean_gap_share_pct, 0.95) FROM legs
+               WHERE ocean_gap_share_pct IS NOT NULL GROUP BY 1, 2"""
+        ).fetchall()
+    }
+
+    used = {c["origin_icao"] for c in cells} | {c["dest_icao"] for c in cells}
+    airports = airport_table(airports_csv, used)
+    tnames = type_names()
+    onames = airline_names(airlines_dat, {c["operator_icao"] for c in cells if c["operator_icao"]})
+    sizes: dict[str, int] = {}
+
+    # routes: one file per direction-free key, both directions inside
+    by_route: dict[str, dict] = {}
+    for c in cells:
+        d = by_route.setdefault(c["route_key"], {})
+        d.setdefault((c["origin_icao"], c["dest_icao"]), []).append(c)
+    route_rows = []
+    for key, directions in sorted(by_route.items()):
+        a, b = key.split("-")
+        dist = distance_km(airports[a], airports[b]) if a in airports and b in airports else None
+        entry = {"schema": SCHEMA, "route_key": key, "distance_km": _num(dist, 0), "band": band_of(dist, limits),
+                 "airports": {k: airports[k] for k in (a, b) if k in airports}, "directions": []}
+        for (o, dd), rows in sorted(directions.items()):
+            route = next((r for r in rows if r["level"] == "ROUTE"), None)
+            if route is None:
+                continue
+            ref = route["g_per_pkm_median"] if route["comparison_shown"] else None
+            ocean = gap.get((o, dd))
+            rc = _cell(route, kinds, {"load_layers": layer["ROUTE"].get((o, dd), {}), "seat_basis": seats["ROUTE"].get((o, dd), {})})
+            if ocean and ocean[0] is not None:
+                rc["ocean_gap_share_pct"] = {"median": ocean[0], "p95": ocean[1]}
+            row_types, row_ops = [], []
+            for r in rows:
+                if r["level"] == "ROUTE_TYPE":
+                    code = r["doc8643_typecode"]
+                    grp, diff = _group(r["g_per_pkm_median"] if r["comparison_shown"] else None, ref, threshold)
+                    reason = _type_reason(code, rules, r["pct_not_comparable"], min_share)
+                    row_types.append({"type": code, "name": tnames.get(code), **_cell(r, kinds, {"load_layers": layer["ROUTE_TYPE"].get((o, dd, code), {}), "seat_basis": seats["ROUTE_TYPE"].get((o, dd, code), {})}),
+                                      "group": grp, "vs_route_pct": diff, "not_compared_reason": None if r["comparison_shown"] else (reason or "Fewer than 10 comparable, fully observed flights on 3 days by 2 aircraft.")})
+                elif r["level"] == "ROUTE_OPERATOR":
+                    code = r["operator_icao"]
+                    grp, diff = _group(r["g_per_pkm_median"] if r["comparison_shown"] else None, ref, threshold)
+                    row_ops.append({"operator": code, "name": onames.get(code), **_cell(r, kinds, {"load_layers": layer["ROUTE_OPERATOR"].get((o, dd, code), {}), "seat_basis": seats["ROUTE_OPERATOR"].get((o, dd, code), {})}),
+                                    "group": grp, "vs_route_pct": diff, "not_compared_reason": None if r["comparison_shown"] else "Fewer than 10 comparable, fully observed flights on 3 days by 2 aircraft."})
+            key_f = lambda x: (-x["flights"], x.get("type") or x.get("operator"))
+            entry["directions"].append({"origin": o, "dest": dd, "route": rc, "types": sorted(row_types, key=key_f), "operators": sorted(row_ops, key=key_f)})
+            route_rows.append({"key": key, "origin": o, "dest": dd, "flights": rc["flights"], "days": rc["days"], "compared": rc["compared"]})
+        sizes[f"routes/{key}.json"] = _write(out / "routes" / f"{key}.json", entry)
+
+    # the search index
+    search = {
+        "schema": SCHEMA,
+        "airports": [{"icao": k, **{f: v[f] for f in ("iata", "name", "city", "country")}} for k, v in sorted(airports.items())],
+        "routes": sorted(route_rows, key=lambda r: (-r["flights"], r["key"], r["origin"])),
+    }
+    sizes["search.json"] = _write(out / "search.json", search)
+
+    # types and operators: only legs of shown cells, per distance band, each row has to pass the display rule itself
+    dist_of = {k: distance_km(airports[k.split("-")[0]], airports[k.split("-")[1]]) for k in by_route if k.split("-")[0] in airports and k.split("-")[1] in airports}
+    db.execute("CREATE TEMP TABLE dist(route_key VARCHAR, km DOUBLE)")
+    db.executemany("INSERT INTO dist VALUES (?, ?)", list(dist_of.items()))
+    for level, col, folder, labels in (("ROUTE_TYPE", "doc8643_typecode", "types", tnames), ("ROUTE_OPERATOR", "operator_icao", "operators", onames)):
+        join = f"s.origin_icao = l.origin_icao AND s.dest_icao = l.dest_icao AND s.{col} = l.{col}"
+        db.execute(
+            f"""CREATE OR REPLACE TEMP TABLE sel AS SELECT l.*, d.km,
+                       CASE WHEN d.km IS NULL THEN NULL WHEN d.km < {limits[0]} THEN 'short' WHEN d.km < {limits[1]} THEN 'medium' ELSE 'long' END AS band
+                FROM legs l JOIN dist d USING (route_key)
+                WHERE EXISTS (SELECT 1 FROM shown s WHERE s.level = '{level}' AND {join})"""
         )
-    index = {"schema": SCHEMA, "days": days}
+        rank_rows = []
+        for (code,) in db.execute(f"SELECT DISTINCT {col} FROM sel WHERE {col} IS NOT NULL ORDER BY 1").fetchall():
+            tot, notc = db.execute(f"SELECT count(*), 100.0 * count(*) FILTER (WHERE NOT comparable) / count(*) FROM sel WHERE {col} = ?", [code]).fetchone()
+            bands = {}
+            for band in BANDS:
+                r = db.execute(
+                    f"""SELECT count(*) FILTER (WHERE comp), count(DISTINCT dep_date) FILTER (WHERE comp), count(DISTINCT aircraft_sk) FILTER (WHERE comp),
+                               count(DISTINCT route_key) FILTER (WHERE comp), median(intensity_g_per_pkm_modelled) FILTER (WHERE comp),
+                               quantile_cont(intensity_g_per_pkm_modelled, 0.25) FILTER (WHERE comp), quantile_cont(intensity_g_per_pkm_modelled, 0.75) FILTER (WHERE comp),
+                               median(wtw_no_rf_kg) FILTER (WHERE comp), median(fuel_rel_uncertainty_pct) FILTER (WHERE comp), count(*), 100.0 * count(*) FILTER (WHERE fuel_track_coverage <> 'FULL_LEG') / count(*)
+                        FROM sel WHERE {col} = ? AND band = ?""",
+                    [code, band],
+                ).fetchone()
+                n, nd, na = r[0], r[1], r[2]
+                if r[9] and n >= rules["min_flights"] and nd >= rules["min_days"] and na >= rules["min_aircraft"]:
+                    bands[band] = {"flights": n, "days": nd, "aircraft": na, "routes": r[3], "g_per_pkm": {"median": _num(r[4]), "p25": _num(r[5]), "p75": _num(r[6])},
+                                   "co2e_per_flight_kg": _num(r[7]), "method_band_pct": _num(r[8]), "pct_partial_legs": _num(r[10])}
+            reason = _type_reason(code, rules, notc, min_share) if level == "ROUTE_TYPE" else None
+            if level == "ROUTE_OPERATOR" and notc is not None and notc > 100.0 - min_share:
+                reason = "Most of its flights are not comparable."
+            fills = {k: round(v, 1) for k, v in db.execute(
+                f"SELECT k, 100.0 * count(*) / (SELECT count(*) FROM sel WHERE {col} = ?) FROM sel, unnest(fill_kinds) u(k) WHERE {col} = ? GROUP BY k", [code, code]).fetchall()}
+            top = db.execute(
+                f"""SELECT l.route_key, l.origin_icao, l.dest_icao, count(*) FILTER (WHERE comp) n, median(intensity_g_per_pkm_modelled) FILTER (WHERE comp) FROM sel l
+                    WHERE {col} = ? GROUP BY ALL HAVING count(*) FILTER (WHERE comp) >= ? ORDER BY n DESC, 1, 2, 3 LIMIT 40""", [code, rules["min_flights"]]).fetchall()
+            mix = []
+            if level == "ROUTE_OPERATOR":
+                # An airline by aircraft type across routes is a level of its own that the window does not suppress. Only the types whose legs here
+                # meet display rule A themselves (flights, days and aircraft), and no count: a count per type would let the remainder (a type flown
+                # by one aircraft, say) be computed back from the airline's total.
+                mix = [{"type": t, "name": tnames.get(t)} for (t,) in db.execute(
+                    """SELECT doc8643_typecode FROM sel WHERE operator_icao = ? AND doc8643_typecode IS NOT NULL GROUP BY 1
+                       HAVING count(*) >= ? AND count(DISTINCT dep_date) >= ? AND count(DISTINCT aircraft_sk) >= ? ORDER BY count(*) DESC, 1 LIMIT 8""",
+                    [code, rules["min_flights"], rules["min_days"], rules["min_aircraft"]]).fetchall()]
+            body = {"schema": SCHEMA, "code": code, "name": labels.get(code), "flights": tot, "pct_not_comparable": _num(notc), "not_ranked_reason": reason,
+                    "bands": bands, "fills": fills, "routes": [{"route_key": k, "origin": o, "dest": d, "flights": n, "g_per_pkm_median": _num(m)} for k, o, d, n, m in top], "type_mix": mix}
+            if level == "ROUTE_TYPE":
+                body["body_class"] = db.execute("SELECT any_value(body_class) FROM sel WHERE doc8643_typecode = ?", [code]).fetchone()[0]
+            sizes[f"{folder}/{code}.json"] = _write(out / folder / f"{code}.json", body)
+            rank_rows.append({"code": code, "name": labels.get(code), "flights": tot, "not_ranked_reason": reason,
+                              "bands": {b: {**v["g_per_pkm"], "method_band_pct": v["method_band_pct"], "flights": v["flights"], "days": v["days"], "aircraft": v["aircraft"]} for b, v in bands.items()},
+                              **({"body_class": body["body_class"]} if level == "ROUTE_TYPE" else {})})
+        sizes[f"{folder}/index.json"] = _write(out / folder / "index.json", {"schema": SCHEMA, "rows": sorted(rank_rows, key=lambda r: (-r["flights"], r["code"]))})
+
+    # days: the totals and the gate of every region, from the static files of the run of that day
+    day_entries = []
+    last_summary = None
+    for release in releases:
+        static = json.loads((root / release["static"]["dir"] / "summary.json").read_text())
+        if static["run_id"] != release["run_id"]:
+            raise SafeError(f"the static files of {release['day']} belong to another run than the release record")
+        if not static.get("factors") or not all(f.get("is_factor_verified") is True for f in static["factors"]):
+            raise SafeError(f"the factor set of {release['day']} is not verified: nothing of it goes on the site")
+        block = static["disclosure"]
+        kinds_day = {k["code"]: k["legs"] for k in block["kinds"]}
+        regions = []
+        for r in static["regions"]:
+            legs_, limit = r["legs"], r["threshold_pct"]
+            regions.append({"region": r["region"], "legs": legs_, "open": r["open"], "limit_pct": limit, "pct_observed": _num(r["pct_observed"]), "pct_with_inferred": _num(r["pct_with_inferred"]),
+                            "legs_to_resolve_to_open": max(0, math.ceil(legs_ * (r["pct_with_inferred"] - limit) / 100 - 1e-9))})
+        entry = {"schema": SCHEMA, "day": release["day"], "run_id": release["run_id"], "supersedes_run_id": release.get("supersedes_run_id"), "legs": static["totals"]["legs"],
+                 "totals": {k: _num(static["totals"][k], 0) for k in ("wtw_full_leg_kg", "wtw_observed_segment_only_kg")} | {"legs_observed_segment_only": static["totals"]["legs_observed_segment_only"]},
+                 "regions": sorted(regions, key=lambda r: r["region"]), "kinds": kinds_day, "ocean_gap": block.get("ocean_gap"), "withheld": block.get("withheld", {}).get("legs_withheld")}
+        sizes[f"days/{release['day']}.json"] = _write(out / "days" / f"{release['day']}.json", entry)
+        day_entries.append({"day": release["day"], "run_id": release["run_id"], "legs": static["totals"]["legs"]})
+        last_summary = static
+
+    # the method block
+    block = last_summary["disclosure"]
+    window_kinds = {
+        k: v for k, v in db.execute(
+            "SELECT k, round(100.0 * count(*) / (SELECT count(*) FROM legs), 1) FROM legs, unnest(fill_kinds) u(k) GROUP BY k").fetchall()
+    }
+    meta = {
+        "schema": SCHEMA,
+        "window": {"end": manifest["end"], "days": manifest["days"], "runs": [{"day": r["day"], "run_id": r["run_id"]} for r in manifest["runs"]], "method_sha256": manifest["method_sha256"],
+                   "rules": manifest["rules"], "group_threshold_pct": threshold, "band_limits_km": limits, "cells_shown": manifest["cells_shown_by_level"],
+                   "cells_suppressed": {lv: {"cells": s["cells"], "complementary": s.get("complementary", 0)} for lv, s in manifest["cells_suppressed"].items()},
+                   "disclosure": manifest["disclosure"], "legs": int(db.execute("SELECT count(*) FROM legs").fetchone()[0])},
+        "kinds": [{"code": k["code"], "title": k["title"], "text": k["text"], "window_pct": window_kinds.get(k["code"], 0.0)} for k in block["kinds"]],
+        "general": block["general"], "intensity_rules": block["intensity_rules"], "uncertainty": block["uncertainty"], "factor_verification": block["factor_verification"],
+        "fuel_models": block.get("fuel_models"), "load_cell_rule": block.get("load_cell_rule"), "ocean_gap": block.get("ocean_gap"), "sources": block["sources"], "source_notes": block["source_notes"],
+        "attribution": last_summary["attribution"], "factors": last_summary["factors"],
+    }
+    sizes["meta.json"] = _write(out / "meta.json", meta)
+    index = {"schema": SCHEMA, "window": {"end": manifest["end"], "days": manifest["days"]}, "days": day_entries, "routes": len(by_route), "files": len(sizes) + 1, "bytes": sum(sizes.values())}
     _write(out / "index.json", index)
     return index

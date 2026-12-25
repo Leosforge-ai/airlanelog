@@ -1,8 +1,8 @@
 /**
  * Every figure type of the site and the filled-in values that can affect it. A figure is drawn through <Figure id=...>
- * (components/Figure.tsx), which looks the id up here and puts the disclosure of these kinds, with their share of legs
- * on the published day, next to the figure. tests/figures.test.mjs checks that every kind exists in the disclosure
- * block of the data, that every figure used on a page is registered, and that none is left out.
+ * (components/Figure.tsx), which looks the id up here and puts the disclosure of these kinds, with their share of the flights
+ * of the window, next to the figure. tests/figures.test.mjs checks that every kind is documented in docs/DISCLOSURES.md, that
+ * every figure used on a page is registered and none is left out, and that the kinds of the route comparison are all in.
  */
 
 /** What shapes the fuel and so every emission figure. */
@@ -15,31 +15,22 @@ export const INTENSITY_KINDS = [...FUEL_KINDS, 'ASSUMED_SEATS', 'DEFAULT_LOAD', 
 
 export interface FigureSpec {
   title: string
-  /** Kinds of filled-in values that can change the figure, shown with their share of legs. */
+  /** Kinds of filled-in values that can change the figure, shown with their share of flights. */
   kinds: readonly string[]
-  /** The figure shows emissions that come from the fuel model, so the statement that it is not validated against measured fuel goes with it. */
+  /** The figure shows emissions that come from the fuel model, so the statement about how it was checked goes with it. */
   fuelModel: boolean
   /** The figure shows the rule for flights without a transport distance (intensities). */
   intensityRules?: boolean
-  /** The figure is built from the airport of each leg. */
-  airports?: boolean
 }
 
 export const FIGURES: Record<string, FigureSpec> = {
-  'kpi-totals': { title: 'Emissions of the day', kinds: FUEL_KINDS, fuelModel: true },
-  'table-routes': { title: 'Routes by emissions', kinds: FUEL_KINDS, fuelModel: true, airports: true },
-  'table-airports': { title: 'Airports by emissions', kinds: FUEL_KINDS, fuelModel: true, airports: true },
-  'table-operators': { title: 'Airlines by emissions', kinds: FUEL_KINDS, fuelModel: true },
-  'table-types': { title: 'Aircraft types by emissions and intensity', kinds: INTENSITY_KINDS, fuelModel: true, intensityRules: true },
-  'table-legs': { title: 'Single flights, anonymous', kinds: INTENSITY_KINDS, fuelModel: true, intensityRules: true },
-  'chart-body-class': { title: 'Emissions by aircraft class', kinds: FUEL_KINDS, fuelModel: true },
-  'chart-top-types': { title: 'Aircraft types with the most emissions', kinds: FUEL_KINDS, fuelModel: true },
-  'chart-intensity-pkm': { title: 'Distribution of emissions per passenger-km', kinds: INTENSITY_KINDS, fuelModel: true, intensityRules: true },
-  'chart-intensity-tkm': { title: 'Distribution of emissions per tonne-km', kinds: INTENSITY_KINDS, fuelModel: true, intensityRules: true },
-  'chart-grades': { title: 'Quality grades', kinds: FUEL_KINDS, fuelModel: true },
-  'chart-hours': { title: 'Flights and emissions by hour of the day', kinds: FUEL_KINDS, fuelModel: true },
-  'chart-uncertainty': { title: 'Fuel uncertainty per flight', kinds: FUEL_KINDS, fuelModel: true },
-  'chart-filled-in': { title: 'What is filled in', kinds: FUEL_KINDS, fuelModel: false },
-  'chart-days': { title: 'Emissions per published day', kinds: FUEL_KINDS, fuelModel: true },
-  'coverage-regions': { title: 'Which regions are open', kinds: ['INFERRED_AIRPORT'], fuelModel: false, airports: true },
+  'route-headline': { title: 'CO2e per passenger on this route', kinds: INTENSITY_KINDS, fuelModel: true, intensityRules: true },
+  'route-types': { title: 'By aircraft type', kinds: INTENSITY_KINDS, fuelModel: true, intensityRules: true },
+  'route-airlines': { title: 'By airline (operated by)', kinds: INTENSITY_KINDS, fuelModel: true, intensityRules: true },
+  'rank-types': { title: 'Aircraft types by CO2e per passenger-km', kinds: INTENSITY_KINDS, fuelModel: true, intensityRules: true },
+  'rank-airlines': { title: 'Airlines by CO2e per passenger-km', kinds: INTENSITY_KINDS, fuelModel: true, intensityRules: true },
+  'entity-bands': { title: 'By distance band', kinds: INTENSITY_KINDS, fuelModel: true, intensityRules: true },
+  'coverage-days': { title: 'Which regions are open on which day', kinds: ['INFERRED_AIRPORT', 'PARTIAL_TRACK'], fuelModel: false },
+  'coverage-filled-in': { title: 'What is filled in', kinds: INTENSITY_KINDS, fuelModel: false },
+  'day-totals': { title: 'Totals of the last day, as context', kinds: FUEL_KINDS, fuelModel: true },
 }

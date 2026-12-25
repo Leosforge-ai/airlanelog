@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Context } from '../src/DataContext.tsx'
+import { RouteBody } from '../src/pages/Route.tsx'
+import { OverviewBody } from '../src/pages/Overview.tsx'
+import { EntityBody } from '../src/pages/Entity.tsx'
+import { RouteSearch } from '../src/pages/Home.tsx'
+import { Sections } from '../src/pages/Coverage.tsx'
+import { fixture } from './helpers.mjs'
+
+const f = fixture()
+const base = { status: 'ready', index: f.index, meta: f.meta, search: f.search }
+const render = (element) => renderToStaticMarkup(h(Context.Provider, { value: base }, element))
+const textOf = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+
+test('the route page shows CO2e per passenger as an estimate with spread, uncertainty and the filled-in shares next to it', () => {
+  const html = render(h(RouteBody, { route: f.route('EDDF-EGLL'), meta: f.meta }))
+  const text = textOf(html)
+  assert.match(text, /Frankfurt \(FRA\) . London \(LHR\)/)
+  assert.match(text, /About \d+ kg CO2e per passenger \(an estimate\)/)
+  assert.match(text, /the middle half of the flights lie between \d+ and \d+ kg/)
+  assert.match(text, /uncertain by about ±11% for each flight, and that does not shrink with more flights/)
+  assert.match(text, /48 flights on 4 days by \d+ different aircraft/)
+  assert.match(text, /Filled in: \d+ kinds/)
+  assert.match(text, /Passenger load: 100% the average of all airlines on the route \(Eurostat\)/)
+  assert.match(text, /Fuel is modelled\. The model was checked against what US airlines report per flight hour, not against measured fuel of single flights/)
+  assert.doesNotMatch(text, /Part of this route is modelled/)
+})
+
+test('on a route the aircraft types are the headline, grouped in words and symbols, and the airlines come second with the warning that the aircraft explain most of the difference', () => {
+  const html = render(h(RouteBody, { route: f.route('EDDF-EGLL'), meta: f.meta }))
+  const text = textOf(html)
+  assert.ok(text.indexOf('By aircraft type') < text.indexOf('By airline (operated by)'))
+  assert.match(text, /more than 25% away from the route median/)
+  assert.match(text, /These are groups, not a ranking/)
+  assert.match(html, /<span aria-hidden="true">●<\/span> about the same/, 'a group is a symbol and words')
+  assert.match(text, /Operated by, from the lowest to the highest estimate/)
+  assert.match(text, /about 96% of the difference between airlines came from the aircraft types they fly/)
+  assert.match(text, /Deutsche Lufthansa AG/)
+  assert.match(text, /which may not be the airline that sold the seat/)
+  assert.match(html, /<svg[^>]*role="img"[^>]*aria-label="CO2e per passenger-km by aircraft type/)
+  assert.match(html, /Numbers behind this chart/)
+})
+
+test('a type that is not comparable is listed apart with its reason, has no group and no median, and is not in the chart', () => {
+  const html = render(h(RouteBody, { route: f.route('EDDF-EGLL'), meta: f.meta }))
+  const text = textOf(html)
+  assert.match(text, /Types on this route that are not compared/)
+  assert.match(text, /Airbus A320neo : 16 flights\. Runs on the A320 model with the ratio found for the A321neo; no airline report allows a check for this type\./)
+  const chart = html.slice(html.indexOf('<svg'), html.indexOf('</svg>'))
+  assert.doesNotMatch(chart, /A320neo/, 'not in the chart')
+  const table = html.slice(html.indexOf('<table'), html.indexOf('</table>'))
+  assert.doesNotMatch(table, /A320neo/, 'not in the comparison table')
+  assert.doesNotMatch(table, /clearly (lower|higher)/)
+})
+
+test('a transatlantic route says how much of it is filled in over the ocean, and what that means', () => {
+  const text = textOf(render(h(RouteBody, { route: f.route('EGLL-KJFK'), meta: f.meta })))
+  assert.match(text, /Part of this route is modelled, not seen/)
+  assert.match(text, /No positions were received for about \d+% of the distance/)
+  assert.match(text, /without wind or the real ocean track/)
+  assert.match(text, /A flight with more than 80% filled in is not compared/)
+  assert.match(text, /Part of the distance filled in over the ocean/)
+  assert.match(text, /Ocean_Gap 100\.0%/)
+})
+
+test('the other direction is its own tab with its own figures', () => {
+  const east = textOf(render(h(RouteBody, { route: f.route('EDDF-EGLL'), meta: f.meta, initial: 0 })))
+  const west = textOf(render(h(RouteBody, { route: f.route('EDDF-EGLL'), meta: f.meta, initial: 1 })))
+  assert.match(east, /48 flights on 4 days/)
+  assert.match(west, /16 flights on 4 days/)
+  assert.match(west, /About \d+ kg CO2e per passenger/)
+  assert.notEqual(east, west)
+})
+
+test('the type overview ranks only comparable types, lists the others apart with the reason and never ranks them', () => {
+  const html = render(h(OverviewBody, { kind: 'type', file: f.types, meta: f.meta }))
+  const [rankedPart, apart] = html.split('Listed apart, never ranked')
+  const ranked = textOf(rankedPart)
+  assert.match(ranked, /Airbus A320 : \d+ g \(\d+–\d+\) per passenger-km/)
+  assert.doesNotMatch(ranked, /A320neo/)
+  assert.match(textOf(apart), /Airbus A320neo.*no airline report allows a check/)
+  assert.match(ranked, /Differences under 25% are within what the method can tell apart/)
+})
+
+test('a type that is not ranked says so on its own page; an airline page shows the types it flies', () => {
+  const type = textOf(render(h(EntityBody, { kind: 'type', file: f.type('A20N'), meta: f.meta })))
+  assert.match(type, /Not ranked, and why/)
+  assert.match(type, /never appear in a ranking/)
+  assert.match(type, /No distance band has enough comparable flights for a figure/)
+  const airline = textOf(render(h(EntityBody, { kind: 'airline', file: f.operator('DLH'), meta: f.meta })))
+  assert.match(airline, /The aircraft it flies/)
+  assert.match(airline, /Most of the difference between airlines is the aircraft they fly/)
+  assert.match(airline, /Airbus A320neo Airbus A320 Routes/)  // the types it flies, without counts (a count per type could be differenced)
+  assert.doesNotMatch(airline, /Airbus A320 : \d+ flights/)
+})
+
+test('the search box answers in words: a match, no match, and nothing for one letter', () => {
+  const hit = textOf(render(h(RouteSearch, { search: f.search, initial: ['FRA', 'London'] })))
+  assert.match(hit, /Frankfurt \(FRA\) ⇄ London \(LHR\)/)
+  assert.match(hit, /64 flights seen on up to 4 days/)
+  const none = textOf(render(h(RouteSearch, { search: f.search, initial: ['FRA', 'JFK'] })))
+  assert.match(none, /No route with enough flights matches/)
+  const quiet = textOf(render(h(RouteSearch, { search: f.search, initial: ['f', ''] })))
+  assert.doesNotMatch(quiet, /No route with enough flights/)
+  const html = render(h(RouteSearch, { search: f.search, initial: ['FRA', ''] }))
+  assert.match(html, /href="\/route\/EDDF-EGLL"/)
+})
+
+test('the coverage page says which regions are covered on which day, with words and symbols, and what is filled in and not modelled', () => {
+  const days = f.index.days.map((d) => f.day(d.day))
+  const text = textOf(render(h(Sections, { days, meta: f.meta })))
+  assert.match(text, /✔ covered/)
+  assert.match(text, /✖ not covered/)
+  assert.match(text, /Asia ✖ not covered.*Europe ✔ covered/)
+  assert.match(text, /The same limit applies everywhere; nothing was loosened for any region/)
+  assert.match(text, /The ratios come from US airlines[’'] reports and are assumed to hold for other airlines/)
+  assert.match(text, /every airline on a route gets the same passenger load/)
+  assert.match(text, /What is not modelled/)
+  assert.match(text, /No wind is modelled/)
+  assert.match(text, /real routing over the ocean/)
+  assert.match(text, /Held back: \d+ routes/)
+})
