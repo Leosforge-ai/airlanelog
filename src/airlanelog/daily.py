@@ -2,8 +2,8 @@
 
 ``prepare`` runs a day (or several, in order) to AWAITING_APPROVAL with the standard inputs and writes a morning summary (JSON and Markdown) under
 ``<data dir>/daily/<day>/``. It never approves anything and never retries a failed day with other settings. ``publish`` approves the named prepared days with
-one human reference and then runs, in this order and stopping at the first failure: window, site data, site check, purge, site build, preview deploy and
-wall check, production deploy and wall check (rolled back if the wall check fails). Every step can be run again.
+one human reference and then runs, in this order and stopping at the first failure: window, site data, site check, purge, site build, production deploy,
+public check of airlanelog.leosforge.xyz (rolled back if it fails) and the optional check that the pages.dev addresses still ask for a sign-in (a warning only). Every step can be run again.
 
 Orca wakes the coordinator each morning; nothing here schedules itself. Approval is by a human: ``[auto_approval]`` in seeds/daily.toml is off, and
 ``auto_approval_check`` only says whether a day would qualify.
@@ -367,16 +367,16 @@ class Steps:
     site_check: Callable[[Path, date], list[str]]
     purge: Callable[[Path], dict]
     build: Callable[[Path], None]
-    deploy_preview: Callable[[], dict]
-    deploy_production: Callable[[], dict]
-    wall_check: Callable[[list[str]], bool]
+    deploy: Callable[[], dict]
+    public_check: Callable[[dict], dict]
+    access_check: Callable[[dict], list[str]]
     rollback: Callable[[dict], str]
-    # Called once production passed its wall check: keeps that build as the one a later rollback redeploys.
+    # Called once the public check passed: keeps that build as the one a later rollback redeploys.
     keep_good: Callable[[dict], None] = lambda production=None: None
     order: list[str] = field(default_factory=lambda: list(STEP_ORDER))
 
 
-STEP_ORDER = ["approve", "window", "site_data", "site_check", "purge", "build", "deploy_preview", "deploy_production", "wall_check"]
+STEP_ORDER = ["approve", "window", "site_data", "site_check", "purge", "build", "deploy", "public_check", "access_check"]
 
 
 def _log(root: Path, entry: dict) -> None:
@@ -445,25 +445,20 @@ def publish(root: Path, days: list[date], approval_ref: str, steps: Steps, *, de
     if not deploy:
         return {"end": end.isoformat(), "steps": done, "deployed": False}
     step("build", steps.build, root)
-    preview = step("deploy_preview", steps.deploy_preview)
-    if not preview.get("walled"):
-        what = steps.rollback(preview)
-        text = f"the wall check failed on the preview deployment; production was not touched; {what}"
-        _log(root, {"step": "deploy_preview", "status": "failed", "text": text})
-        raise PublishStopped("deploy_preview", text, done)
-    production = step("deploy_production", steps.deploy_production)
-    if not production.get("walled"):
+    production = step("deploy", steps.deploy)
+    result = step("public_check", steps.public_check, production)
+    if not result.get("ok"):
         what = steps.rollback(production)
-        text = f"the wall check failed on production; {what}"
-        _log(root, {"step": "deploy_production", "status": "rolled_back", "text": text})
-        raise PublishStopped("deploy_production", text, done)
-    if not step("wall_check", steps.wall_check, production["hosts"]):
-        what = steps.rollback(production)
-        text = f"the final wall check failed; {what}"
-        _log(root, {"step": "wall_check", "status": "rolled_back", "text": text})
-        raise PublishStopped("wall_check", text, done)
+        text = f"the public site failed its check ({'; '.join(result.get('problems', [])[:4])}); {what}"
+        _log(root, {"step": "public_check", "status": "rolled_back", "text": text})
+        raise PublishStopped("public_check", text, done)
+    done[-1]["data"] = result.get("data")
+    warnings = step("access_check", steps.access_check, production)
+    if warnings:
+        done[-1]["warning"] = "; ".join(warnings[:3])
+        _log(root, {"step": "access_check", "status": "warning", "text": done[-1]["warning"]})
     steps.keep_good(production)
-    return {"end": end.isoformat(), "steps": done, "deployed": True, "deployment": production.get("deployment")}
+    return {"end": end.isoformat(), "steps": done, "deployed": True, "deployment": production.get("deployment"), "data": result.get("data"), "access_warnings": warnings}
 
 
 class PublishStopped(SafeError):
@@ -479,7 +474,7 @@ class PublishStopped(SafeError):
 
 def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines: Path, routes: Path | None, load_priors: Path, site_out: Path | None = None, **_ignored) -> Steps:
     """The steps against the real data directory, the project's own site targets and scripts/site_deploy.sh. Needs a checkout with site/node_modules and a wrangler login."""
-    from . import retention, sitecheck, sitedata
+    from . import publiccheck, retention, sitecheck, sitedata
 
     repo = Path(repo)
     out = Path(site_out) if site_out else repo / "site" / "public" / "data"
@@ -508,22 +503,23 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
         if code:
             raise SafeError("the site build failed: " + text.strip().splitlines()[-1][:200])
 
-    def deploy(branch: str) -> dict:
-        code, text = run_text(["scripts/site_deploy.sh", branch])
-        hosts = sorted(set(re.findall(r"WALLED\s+([a-z0-9.-]+\.pages\.dev)/", text)))
+    def deploy() -> dict:
+        code, text = run_text(["scripts/site_deploy.sh", "main"])
         deployed = re.search(r"https://([a-f0-9]{8})\.airlanelog\.pages\.dev", text)
-        if "Deployment complete" not in text:
+        if code or "Deployment complete" not in text:
             raise SafeError("the deployment did not complete: " + (text.strip().splitlines() or ["no output"])[-1][:200])
-        return {"walled": code == 0 and "OPEN" not in text, "hosts": hosts or ([f"{deployed.group(1)}.airlanelog.pages.dev"] if deployed else []), "deployment": deployed.group(1) if deployed else None, "branch": branch}
+        return {"deployment": deployed.group(1) if deployed else None, "branch": "main", "hosts": [f"{deployed.group(1)}.airlanelog.pages.dev"] if deployed else []}
 
-    def wall_check(hosts: list[str]) -> bool:
-        code, _ = run_text(["scripts/site_wall_check.sh", *hosts, "airlanelog.pages.dev", "airlanelog.leosforge.xyz"])
-        return code == 0
+    def public_check(deployment: dict) -> dict:
+        return publiccheck.check_public(repo / "site" / "dist", headers_file=repo / "site" / "public" / "_headers")
+
+    def access_check(deployment: dict) -> list[str]:
+        return publiccheck.check_access([*publiccheck.ACCESS_HOSTS, *deployment.get("hosts", [])])
 
     last_good = repo / "site" / "dist-last-good"
 
     def keep_good(production: dict | None = None) -> None:
-        """The build that just passed the wall check in production becomes the one a rollback redeploys; its deployment hash is kept beside it, so that a
+        """The build that just passed the public check becomes the one a rollback redeploys; its deployment hash is kept beside it, so that a
         rollback can never delete the deployment of the build it goes back to."""
         import shutil
 
@@ -562,25 +558,18 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
         return True, f"the failed deployment {failed} was deleted"
 
     def rollback(deployment: dict) -> str:
-        """A deployment failed its wall check. Wrangler has no rollback command, Cloudflare refuses to delete the live production deployment, and
+        """A deployment failed the public check. Wrangler has no rollback command, Cloudflare refuses to delete the live production deployment, and
         ``--force`` (needed because wrangler's confirmation prompt answers "no" by itself without a terminal) switches that refusal off, so these checks stand
         in for it. Nothing is deleted unless all of them hold, and anything unclear means nothing is deleted:
         - the failed deployment is in the deployment list, on its own branch, and is not the kept build's deployment;
-        - a preview (any branch but main) is deleted only when the list says its environment is Preview;
         - on main, the last good build (site/dist-last-good) is first deployed again, and the deployment is deleted only when the list shows that new
           deployment as the newest on main and the failed one older than it. Without a kept build nothing is deleted: the failed one may be the live one."""
-        failed, branch = deployment.get("deployment"), deployment.get("branch") or "main"
+        failed, branch = deployment.get("deployment"), "main"
         if not failed:
             return "no deployment id to roll back; check the Pages dashboard now"
         kept = Path(str(last_good) + ".deployment").read_text().strip() if Path(str(last_good) + ".deployment").is_file() else None
         if failed == kept:
             return f"{failed} is the deployment of the kept good build and was not touched: check the Pages dashboard now"
-        if branch != "main":
-            rows = listing()
-            mine = [r for r in rows or [] if r["hash"] == failed]
-            if len(mine) != 1 or mine[0]["branch"] != branch or mine[0]["env"] != "Preview":
-                return f"the list does not show {failed} as a preview deployment of {branch}, so nothing was deleted: delete it in the dashboard NOW"
-            return delete(failed)[1]
         if not last_good.is_dir():
             return f"no kept build to go back to: roll back deployment {failed} in the Cloudflare Pages dashboard NOW"
         code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deploy", str(last_good), "--project-name", "airlanelog", "--branch", branch])
@@ -596,6 +585,6 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
 
     return Steps(
         approve=approve, window=window, site_data=site_data, site_check=site_check, purge=lambda r: retention.purge(r, dry_run=False),
-        build=build, deploy_preview=lambda: deploy("wall-check"), deploy_production=lambda: deploy("main"), wall_check=wall_check, rollback=rollback,
+        build=build, deploy=deploy, public_check=public_check, access_check=access_check, rollback=rollback,
         keep_good=keep_good,
     )

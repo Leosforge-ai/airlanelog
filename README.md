@@ -6,7 +6,7 @@ The pipeline (`airlanelog run --day D`) ingests a day with a commercial admissio
 infers missing airports from a callsign route table, resolves passenger and cargo loads in layers from open statistics,
 allocates emissions, runs 14 QA gates and, only after a human approval reference, publishes Gold Parquet, static website files and an audit bundle.
 Every filled-in value is flagged and disclosed (see [DISCLOSURES](docs/DISCLOSURES.md)). The pipeline, the route-window export and the
-public site (behind a Cloudflare Access wall) are built; days are approved by a human, one at a time or in a batch (see Daily operation below).
+public site (airlanelog.leosforge.xyz, public since 2026-12-25) are built; days are approved by a human, one at a time or in a batch (see Daily operation below).
 The test suite runs on synthetic data.
 
 ## Daily operation
@@ -16,10 +16,10 @@ Each morning, from the checkout at the revision that will be approved (clean wor
 ```
 make daily-prepare                      # newest day whose next-day archive exists, run to AWAITING_APPROVAL, summary in $DAILY_DATA_DIR/daily/<day>/summary.md
 make daily-prepare THROUGH=2026-12-30   # catch up several days in order
-make daily-publish DAYS="2026-12-24 2026-12-25" REF=TICKET-1   # approve, window, site data, check, purge, deploy behind the wall
+make daily-publish DAYS="2026-12-24 2026-12-25" REF=TICKET-1   # approve, window, site data, check, purge, deploy, public check
 ```
 
-`prepare` exits 3 when the archive is not there yet, 4 when a day failed a blocking check (the summary names the gate), 5 when there is nothing to do. `publish` stops at the first failing step and says which; run the same command again after fixing it. Needs `site/node_modules`, a built `site/.env.production.local` and a wrangler login for the deploy; add `--no-deploy` (call the command directly) to stop after the purge. Automatic approval is off and not implemented: see `seeds/daily.toml`.
+`prepare` exits 3 when the archive is not there yet, 4 when a day failed a blocking check (the summary names the gate), 5 when there is nothing to do. `publish` stops at the first failing step and says which; run the same command again after fixing it. After the deploy it checks the public site as a visitor sees it (`airlanelog check-public`: pages and data answer 200, the security headers of `site/public/_headers`, no cookie, the files are the build just made, with the data date shown) and rolls back if that fails; it also warns, without rolling back, if a `pages.dev` address no longer asks for a Cloudflare Access sign-in (`airlanelog check-access`). Needs `site/node_modules`, a built `site/.env.production.local` and a wrangler login for the deploy; add `--no-deploy` (call the command directly) to stop after the purge. Automatic approval is off and not implemented: see `seeds/daily.toml`.
 
 ## Local checks
 

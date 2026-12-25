@@ -209,3 +209,17 @@ details.chart-data summary { cursor: pointer; color: var(--c-link); min-height: 
 @media (prefers-color-scheme: dark) { :root:not(.theme-light) .logo-on-light { display: none; } :root:not(.theme-light) .logo-on-dark { display: block; } }
 :root.theme-dark .logo-on-light { display: none; }
 :root.theme-dark .logo-on-dark { display: block; }
+
+/* ---- The theme switch in the masthead: System / Light / Dark. The pressed one has a tick and a heavier weight, not only a different shade. ---- */
+.theme-switch { display: inline-flex; gap: 0.125rem; padding: 0.125rem; border: 1px solid var(--c-frame-ink-2); border-radius: calc(var(--radius-control) + 2px); }
+.theme-switch button {
+  display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.25rem; min-width: 2.25rem; justify-content: center; padding: 0 0.55rem; border: 1px solid transparent;
+  border-radius: var(--radius-control); background: transparent; color: var(--c-frame-ink-2); font-size: 0.875rem; font-weight: 600;
+}
+.theme-switch button:hover { color: var(--c-frame-ink); }
+.theme-switch button[aria-pressed="true"] { color: var(--c-frame-ink); background: color-mix(in oklab, var(--c-frame-ink) 18%, transparent); border-color: var(--c-frame-ink-2); font-weight: 800; }
+.theme-switch button[aria-pressed="true"]::after { content: "\2713"; margin-left: 0.15rem; }
+.theme-switch button:focus-visible { outline: 3px solid var(--c-frame-ink); outline-offset: 2px; }
+.theme-switch-text { display: none; }
+@media (min-width: 40rem) and (max-width: 63.99rem) { .theme-switch-text { display: inline; } }
+/* From 64rem the navigation shares the row with the logo and the switch, so the switch shows icons only (the names stay in each button's label and tooltip). */

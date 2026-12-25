@@ -46,8 +46,8 @@ notes pending verification against current official texts.
 
 ### The public site
 
-The site shows estimates by route, aircraft type and airline over several days, and day totals per region. A cell is shown only with at least 10 flights on 3 days by 2 different aircraft, and a cell whose remainder would let a hidden cell be worked out is held back too. There are no single flights, no aircraft or leg keys, no flight numbers and no times of day. It sets no cookies, stores nothing in the browser, loads nothing from third parties and has no analytics. Its Impressum takes the operator details from the build environment
-(`site/.env.production.local`, not in git) and its privacy notice follows the retention periods in `retention.py` (tests compare them). Both are drafts until counsel has seen them and the hosting is real: Cloudflare Pages and Cloudflare Access (with the `CF_Authorization` cookie) are named as processor.
+The site shows estimates by route, aircraft type and airline over several days, and day totals per region. A cell is shown only with at least 10 flights on 3 days by 2 different aircraft, and a cell whose remainder would let a hidden cell be worked out is held back too. There are no single flights, no aircraft or leg keys, no flight numbers and no times of day. It sets no cookies, loads nothing from third parties and has no analytics; the only thing it stores in the browser is the reader's theme choice (light or dark) in localStorage, named in the privacy notice. Its Impressum takes the operator details from the build environment
+(`site/.env.production.local`, not in git) and its privacy notice follows the retention periods in `retention.py` (tests compare them). Both are drafts, marked as drafted with AI support and not yet reviewed, until counsel has seen them. The site is public (2026-12-25): Cloudflare Pages is named as processor; Cloudflare Access (with the `CF_Authorization` cookie) is named only for the `pages.dev` addresses the operator signs in to.
 
 ## 2. Blank-by-Default `dim_disclosure` Policy
 
