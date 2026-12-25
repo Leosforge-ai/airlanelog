@@ -42,6 +42,8 @@ test('the retention periods of the privacy notice are those of the code', () => 
   assert.match(notice, /höchstens 30 Tage/)
   assert.match(notice, /ersetzt hat, werden gelöscht, sobald der neue Lauf veröffentlicht ist/)
   assert.match(notice, /replaced are deleted as soon as the new run is published/)
+  assert.match(notice, /gescheiterten oder abgebrochenen Laufs, sobald ein späterer Lauf desselben Tages veröffentlicht ist/)
+  assert.match(notice, /failed or abandoned run once a later run of the same day is published/)
   assert.match(notice, /nie länger als 90 Tage/)
   assert.match(notice, new RegExp(`after ${bronze} days at the latest`))
   assert.match(notice, new RegExp(`kept ${silver} days`))

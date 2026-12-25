@@ -158,10 +158,10 @@ Run `make purge` by hand first and check the list. A published run needs no posi
 8. **Routes without a figure**: 659 of 4,610 directions (346 of 2,488 routes in both directions) show no comparison: a median of 12 flights of which 5 are comparable and fully observed. The page says how many of its flights are comparable and what is needed.
 9. **Uncertainty of calibrated synonym types**: the 777-200 and 767-300 run on OpenAP synonyms, so their band adds the 28 % synonym error to the calibration spread (±31 % on a transatlantic 777-200 against ±14 % for the 777-300ER). Conservative, partly double counted; decide whether a calibrated type should drop the synonym term.
 
-## Purge of superseded runs (fix/purge-superseded, 2026-12-25; not merged, not executed)
+## Purge of superseded runs (fix/purge-superseded, 2026-12-25; merged after review and executed)
 
 1. **New rule**: `airlanelog purge` also deletes the cleaned positions and `work/<day>/state-<run>.json` of runs that a release record supersedes, as soon as the superseding run is published. Kept: current runs, runs without a release record (pending, QA_FAILED, unfinished) and superseded runs whose successor is not published. Never touched: Gold, release records, audit bundles, `runs/`, `silver/aircraft`, reference data. It is part of the same `make purge` / `make purge-execute`, no new switch.
 2. **Dry run on `data/candidate-2026-12-18`**: 12 position files (2.37 GB) of the superseded runs 1b9b2ab5, 3d5f4be2, 7c4b0f59, e95eb92d and fecf459b, plus 7 small state files. Nothing was deleted.
-3. **Your decision**: run 5c7788e3 (19 Dec, QA_FAILED, never published, no record) keeps 579 MB of positions. The rule leaves it alone because nothing proves it is dead (a failed run can be repeated). Say if failed runs should go after some days.
+3. **Failed attempts (review extension, owner rule on stale data)**: a QA_FAILED or abandoned attempt whose archived state names a day with a published run built after it is stale and goes too (for example 5c7788e3 of 19 December, 579 MB). A failed run of a day with nothing published, and the day's current attempt, stay until the date rule.
 4. **Privacy notice** (English and German) now says that the positions of a replaced run are deleted once the new run is published. Counsel should read it with the rest.
 5. **`runs/<superseded>/`** (about 72 MB for all runs) holds the run's Parquet tables, not positions, and is not touched.

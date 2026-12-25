@@ -445,3 +445,72 @@ def test_a_partition_the_date_rule_deletes_is_not_counted_twice(day_lake):
     assert by_kind[str(old.relative_to(day_lake))] == "silver_positions"
     assert not any(p["kind"] == "superseded_positions" and p["date"] in ("2026-12-20", "2026-12-21") for p in result["partitions"])
     assert result["bytes"] == sum(p["bytes"] for p in result["partitions"])
+
+
+# Failed or abandoned attempts (review extension): stale once a later run of the same day is published.
+F = "f" * 8 + "-0000-4000-8000-" + "0" * 12
+
+
+def write_state(root, day, run, status, at, archived=True):
+    path = root / "work" / day
+    path.mkdir(parents=True, exist_ok=True)
+    name = f"state-{run}.json" if archived else "state.json"
+    (path / name).write_text(json.dumps({"run_id": run, "day": day, "status": status, "steps": {"build": {"at": at}, "qa": {"at": at}}}))
+    return path / name
+
+
+@pytest.fixture
+def failed_lake(tmp_path):
+    """Day 2026-12-21: attempt F failed QA at 10:00, set aside; run B was built at 12:00 and published (no supersedes, the day's first release)."""
+    root = tmp_path / "lake"
+    release(root, "2026-12-21", B)
+    run_files(root, F)
+    run_files(root, B)
+    write_state(root, "2026-12-21", F, "QA_FAILED", "2026-12-21T10:00:00+00:00")
+    write_state(root, "2026-12-21", B, "PUBLISHED", "2026-12-21T12:00:00+00:00", archived=False)
+    (root / "audit" / B).mkdir(parents=True)
+    (root / "audit" / B / "audit_bundle.json").write_text("{}")
+    return root
+
+
+def test_a_failed_attempt_replaced_by_a_later_published_run_is_stale(failed_lake):
+    result = purge(failed_lake, RECENT, dry_run=False)
+    assert left(failed_lake) == [f"run-{B}-0.parquet"] * 3
+    assert sorted(p["kind"] for p in result["partitions"]) == ["stale_positions"] * 3 + ["stale_state"]
+    assert all(p["run_id"] == F and p["superseded_by"] == B and p["status"] == "QA_FAILED" for p in result["partitions"])
+    assert (failed_lake / "work/2026-12-21/state.json").exists() and (failed_lake / "audit" / B / "audit_bundle.json").exists()
+
+
+def test_a_failed_run_of_a_day_with_nothing_published_stays(failed_lake):
+    for f in (failed_lake / "gold/_releases").rglob("*.json"):
+        f.unlink()
+    result = purge(failed_lake, RECENT, dry_run=False)
+    assert result["partitions"] == [] and len(left(failed_lake)) == 6
+
+
+def test_the_current_attempt_and_a_failure_after_the_published_run_stay(failed_lake):
+    # the day's own state.json is the failed run (a restate attempt that may be repeated): kept
+    write_state(failed_lake, "2026-12-21", F, "QA_FAILED", "2026-12-21T10:00:00+00:00", archived=False)
+    (failed_lake / f"work/2026-12-21/state-{F}.json").unlink()
+    write_state(failed_lake, "2026-12-21", B, "PUBLISHED", "2026-12-21T12:00:00+00:00")
+    assert purge(failed_lake, RECENT, dry_run=False)["partitions"] == []
+    # an archived failure that came after the published run (a later restate attempt, set aside) is not replaced by it: kept
+    write_state(failed_lake, "2026-12-21", B, "PUBLISHED", "2026-12-21T12:00:00+00:00", archived=False)
+    write_state(failed_lake, "2026-12-21", F, "QA_FAILED", "2026-12-21T15:00:00+00:00")
+    assert purge(failed_lake, RECENT, dry_run=False)["partitions"] == []
+    assert len(left(failed_lake)) == 6
+
+
+def test_a_failed_attempt_is_kept_when_its_day_or_the_published_build_time_is_unknown(failed_lake):
+    state = failed_lake / f"work/2026-12-21/state-{F}.json"
+    state.write_text(json.dumps({**json.loads(state.read_text()), "day": "2026-12-20"}))  # the archive names another day
+    assert purge(failed_lake, RECENT)["partitions"] == []
+    state.write_text(json.dumps({**json.loads(state.read_text()), "day": "2026-12-21"}))
+    (failed_lake / "work/2026-12-21/state.json").write_text(json.dumps({"run_id": B, "day": "2026-12-21", "status": "PUBLISHED", "steps": {}}))
+    assert purge(failed_lake, RECENT)["partitions"] == []  # no build time of the published run: nothing proves the failure is older
+
+
+def test_a_run_named_in_any_release_record_is_never_stale(failed_lake):
+    release(failed_lake, "2026-12-21", F)  # F becomes a published run too: two current runs, the day is skipped, nothing deleted
+    result = purge(failed_lake, RECENT, dry_run=False)
+    assert result["partitions"] == [] and len(left(failed_lake)) == 6

@@ -22,7 +22,9 @@ of its day and nothing reads its positions: a rebuild re-reads the archive named
 download), never the old run's files. The rule deletes exactly those files, by run id, whatever their date. It keeps the
 files of every current run, of a run without a release record (pending AWAITING_APPROVAL, QA_FAILED or unfinished), and
 of a superseded run whose superseding run has no release record yet. It skips a day whose release records do not show
-exactly one current run, and a day with an unreadable record. Gold, release records, audit bundles, run tables
+exactly one current run, and a day with an unreadable record. The same holds for a failed or abandoned attempt (QA_FAILED,
+or set aside before approval) whose archived state names a day with a published run built after it: that attempt is stale
+(``stale_runs``). A failed run of a day with nothing published, or the day's current ``state.json``, stays until the date rule. Gold, release records, audit bundles, run tables
 (``runs/``), ``silver/aircraft`` and reference data are never touched.
 """
 
@@ -210,9 +212,66 @@ def superseded_runs(root: Path, skipped: list) -> dict[str, dict]:
     return out
 
 
+def _times(state: dict) -> list[str]:
+    return sorted(str(v["at"]) for v in (state.get("steps") or {}).values() if isinstance(v, dict) and v.get("at"))
+
+
+def stale_runs(root: Path, skipped: list) -> dict[str, dict]:
+    """Abandoned or failed run id -> {"by": the published run that replaced it, "day": dep date}.
+
+    A run is stale when all of this holds: its archived state ``work/<day>/state-<run>.json`` names that day; it is in no release
+    record (neither published nor superseded) and is not the day's current ``state.json``; the day has exactly one current published
+    run; and that published run was built after the last step of the stale run. Anything missing or unreadable keeps the run (it is
+    reported under ``skipped`` only when a record or state cannot be read), and a failed run of a day with nothing published stays
+    until the date rule.
+    """
+    base = root / "gold" / "_releases"
+    named: set[str] = set()
+    current: dict[str, str] = {}
+    for day_dir in sorted(base.glob("dep_date=*")) if base.is_dir() else []:
+        try:
+            records = [json.loads(f.read_text()) for f in sorted(day_dir.glob("release-*.json"))]
+            named |= {str(r["run_id"]) for r in records} | {str(r["supersedes_run_id"]) for r in records if r.get("supersedes_run_id")}
+        except (OSError, ValueError, KeyError, TypeError):
+            return {}  # superseded_runs reports the unreadable day; without every record no run can be called stale
+        replaced = {r.get("supersedes_run_id") for r in records}
+        now = [str(r["run_id"]) for r in records if r["run_id"] not in replaced]
+        if len(now) == 1:
+            current[day_dir.name.removeprefix("dep_date=")] = now[0]
+    out: dict[str, dict] = {}
+    work = root / "work"
+    for day_dir in sorted(work.glob("*")) if work.is_dir() else []:
+        day = day_dir.name
+        if not _DAY.match(day) or day_dir.is_symlink() or day not in current:
+            continue
+        published = current[day]
+        try:
+            states = {p: json.loads(p.read_text()) for p in day_dir.glob("state*.json") if not p.is_symlink()}
+        except (OSError, ValueError):
+            skipped.append({"path": str(day_dir.relative_to(root)), "reason": "state file unreadable, failed runs of this day kept"})
+            continue
+        live = states.get(day_dir / "state.json", {}).get("run_id")
+        built = [s for s in states.values() if s.get("run_id") == published]
+        if not built or not _times(built[0]):
+            continue  # the build time of the published run is unknown: keep
+        published_at = min(_times(built[0]))
+        for path, state in states.items():
+            m = re.match(rf"^state-({_RUN.pattern[1:-1]})\.json$", path.name)
+            if not m or m[1] in named or m[1] == live or state.get("run_id") != m[1] or state.get("day") != day:
+                continue
+            steps = _times(state)
+            if steps and steps[-1] < published_at:
+                out[m[1]] = {"by": published, "day": day, "status": state.get("status")}
+    return out
+
+
 def _purge_superseded(root: Path, dry_run: bool, skipped: list, covered: set[Path]) -> list:
-    """Delete the positions and working files of superseded runs. ``covered`` are partitions the date rule deletes anyway."""
-    superseded = superseded_runs(root, skipped)
+    """Delete the positions and working files of superseded runs, and of failed or abandoned runs a later published run replaced.
+
+    ``covered`` are partitions the date rule deletes anyway.
+    """
+    superseded = {run: {**v, "rule": "superseded"} for run, v in superseded_runs(root, skipped).items()}
+    superseded |= {run: {**v, "rule": "stale"} for run, v in stale_runs(root, skipped).items() if run not in superseded}
     out = []
     if not superseded:
         return out
@@ -226,24 +285,25 @@ def _purge_superseded(root: Path, dry_run: bool, skipped: list, covered: set[Pat
             continue
         if base not in path.resolve().parents or path.parent in covered:
             continue
-        files.append((m[1], "superseded_positions", part[1], path))
+        files.append((m[1], f"{superseded[m[1]]['rule']}_positions", part[1], path))
     for path in sorted((root / "work").glob("*/state-*.json")) if (root / "work").is_dir() else []:
         m = re.match(rf"^state-({run_pattern})\.json$", path.name)
         if not m or m[1] not in superseded or path.is_symlink() or not path.is_file() or not _DAY.match(path.parent.name):
             continue
         if base not in path.resolve().parents:
             continue
-        files.append((m[1], "superseded_state", path.parent.name, path))
+        files.append((m[1], f"{superseded[m[1]]['rule']}_state", path.parent.name, path))
     for run, kind, day, path in files:
         out.append(
             {
                 "kind": kind, "date": day, "path": str(path.relative_to(root)), "bytes": path.stat().st_size,
                 "run_id": run, "superseded_by": superseded[run]["by"],
+                **({"status": superseded[run].get("status")} if superseded[run]["rule"] == "stale" else {}),
             }
         )
         if not dry_run:
             path.unlink()
-            if kind == "superseded_positions" and not any(path.parent.iterdir()):
+            if kind.endswith("_positions") and not any(path.parent.iterdir()):
                 path.parent.rmdir()
     return out
 
