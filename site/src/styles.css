@@ -245,6 +245,7 @@ table.data th button:hover { color: var(--c-ink); text-decoration: underline; }
   color: var(--c-ink-2); font-size: var(--text-small); font-weight: 600;
 }
 .tabs button:hover { color: var(--c-ink); background: color-mix(in oklab, var(--c-surface) 60%, transparent); }
+.tabs button[aria-pressed="true"]::before { content: "\2713\00a0"; }
 .tabs button[aria-pressed="true"] { background: var(--c-surface); color: var(--c-ink); border-color: var(--c-line); font-weight: 750; box-shadow: 0 1px 2px rgb(18 22 28 / 0.08); }
 input.search, select.field, .field {
   min-height: 48px; border-radius: var(--radius-control); border: 1px solid var(--c-line-strong); background: var(--c-surface); color: var(--c-ink);

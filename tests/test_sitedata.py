@@ -284,3 +284,80 @@ def test_the_independent_site_check_passes_on_an_export_and_catches_a_leak(lake,
     found = "\n".join(sitecheck.check(lake, out))
     for needle in ("identifier key /callsign", "identifier-like value /callsign = DLH123", "type mix carries ['flights']", "type B738 is under the rule", "against the file"):
         assert needle in found, needle
+
+
+# --- regions of the type and airline pages ------------------------------------------------------------------------------------------------
+
+
+def test_the_regions_of_a_type_and_an_airline_are_exported_per_region_and_pass_the_rule_themselves(lake, tmp_path):
+    out, _ = export(lake, tmp_path)
+    rules = routewindow.rules()
+    a320 = load(out, "types/A320.json")
+    assert set(a320["regions"]) == {"europe"} and a320["regions"]["europe"]["short"]["flights"] == a320["bands"]["short"]["flights"]
+    b77w = load(out, "types/B77W.json")
+    cell = b77w["regions"]["intercontinental"]["long"]
+    assert cell["ocean_gap_share_pct"] > 50 and "ocean_gap_share_pct" not in a320["regions"]["europe"]["short"], "the ocean gap share is on intercontinental cells only"
+    assert load(out, "types/A20N.json")["regions"] == {}, "a type that is not ranked has no region cell"
+    for folder in ("types", "operators"):
+        for row in load(out, f"{folder}/index.json")["rows"]:
+            if row["not_ranked_reason"]:
+                assert row["regions"] == {}
+            for region, bands in row["regions"].items():
+                for band, f in bands.items():
+                    assert f["flights"] >= rules["min_flights"] and f["days"] >= rules["min_days"] and f["aircraft"] >= rules["min_aircraft"], (row["code"], region, band)
+    meta = load(out, "meta.json")["regions"]
+    assert [(r["region"], r["label"], r["types"], r["airlines"]) for r in meta] == [("europe", "Europe", 1, 2), ("intercontinental", "Intercontinental", 1, 1)]
+
+
+def test_a_held_back_region_cannot_be_computed_as_the_global_figure_minus_the_shown_regions():
+    import duckdb
+
+    rules = routewindow.rules()  # 10 flights, 3 days, 2 aircraft
+
+    def table(db, legs):
+        db.execute("CREATE TEMP TABLE sel(code VARCHAR, band VARCHAR, region VARCHAR, comp BOOLEAN, dep_date INT, aircraft_sk INT, route_key VARCHAR, "
+                   "intensity_g_per_pkm_modelled DOUBLE, wtw_no_rf_kg DOUBLE, fuel_rel_uncertainty_pct DOUBLE, fuel_track_coverage VARCHAR, ocean_gap_share_pct DOUBLE)")
+        i = 0
+        for region, n in legs:
+            for _ in range(n):
+                db.execute("INSERT INTO sel VALUES ('X','short',?,TRUE,?,?,?,100,1000,11,'FULL_LEG',NULL)", [region, i % 4, i % 5, f"{region}-r"])
+                i += 1
+
+    def cells(legs):
+        db = duckdb.connect()
+        table(db, legs)
+        return sorted(sitedata.region_cells(db, "code", "X", "short", rules))
+
+    assert cells([("europe", 20), ("north_america", 20), ("oceania", 12)]) == ["europe", "north_america", "oceania"], "every region passes and nothing is left over"
+    # Oceania has 4 flights and is held back; with Europe and North America shown, Oceania = global - shown would be 4 flights. One more region goes into the remainder.
+    assert cells([("europe", 20), ("north_america", 30), ("oceania", 4)]) == ["north_america"]
+    assert cells([("europe", 20), ("north_america", 20), ("oceania", 4)]) == ["north_america"], "the smaller shown region joins the remainder (ties by name)"
+    assert cells([("europe", 20), ("oceania", 4)]) == [], "a region of 4 beside one of 20: neither can be shown, the 20 minus the global would give the 4"
+    assert cells([("europe", 20), ("unknown", 3)]) == [], "flights of unknown airports count in the remainder too"
+    assert cells([("europe", 20)]) == ["europe"], "one region that is the whole global figure hides nothing"
+    assert cells([("europe", 9), ("north_america", 9)]) == [], "no region passes: no region is shown"
+    # the remainder must also pass on days and aircraft, not only flights: 12 flights of one day and one aircraft are not enough
+    db = duckdb.connect()
+    table(db, [("europe", 20)])
+    for _ in range(12):
+        db.execute("INSERT INTO sel VALUES ('X','short','oceania',TRUE,1,1,'oc-r',100,1000,11,'FULL_LEG',NULL)")
+    assert sorted(sitedata.region_cells(db, "code", "X", "short", rules)) == [], "Oceania fails days and aircraft, so Europe cannot be shown beside it"
+
+
+def test_the_site_check_catches_a_region_cell_under_the_rule_and_a_computable_remainder(lake, tmp_path):
+    from airlanelog import sitecheck
+
+    out, _ = export(lake, tmp_path)
+    path = out / "types" / "A320.json"
+    body = json.loads(path.read_text())
+    cell = body["regions"]["europe"]["short"]
+    body["regions"]["europe"]["short"] = {**cell, "days": 1}
+    path.write_text(json.dumps(body))
+    assert "europe short: a region cell under the rule" in "\n".join(sitecheck.check(lake, out))
+    body["regions"]["europe"]["short"] = {**cell, "flights": body["bands"]["short"]["flights"] - 3}
+    path.write_text(json.dumps(body))
+    assert "leaves 3 flights, computable" in "\n".join(sitecheck.check(lake, out))
+    body["regions"]["europe"]["short"] = cell
+    body["not_ranked_reason"] = "x"
+    path.write_text(json.dumps(body))
+    assert "not ranked has region cells" in "\n".join(sitecheck.check(lake, out))

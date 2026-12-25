@@ -5,18 +5,27 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 
 export type AirportEntry = SearchFile['airports'][number]
 
-/** Airports that match what was typed: an exact code first, then names and cities that contain it (accents and case do not matter). */
+/**
+ * Airports that match what was typed (accents and case do not matter), best first:
+ * 0 an exact code (IATA or ICAO), 1 the start of a code, 2 a city that starts with it, 3 words of the name or city that start with every word typed.
+ * An exact code is the answer and nothing else is listed: "FRA" is Frankfurt, not every name with "fra" inside ("San Francisco").
+ * A fragment inside a word does not match, only the start of a word ("heath" finds Heathrow, "row" does not).
+ */
 export function matchAirports(airports: AirportEntry[], query: string, limit = 12): AirportEntry[] {
   const q = fold(query)
   if (q.length < 2) return []
+  const words = q.split(/[\s,.\-/]+/).filter(Boolean)
   const scored: [number, AirportEntry][] = []
   for (const a of airports) {
     const codes = [a.iata, a.icao].filter(Boolean).map((c) => fold(c as string))
-    const text = fold(`${a.name} ${a.city ?? ''}`)
-    const score = codes.includes(q) ? 0 : codes.some((c) => c.startsWith(q)) ? 1 : fold(a.city ?? '').startsWith(q) ? 2 : text.includes(q) ? 3 : 9
+    const city = fold(a.city ?? '')
+    const text = fold(`${a.name} ${a.city ?? ''}`).split(/[\s,.\-/()]+/).filter(Boolean)
+    const score = codes.includes(q) ? 0 : q.length >= 3 && codes.some((c) => c.startsWith(q)) ? 1 : city.startsWith(q) ? 2 : words.every((w) => text.some((t) => t.startsWith(w))) ? 3 : 9
     if (score < 9) scored.push([score, a])
   }
-  return scored.sort((x, y) => x[0] - y[0] || x[1].icao.localeCompare(y[1].icao)).slice(0, limit).map((s) => s[1])
+  const best = Math.min(...scored.map((s) => s[0]), 9)
+  const kept = best === 0 ? scored.filter((s) => s[0] === 0) : scored
+  return kept.sort((x, y) => x[0] - y[0] || x[1].icao.localeCompare(y[1].icao)).slice(0, limit).map((s) => s[1])
 }
 
 export interface RouteHit { key: string; from: string; to: string; flights: number; days: number }
@@ -85,15 +94,18 @@ export function routeView(route: RouteFile, index: number): RouteView {
   }
 }
 
+/** The filter value for no region filter. */
+export const ALL_REGIONS = 'all'
+
 export interface Ranking { ranked: { row: RankRow; band: RankBand; value: number }[]; apart: RankRow[] }
 
 /** Types or airlines in one distance band: only those that can be compared and have a figure in the band are ranked, by CO2e per passenger-km. The rest are listed apart, never ranked. */
-export function rank(file: RankFile, band: Band): Ranking {
+export function rank(file: RankFile, band: Band, region = ALL_REGIONS): Ranking {
   const ranked: Ranking['ranked'] = []
   const apart: RankRow[] = []
   for (const row of file.rows) {
-    const figures = row.bands[band]
-    if (row.not_ranked_reason) apart.push(row)
+    const figures = region === ALL_REGIONS ? row.bands[band] : row.regions?.[region]?.[band]
+    if (row.not_ranked_reason) apart.push(row) // never ranked, in no region
     else if (figures?.median != null) ranked.push({ row, band: figures, value: figures.median })
   }
   ranked.sort((a, b) => a.value - b.value || a.row.code.localeCompare(b.row.code))

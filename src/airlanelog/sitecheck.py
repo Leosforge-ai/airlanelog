@@ -84,6 +84,26 @@ def check(root: Path, site: Path) -> list[str]:
                 problems.append(f"operators/{path.name}: the type mix carries {sorted(set(t) - {'type', 'name'})}")
             if not ok(stats("operator_icao = ? AND doc8643_typecode = ?", (body["code"], t["type"]))):
                 problems.append(f"operators/{path.name}: type {t['type']} is under the rule on all its legs")
+    # Regions of the type and airline pages: every region cell passes the rule, a type that is not ranked has none, and the flights of a band that
+    # no shown region accounts for (the global cell minus the shown regions) are none or enough to pass the rule themselves.
+    for folder in ("types", "operators"):
+        for path in sorted((site / folder).glob("*.json")):
+            body = json.loads(path.read_text())
+            for row in body["rows"] if path.name == "index.json" else [body]:
+                if row["not_ranked_reason"] and row["regions"]:
+                    problems.append(f"{folder}/{path.name} {row.get('code')}: a type or airline that is not ranked has region cells")
+                for band, g in row["bands"].items():
+                    cells = [(rg, cs[band]) for rg, cs in row["regions"].items() if band in cs]
+                    for rg, c in cells:
+                        if not all(x >= y for x, y in zip((c["flights"], c["days"], c["aircraft"]), lim, strict=True)):
+                            problems.append(f"{folder}/{path.name} {row.get('code')} {rg} {band}: a region cell under the rule")
+                    left = g["flights"] - sum(c["flights"] for _, c in cells)
+                    if cells and 0 < left < lim[0]:
+                        problems.append(f"{folder}/{path.name} {row.get('code')} {band}: the global cell minus the shown regions leaves {left} flights, computable")
+                for rg, cs in row["regions"].items():
+                    for band in cs:
+                        if band not in row["bands"]:
+                            problems.append(f"{folder}/{path.name} {row.get('code')} {rg} {band}: a region cell without a global cell")
     return problems
 
 

@@ -65,3 +65,66 @@ test('the fill shares of a cell are all listed, largest first, with their titles
   assert.ok(phrases.every((p, i) => i === 0 || phrases[i - 1].pct >= p.pct))
   assert.ok(phrases.some((p) => p.code === 'OCEAN_GAP' && p.pct === 100))
 })
+
+// A search index like the real one, where "fra" is inside the name of San Francisco: the bug of the owner's review was that typing FRA listed
+// every route of San Francisco, because any text that contained the letters matched.
+const SEARCH = {
+  schema: 2,
+  airports: [
+    { icao: 'EDDF', iata: 'FRA', name: 'Frankfurt Airport', city: 'Frankfurt am Main', country: 'DE' },
+    { icao: 'EGLL', iata: 'LHR', name: 'London Heathrow Airport', city: 'London', country: 'GB' },
+    { icao: 'KSFO', iata: 'SFO', name: 'San Francisco International Airport', city: 'San Francisco', country: 'US' },
+    { icao: 'KLAX', iata: 'LAX', name: 'Los Angeles International Airport', city: 'Los Angeles', country: 'US' },
+    { icao: 'KJFK', iata: 'JFK', name: 'John F Kennedy International Airport', city: 'New York', country: 'US' },
+    { icao: 'LFPG', iata: 'CDG', name: 'Charles de Gaulle International Airport', city: 'Paris', country: 'FR' },
+  ],
+  routes: [
+    { key: 'EDDF-EGLL', origin: 'EDDF', dest: 'EGLL', flights: 40, days: 6, compared: true },
+    { key: 'EDDF-EGLL', origin: 'EGLL', dest: 'EDDF', flights: 38, days: 6, compared: true },
+    { key: 'KLAX-KSFO', origin: 'KSFO', dest: 'KLAX', flights: 300, days: 6, compared: true },
+    { key: 'EGLL-KSFO', origin: 'KSFO', dest: 'EGLL', flights: 30, days: 6, compared: true },
+    { key: 'EGLL-KJFK', origin: 'EGLL', dest: 'KJFK', flights: 90, days: 6, compared: true },
+  ],
+}
+const found = (from, to) => searchRoutes(SEARCH, from, to).map((r) => r.key)
+
+test('typing a code finds that airport only, not every name that contains the letters', () => {
+  assert.deepEqual(matchAirports(SEARCH.airports, 'FRA').map((a) => a.icao), ['EDDF'])
+  assert.deepEqual(matchAirports(SEARCH.airports, 'sfo').map((a) => a.icao), ['KSFO'])
+  assert.deepEqual(found('FRA', ''), ['EDDF-EGLL'], 'San Francisco routes are not Frankfurt routes')
+  assert.deepEqual(found('', 'fra'), ['EDDF-EGLL'])
+})
+
+test('a city, and the start of a word of the airport name, filter the routes; a fragment inside a word does not', () => {
+  assert.deepEqual(found('Frankfurt', ''), ['EDDF-EGLL'])
+  assert.deepEqual(found('san fran', ''), ['KLAX-KSFO', 'EGLL-KSFO'], 'a city, the busier route first')
+  assert.deepEqual(found('Heath', ''), ['EGLL-KJFK', 'EDDF-EGLL', 'EGLL-KSFO'], 'part of an airport name: every route of London Heathrow')
+  assert.deepEqual(found('kennedy', ''), ['EGLL-KJFK'])
+  assert.deepEqual(found('row', ''), [], 'the middle of a word is not a search')
+  assert.deepEqual(found('cisco', ''), [])
+})
+
+test('both boxes filter to routes between the two, in either direction, and nothing else', () => {
+  assert.deepEqual(found('FRA', 'LHR'), ['EDDF-EGLL'])
+  assert.deepEqual(found('LHR', 'FRA'), ['EDDF-EGLL'])
+  assert.deepEqual(found('London', 'San Francisco'), ['EGLL-KSFO'])
+  assert.deepEqual(found('FRA', 'SFO'), [], 'no route between them: no result, not the routes of one of them')
+  assert.deepEqual(found('Paris', ''), [], 'a real airport without a route that is shown')
+})
+
+test('a region ranks from the figures the exporter worked out for that region, and never ranks what is listed apart', () => {
+  const { types } = fixture()
+  const codes = (band, region) => rank(types, band, region).ranked.map((r) => r.row.code)
+  assert.deepEqual(codes('short', 'all'), ['A320'])
+  assert.deepEqual(codes('short', 'europe'), ['A320'])
+  assert.deepEqual(codes('short', 'north_america'), [], 'no cell in a region: nothing is ranked, nothing is taken from the global figure')
+  assert.deepEqual(codes('long', 'all'), ['B77W'])
+  assert.deepEqual(codes('long', 'europe'), [])
+  assert.deepEqual(codes('long', 'intercontinental'), ['B77W'])
+  const rows = rank(types, 'long', 'intercontinental').ranked
+  assert.ok(rows[0].band.ocean_gap_share_pct > 50, 'an intercontinental cell carries the ocean gap share')
+  for (const region of ['all', 'europe', 'intercontinental']) assert.ok(rank(types, 'short', region).apart.some((r) => r.code === 'A20N'), 'not comparable: listed apart in every region')
+  // the browser does not compute a region: with the regions removed from the data, a region shows nothing
+  const stripped = { ...types, rows: types.rows.map((r) => ({ ...r, regions: {} })) }
+  assert.deepEqual(rank(stripped, 'short', 'europe').ranked, [])
+})

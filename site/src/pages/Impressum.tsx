@@ -38,10 +38,8 @@ export default function Impressum() {
 
       <div lang="en">
         <h1>Impressum (legal notice), English version</h1>
-        <h2>Information under § 5 DDG</h2>
-        <p>{operator.name}<br />{operator.careOf}<br />{operator.street}<br />{operator.city}<br />{operator.countryEn}</p>
-        <h2>Contact</h2>
-        <p>Email: <ContactEmail /></p>
+        <h2>Information under § 5 DDG and contact</h2>
+        <p>The name, address and email of the operator are those given above, in the German Impressum, which is the legally required text.</p>
         <h2>Liability for content</h2>
         <p>
           {PRODUCT_NAME} shows fuel and emission estimates that are calculated automatically from open sources. I strive for accuracy but cannot guarantee completeness, timeliness or correctness. The values are model calculations,{' '}

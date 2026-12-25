@@ -32,6 +32,72 @@ from .releasefiles import FORBIDDEN_KEY, forbidden_keys, sha256_file, verify_rel
 
 SCHEMA = 2
 BANDS = ("short", "medium", "long")
+# Regions of the filter on the type and airline pages: the continent of both airports (OurAirports), or "intercontinental" when they differ.
+CONTINENTS = {"EU": "europe", "NA": "north_america", "SA": "south_america", "AS": "asia", "AF": "africa", "OC": "oceania", "AN": "antarctica"}
+INTERCONTINENTAL = "intercontinental"
+REGION_ORDER = ("europe", "north_america", "oceania", "asia", "south_america", "africa", "antarctica", INTERCONTINENTAL)
+REGION_LABELS = {"europe": "Europe", "north_america": "North America", "oceania": "Oceania", "asia": "Asia", "south_america": "South America", "africa": "Africa",
+                 "antarctica": "Antarctica", INTERCONTINENTAL: "Intercontinental"}
+
+
+def region_of(a: dict | None, b: dict | None) -> str:
+    """The region of a route: the continent of its two airports when it is the same, intercontinental when the two differ, unknown without both."""
+    ca, cb = CONTINENTS.get((a or {}).get("continent", "")), CONTINENTS.get((b or {}).get("continent", ""))
+    if not ca or not cb:
+        return "unknown"
+    return ca if ca == cb else INTERCONTINENTAL
+
+
+def _band_stats(db, col: str, code: str, band: str, region: str | None = None, outside: list[str] | None = None):
+    """Counts and figures of the comparable legs of one type or airline in one distance band, for one region, or for the legs outside a list of regions."""
+    where, params = f"{col} = ? AND band = ?", [code, band]
+    if region is not None:
+        where, params = where + " AND region = ?", params + [region]
+    elif outside is not None:
+        where, params = where + (" AND region NOT IN (SELECT unnest(?::VARCHAR[]))" if outside else ""), params + ([outside] if outside else [])
+    return db.execute(
+        f"""SELECT count(*) FILTER (WHERE comp), count(DISTINCT dep_date) FILTER (WHERE comp), count(DISTINCT aircraft_sk) FILTER (WHERE comp),
+                   count(DISTINCT route_key) FILTER (WHERE comp), median(intensity_g_per_pkm_modelled) FILTER (WHERE comp),
+                   quantile_cont(intensity_g_per_pkm_modelled, 0.25) FILTER (WHERE comp), quantile_cont(intensity_g_per_pkm_modelled, 0.75) FILTER (WHERE comp),
+                   median(wtw_no_rf_kg) FILTER (WHERE comp), median(fuel_rel_uncertainty_pct) FILTER (WHERE comp), count(*), 100.0 * count(*) FILTER (WHERE fuel_track_coverage <> 'FULL_LEG') / nullif(count(*), 0),
+                   median(ocean_gap_share_pct) FILTER (WHERE comp)
+            FROM sel WHERE {where}""",
+        params,
+    ).fetchone()
+
+
+def _passes(r, rules: dict) -> bool:
+    return bool(r[9]) and r[0] >= rules["min_flights"] and r[1] >= rules["min_days"] and r[2] >= rules["min_aircraft"]
+
+
+def _band_cell(r, ocean: bool) -> dict:
+    cell = {"flights": r[0], "days": r[1], "aircraft": r[2], "routes": r[3], "g_per_pkm": {"median": _num(r[4]), "p25": _num(r[5]), "p75": _num(r[6])},
+            "co2e_per_flight_kg": _num(r[7]), "method_band_pct": _num(r[8]), "pct_partial_legs": _num(r[10])}
+    if ocean and r[11] is not None:
+        cell["ocean_gap_share_pct"] = _num(r[11])
+    return cell
+
+
+def region_cells(db, col: str, code: str, band: str, rules: dict) -> dict[str, dict]:
+    """The cells of one type or airline and distance band per region, each passing display rule A itself.
+
+    Differencing guard: the global cell of the band is shown, so a region cell that is held back would be its flights minus the shown regions. The legs
+    outside the shown regions (held-back regions, regions without a filter entry, unknown airports) therefore have to pass rule A themselves, or be
+    empty. If they do not, the smallest shown region goes into that remainder until they do (or no region is shown): the same complementary suppression
+    as in the route window.
+    """
+    present = [r for (r,) in db.execute(f"SELECT DISTINCT region FROM sel WHERE {col} = ? AND band = ? AND comp", [code, band]).fetchall()]
+    shown: dict[str, tuple] = {}
+    for region in present:
+        r = _band_stats(db, col, code, band, region=region)
+        if _passes(r, rules):
+            shown[region] = r
+    while shown:
+        rest = _band_stats(db, col, code, band, outside=list(shown))
+        if rest[0] == 0 or _passes(rest, rules):
+            break
+        shown.pop(min(shown, key=lambda k: (shown[k][0], k)))
+    return {k: _band_cell(v, k == INTERCONTINENTAL) for k, v in shown.items()}
 
 
 def _write(path: Path, value) -> int:
@@ -297,12 +363,15 @@ def export_site_data(root: Path, out: Path, airports_csv: Path | None = None, ai
     dist_of = {k: distance_km(airports[k.split("-")[0]], airports[k.split("-")[1]]) for k in by_route if k.split("-")[0] in airports and k.split("-")[1] in airports}
     db.execute("CREATE TEMP TABLE dist(route_key VARCHAR, km DOUBLE)")
     db.executemany("INSERT INTO dist VALUES (?, ?)", list(dist_of.items()))
+    db.execute("CREATE TEMP TABLE reg(route_key VARCHAR, region VARCHAR)")
+    db.executemany("INSERT INTO reg VALUES (?, ?)", [(k, region_of(airports.get(k.split("-")[0]), airports.get(k.split("-")[1]))) for k in by_route])
+    region_counts: dict[str, dict[str, int]] = {}
     for level, col, folder, labels in (("ROUTE_TYPE", "doc8643_typecode", "types", tnames), ("ROUTE_OPERATOR", "operator_icao", "operators", onames)):
         join = f"s.origin_icao = l.origin_icao AND s.dest_icao = l.dest_icao AND s.{col} = l.{col}"
         db.execute(
-            f"""CREATE OR REPLACE TEMP TABLE sel AS SELECT l.*, d.km,
+            f"""CREATE OR REPLACE TEMP TABLE sel AS SELECT l.*, d.km, g.region,
                        CASE WHEN d.km IS NULL THEN NULL WHEN d.km < {limits[0]} THEN 'short' WHEN d.km < {limits[1]} THEN 'medium' ELSE 'long' END AS band
-                FROM legs l JOIN dist d USING (route_key)
+                FROM legs l JOIN dist d USING (route_key) JOIN reg g USING (route_key)
                 WHERE EXISTS (SELECT 1 FROM shown s WHERE s.level = '{level}' AND {join})"""
         )
         rank_rows = []
@@ -310,21 +379,21 @@ def export_site_data(root: Path, out: Path, airports_csv: Path | None = None, ai
             tot, notc = db.execute(f"SELECT count(*), 100.0 * count(*) FILTER (WHERE NOT comparable) / count(*) FROM sel WHERE {col} = ?", [code]).fetchone()
             bands = {}
             for band in BANDS:
-                r = db.execute(
-                    f"""SELECT count(*) FILTER (WHERE comp), count(DISTINCT dep_date) FILTER (WHERE comp), count(DISTINCT aircraft_sk) FILTER (WHERE comp),
-                               count(DISTINCT route_key) FILTER (WHERE comp), median(intensity_g_per_pkm_modelled) FILTER (WHERE comp),
-                               quantile_cont(intensity_g_per_pkm_modelled, 0.25) FILTER (WHERE comp), quantile_cont(intensity_g_per_pkm_modelled, 0.75) FILTER (WHERE comp),
-                               median(wtw_no_rf_kg) FILTER (WHERE comp), median(fuel_rel_uncertainty_pct) FILTER (WHERE comp), count(*), 100.0 * count(*) FILTER (WHERE fuel_track_coverage <> 'FULL_LEG') / count(*)
-                        FROM sel WHERE {col} = ? AND band = ?""",
-                    [code, band],
-                ).fetchone()
-                n, nd, na = r[0], r[1], r[2]
-                if r[9] and n >= rules["min_flights"] and nd >= rules["min_days"] and na >= rules["min_aircraft"]:
-                    bands[band] = {"flights": n, "days": nd, "aircraft": na, "routes": r[3], "g_per_pkm": {"median": _num(r[4]), "p25": _num(r[5]), "p75": _num(r[6])},
-                                   "co2e_per_flight_kg": _num(r[7]), "method_band_pct": _num(r[8]), "pct_partial_legs": _num(r[10])}
+                r = _band_stats(db, col, code, band)
+                if _passes(r, rules):
+                    bands[band] = _band_cell(r, False)
             reason = _type_reason(code, rules, notc, min_share) if level == "ROUTE_TYPE" else None
             if level == "ROUTE_OPERATOR" and notc is not None and notc > 100.0 - min_share:
                 reason = "Most of its flights are not comparable."
+            # per region: only a type or airline that is ranked at all, so that one listed apart stays unranked in every region
+            regions: dict[str, dict] = {}
+            if reason is None:
+                for band in bands:
+                    for region, cell in region_cells(db, col, code, band, rules).items():
+                        regions.setdefault(region, {})[band] = cell
+                for region in regions:
+                    region_counts.setdefault(region, {}).setdefault(folder, 0)
+                    region_counts[region][folder] += 1
             fills = {k: round(v, 1) for k, v in db.execute(
                 f"SELECT k, 100.0 * count(*) / (SELECT count(*) FROM sel WHERE {col} = ?) FROM sel, unnest(fill_kinds) u(k) WHERE {col} = ? GROUP BY k", [code, code]).fetchall()}
             top = db.execute(
@@ -340,12 +409,14 @@ def export_site_data(root: Path, out: Path, airports_csv: Path | None = None, ai
                        HAVING count(*) >= ? AND count(DISTINCT dep_date) >= ? AND count(DISTINCT aircraft_sk) >= ? ORDER BY count(*) DESC, 1 LIMIT 8""",
                     [code, rules["min_flights"], rules["min_days"], rules["min_aircraft"]]).fetchall()]
             body = {"schema": SCHEMA, "code": code, "name": labels.get(code), "flights": tot, "pct_not_comparable": _num(notc), "not_ranked_reason": reason,
-                    "bands": bands, "fills": fills, "routes": [{"route_key": k, "origin": o, "dest": d, "flights": n, "g_per_pkm_median": _num(m)} for k, o, d, n, m in top], "type_mix": mix}
+                    "bands": bands, "regions": regions, "fills": fills, "routes": [{"route_key": k, "origin": o, "dest": d, "flights": n, "g_per_pkm_median": _num(m)} for k, o, d, n, m in top], "type_mix": mix}
             if level == "ROUTE_TYPE":
                 body["body_class"] = db.execute("SELECT any_value(body_class) FROM sel WHERE doc8643_typecode = ?", [code]).fetchone()[0]
             sizes[f"{folder}/{code}.json"] = _write(out / folder / f"{code}.json", body)
             rank_rows.append({"code": code, "name": labels.get(code), "flights": tot, "not_ranked_reason": reason,
                               "bands": {b: {**v["g_per_pkm"], "method_band_pct": v["method_band_pct"], "flights": v["flights"], "days": v["days"], "aircraft": v["aircraft"]} for b, v in bands.items()},
+                              "regions": {rg: {b: {**v["g_per_pkm"], "method_band_pct": v["method_band_pct"], "flights": v["flights"], "days": v["days"], "aircraft": v["aircraft"],
+                                                   **({"ocean_gap_share_pct": v["ocean_gap_share_pct"]} if "ocean_gap_share_pct" in v else {})} for b, v in cells.items()} for rg, cells in regions.items()},
                               **({"body_class": body["body_class"]} if level == "ROUTE_TYPE" else {})})
         sizes[f"{folder}/index.json"] = _write(out / folder / "index.json", {"schema": SCHEMA, "rows": sorted(rank_rows, key=lambda r: (-r["flights"], r["code"]))})
 
@@ -384,6 +455,8 @@ def export_site_data(root: Path, out: Path, airports_csv: Path | None = None, ai
                    "rules": manifest["rules"], "group_threshold_pct": threshold, "band_limits_km": limits, "cells_shown": manifest["cells_shown_by_level"],
                    "cells_suppressed": {lv: {"cells": s["cells"], "complementary": s.get("complementary", 0)} for lv, s in manifest["cells_suppressed"].items()},
                    "disclosure": manifest["disclosure"], "legs": int(db.execute("SELECT count(*) FROM legs").fetchone()[0])},
+        "regions": [{"region": r, "label": REGION_LABELS[r], "types": region_counts[r].get("types", 0), "airlines": region_counts[r].get("operators", 0)}
+                    for r in REGION_ORDER if r in region_counts],
         "kinds": [{"code": k["code"], "title": k["title"], "text": k["text"], "window_pct": window_kinds.get(k["code"], 0.0)} for k in block["kinds"]],
         "general": block["general"], "intensity_rules": block["intensity_rules"], "uncertainty": block["uncertainty"], "factor_verification": block["factor_verification"],
         "fuel_models": block.get("fuel_models"), "load_cell_rule": block.get("load_cell_rule"), "ocean_gap": block.get("ocean_gap"), "sources": block["sources"], "source_notes": block["source_notes"],
