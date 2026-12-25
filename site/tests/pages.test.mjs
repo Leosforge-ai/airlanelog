@@ -8,6 +8,8 @@ import { OverviewBody } from '../src/pages/Overview.tsx'
 import { EntityBody } from '../src/pages/Entity.tsx'
 import { RouteSearch } from '../src/pages/Home.tsx'
 import { Sections } from '../src/pages/Coverage.tsx'
+import Home from '../src/pages/Home.tsx'
+import { dayRange, updatedAt } from '../src/lib/format.ts'
 import { join } from 'node:path'
 import { REPO, SITE, fixture, text } from './helpers.mjs'
 
@@ -215,4 +217,27 @@ test('every source is credited once, on the sources page, with the same words as
   assert.match(page, /Flight tracks derived from adsb\.lol, licensed under ODbL-1\.0 \(https:\/\/opendatacommons\.org\/licenses\/odbl\/1-0\/\)/)
   assert.match(page, /Form 41 Schedules P-5\.1 and P-5\.2/)
   assert.doesNotMatch(page, /OpenSky/i)
+})
+
+test('the home page and the coverage page state the date range, when the data was updated, and which days are left out and why', () => {
+  const home = textOf(render(h(Home)))
+  assert.match(home, /Data: 18 to 23 December 2026 \(4 of the last 6 days; 2 left out, see which and why ?\)\. Last updated 23 December 2026, 08:30 UTC\./)
+  assert.match(home, /in the data of 18 to 23 December 2026/)
+  const days = f.index.days.map((d) => f.day(d.day))
+  const coverage = textOf(render(h(Sections, { days, meta: f.meta })))
+  assert.match(coverage, /Which days are in the data/)
+  assert.match(coverage, /18 to 23 December 2026, 4 of 6 days\. Last updated 23 December 2026, 08:30 UTC/)
+  assert.match(coverage, /22 December 2026 ✖ left out its run passed the checks but has not been approved yet/)
+  assert.match(coverage, /23 December 2026 ✖ left out its run failed a blocking quality check and was not published: gate 3 MASS_BALANCE_ALLOC/)
+  assert.match(coverage, /18 December 2026 ✔ included/)
+  assert.match(coverage, /A day that was not approved, or failed a check, is left out and does not hold the other days back/)
+})
+
+test('the date helpers write ranges in plain words', () => {
+  assert.equal(dayRange('2026-12-18', '2026-12-23'), '18 to 23 December 2026')
+  assert.equal(dayRange('2026-12-29', '2027-01-04'), '29 December 2026 to 4 January 2027')
+  assert.equal(dayRange('2026-11-28', '2026-12-04'), '28 November to 4 December 2026')
+  assert.equal(dayRange('2026-12-18', '2026-12-18'), '18 December 2026')
+  assert.equal(updatedAt('2026-12-25T08:28:22.087137+00:00'), '25 December 2026, 08:28 UTC')
+  assert.equal(updatedAt(null), 'not recorded')
 })

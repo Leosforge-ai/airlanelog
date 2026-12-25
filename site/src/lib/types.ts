@@ -122,8 +122,13 @@ export interface Meta {
   /** The regions of the filter that have figures, with how many types and airlines each shows. */
   regions: { region: string; label: string; types: number; airlines: number }[]
   window: {
+    /** First and last day of the window, the published days in it, the days left out with the reason, and when the newest day was published (UTC, ISO). */
+    start: string
     end: string
     days: number
+    included_days: string[]
+    missing_days: { day: string; reason: string }[]
+    updated_at: string | null
     runs: { day: string; run_id: string }[]
     method_sha256: string
     rules: { min_flights: number; min_days: number; min_aircraft: number }
@@ -157,7 +162,7 @@ export interface Meta {
 
 export interface SiteIndex {
   schema: 2
-  window: { end: string; days: number }
+  window: { start: string; end: string; days: number; updated_at: string | null }
   days: { day: string; run_id: string; legs: number }[]
   routes: number
   files: number

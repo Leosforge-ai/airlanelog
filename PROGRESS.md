@@ -470,3 +470,7 @@ Tokens, fonts, logo, favicons, manifest and social image from the brand kit; pal
 ### Names (fix/airlanelog-name, 2026-12-25; not merged)
 
 Owner decision: AirLaneLog and SeaLaneLog everywhere. Redrawn logo lockups, favicon, social image and manifest from the kit (leosforge-brand 3a27250) in place; comments, docs, meta tags and tests use the spelling, and a test fails if the old one returns. Internal names stay lower case `airlanelog`.
+
+### R5 daily operation (feat/daily-operation, 2026-12-25; not merged)
+
+`airlanelog daily prepare` and `daily publish` (src/airlanelog/daily.py, seeds/daily.toml). Prepare: plan the days, run to AWAITING_APPROVAL, morning summary (JSON and Markdown, comparison with the previous day and the 7-day median, flags in words, QA failure named by gate), distinct exit codes. Publish: preflight, approval with one reference, 7-day rolling window with gaps (`allow_missing`, `replace_changed`, a day built with another method left out), site data, site check, purge, build, preview then production deploy with wall check and rollback. Auto approval off in the seed. Site: date range, last updated and the missing days with reasons on the home and coverage pages. Window length 7: METHODOLOGY. Not run: the backlog from 24 December (needs merged main).

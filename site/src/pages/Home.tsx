@@ -5,7 +5,7 @@ import { go, link } from '../nav.tsx'
 import { loadDay } from '../lib/data.ts'
 import { routePath } from '../lib/router.ts'
 import { airportName, searchRoutes } from '../lib/view.ts'
-import { int, regionName, tonnes } from '../lib/format.ts'
+import { dayRange, int, regionName, tonnes, updatedAt } from '../lib/format.ts'
 import type { DayFile, Meta, SearchFile } from '../lib/types.ts'
 import { PRODUCT_NAME } from '../brand.ts'
 import { Note, RouteSign } from '../components/ui.tsx'
@@ -27,8 +27,11 @@ export default function Home() {
           <>
             <RouteSearch search={search} />
             <p className="text-small text-ink-2">
-              {int(index.routes)} routes have enough flights to be shown: at least {meta.window.rules.min_flights} flights on {meta.window.rules.min_days} days by {meta.window.rules.min_aircraft} different aircraft, in the {meta.window.days} days to {meta.window.end}.
+              {int(index.routes)} routes have enough flights to be shown: at least {meta.window.rules.min_flights} flights on {meta.window.rules.min_days} days by {meta.window.rules.min_aircraft} different aircraft, in the data of {dayRange(meta.window.start, meta.window.end)}.
               Smaller routes are not shown: one day, one aircraft or a handful of flights would say more about that flight than about the route.
+            </p>
+            <p className="text-small text-ink-2" data-testid="data-range">
+              <strong className="text-ink">Data: {dayRange(meta.window.start, meta.window.end)}</strong> ({meta.window.included_days.length} of the last {meta.window.days} days{meta.window.missing_days.length > 0 && <>; {meta.window.missing_days.length} left out, see {link('/coverage#days', 'which and why')}</>}). Last updated {updatedAt(meta.window.updated_at)}.
             </p>
             <Note title="Private preview.">
               The fuel model was checked against what US airlines report per flight hour, not against measured fuel of single flights. Do not use the figures as a certified emissions report or for navigation.
@@ -115,7 +118,7 @@ function DayTotals({ meta, last }: { meta: Meta; last: string }) {
               <div className="panel"><b>{closed.length}</b><span>regions not covered that day because too many flights lack a known airport ({closed.map((r) => regionName(r.region)).join(', ')}). {link('/coverage', 'Why')}</span></div>
             </div>
           </Figure></div>
-          <p className="text-small text-ink-2">Totals are context: the comparisons above use {meta.window.days} days of flights, not one.</p>
+          <p className="text-small text-ink-2">Totals are context: the comparisons above use {meta.window.included_days.length} days of flights, not one.</p>
         </>
       )
     }}</WithResource>

@@ -185,6 +185,18 @@ def find_window(root: Path, end: str | None, days: int | None) -> Path:
     return windows[0]
 
 
+def _updated_at(root: Path, runs: list[dict]) -> str | None:
+    """When the newest day of the window was published: the time of the publish step of the run record, none when the record is gone."""
+    times = []
+    for entry in runs:
+        try:
+            manifest = json.loads((root / "runs" / entry["run_id"] / "pipeline_manifest.json").read_text())
+            times.append(str(manifest["steps"]["publish"]["at"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return max(times) if times else None
+
+
 def load_window(root: Path, manifest_path: Path) -> tuple[dict, Path, list[dict], dict[str, dict]]:
     """The manifest, the verified window file, and for every day the release (from the record, not the file time) with its verified Gold files."""
     manifest = json.loads(manifest_path.read_text())
@@ -451,7 +463,8 @@ def export_site_data(root: Path, out: Path, airports_csv: Path | None = None, ai
     }
     meta = {
         "schema": SCHEMA,
-        "window": {"end": manifest["end"], "days": manifest["days"], "runs": [{"day": r["day"], "run_id": r["run_id"]} for r in manifest["runs"]], "method_sha256": manifest["method_sha256"],
+        "window": {"start": manifest.get("start") or manifest["runs"][0]["day"], "end": manifest["end"], "days": manifest["days"],
+                   "included_days": [r["day"] for r in manifest["runs"]], "missing_days": manifest.get("missing_days", []), "updated_at": _updated_at(root, manifest["runs"]), "runs": [{"day": r["day"], "run_id": r["run_id"]} for r in manifest["runs"]], "method_sha256": manifest["method_sha256"],
                    "rules": manifest["rules"], "group_threshold_pct": threshold, "band_limits_km": limits, "cells_shown": manifest["cells_shown_by_level"],
                    "cells_suppressed": {lv: {"cells": s["cells"], "complementary": s.get("complementary", 0)} for lv, s in manifest["cells_suppressed"].items()},
                    "disclosure": manifest["disclosure"], "legs": int(db.execute("SELECT count(*) FROM legs").fetchone()[0])},
@@ -463,6 +476,6 @@ def export_site_data(root: Path, out: Path, airports_csv: Path | None = None, ai
         "attribution": last_summary["attribution"], "factors": last_summary["factors"],
     }
     sizes["meta.json"] = _write(out / "meta.json", meta)
-    index = {"schema": SCHEMA, "window": {"end": manifest["end"], "days": manifest["days"]}, "days": day_entries, "routes": len(by_route), "files": len(sizes) + 1, "bytes": sum(sizes.values())}
+    index = {"schema": SCHEMA, "window": {"start": manifest.get("start") or manifest["runs"][0]["day"], "end": manifest["end"], "days": manifest["days"], "updated_at": _updated_at(root, manifest["runs"])}, "days": day_entries, "routes": len(by_route), "files": len(sizes) + 1, "bytes": sum(sizes.values())}
     _write(out / "index.json", index)
     return index

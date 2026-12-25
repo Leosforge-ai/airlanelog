@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# the last build that passed the wall check in production (airlanelog daily publish keeps it for a rollback)
+dist-last-good/
 # generated from the published release by `airlanelog site-data`
 public/data/
 # operator details for the Impressum, never in git (same as SeaLaneLog)

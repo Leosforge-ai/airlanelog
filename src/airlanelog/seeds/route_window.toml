@@ -8,6 +8,12 @@ min_flights = 10
 min_days = 3
 min_aircraft = 2
 
+# The rolling window of daily operation (R5): its length in days. It ends on the newest published day and holds the published days among them; a day that was
+# never approved is left out and listed with its reason. Only this one length is built and published, so that two overlapping windows never reveal what one
+# day added. Seven days hold every weekday once (a route flown on weekdays only, or twice on Saturdays, is seen whole), and the evidence for 7 against
+# 5, 10 and 14 is in docs/METHODOLOGY.md (Route windows, rolling).
+window_days = 7
+
 # The comparison columns (medians and spreads) are computed from the flights that are comparable and fully observed only. They are filled in
 # only when those flights alone meet the thresholds above; the totals use every flight of the cell.
 
