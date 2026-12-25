@@ -1,4 +1,4 @@
-import { WithDay } from '../DataContext.tsx'
+import { WithBase } from '../DataContext.tsx'
 import { PRODUCT_NAME } from '../brand.ts'
 
 interface Entry { name: string; use: string; licence: string; credit: string; href?: string }
@@ -37,7 +37,7 @@ export default function Sources() {
       <h2>The licence of this project</h2>
       <p>
         The code of {PRODUCT_NAME} is licensed under the <strong>PolyForm Noncommercial License 1.0.0</strong>. That makes it <strong>source-available, not open source</strong>: reading and non-commercial use are allowed, commercial use is not.
-        Published per-flight data derived from adsb.lol stays under ODbL-1.0, a separate licence for the data.
+        Published figures derived from adsb.lol stay under ODbL-1.0, a separate licence for the data.
       </p>
       {ENTRIES.map((g) => (
         <section key={g.group}>
@@ -54,17 +54,9 @@ export default function Sources() {
       ))}
       <h2>The credits of the published data</h2>
       <p>These texts come with the published files themselves and are shown as they are:</p>
-      <WithDay>{(data) => (
-        <>
-          <ul>{data.summary.attribution.map((a) => <li key={a.id}><strong>{a.id}</strong> ({a.licence}): {a.text}</li>)}</ul>
-          {data.summary.attribution.some((a) => a.id === 'ISO14083_CORSIA' && /not yet verified/i.test(a.text)) && data.summary.factors.every((f) => f.is_factor_verified) && (
-            <p className="muted">
-              The credit of the factor set ISO14083_CORSIA in the file of this day says it is not yet verified. That text is older than the verification: the owner verified the constants on 2026-12-23, and this
-              day was published with the verified set (see the record on the <a href="/disclosures#factors">disclosures page</a>). A published file is not changed afterwards.
-            </p>
-          )}
-        </>
-      )}</WithDay>
+      <WithBase>{({ meta }) => (
+        <ul>{meta.attribution.map((a) => <li key={a.id}><strong>{a.id}</strong> ({a.licence}): {a.text}</li>)}</ul>
+      )}</WithBase>
     </main>
   )
 }

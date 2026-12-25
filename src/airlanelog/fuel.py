@@ -28,6 +28,8 @@ def fuel_rules() -> dict:
             raise ValueError(f"a sibling model needs its cited scale: {row['code']}")
         if cruise is not None and (row.get("model") or row.get("scale") or not 0.3 <= float(cruise) <= 1.5):
             raise ValueError(f"a cruise scale is for a type on its own model, and replaces the whole-flight scale: {row['code']}")
+        if not row["comparable"] and not row.get("reason"):
+            raise ValueError(f"a type that is not comparable needs a reason in plain words: {row['code']}")
         rules[row["code"]] = {**row, "scale": scale, **({"cruise_scale": float(cruise)} if cruise is not None else {})}
     return rules
 

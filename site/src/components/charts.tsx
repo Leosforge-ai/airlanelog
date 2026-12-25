@@ -1,26 +1,6 @@
-import { useId, type ReactNode } from 'react'
-import { GRADE_STYLE, OKABE } from '../lib/palette.ts'
-
-/** Fill patterns, so that no chart depends on colour alone. Each id gets the chart's own prefix. */
-export function PatternDefs({ prefix }: { prefix: string }) {
-  const colors = { ...Object.fromEntries(Object.entries(GRADE_STYLE).map(([g, s]) => [g, s.color])) }
-  return (
-    <defs>
-      {Object.entries(colors).map(([grade, color]) => (
-        <g key={grade}>
-          <pattern id={`${prefix}-dots-${grade}`} width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill={color} /><circle cx="3" cy="3" r="1.4" fill="#071526" /></pattern>
-          <pattern id={`${prefix}-stripes-${grade}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill={color} /><rect width="2.4" height="6" fill="#071526" /></pattern>
-          <pattern id={`${prefix}-cross-${grade}`} width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill={color} /><path d="M0 0L6 6M6 0L0 6" stroke="#071526" strokeWidth="1.3" /></pattern>
-        </g>
-      ))}
-    </defs>
-  )
-}
-
-export function gradeFill(prefix: string, grade: string): string {
-  const s = GRADE_STYLE[grade]
-  return s.pattern === 'solid' ? s.color : `url(#${prefix}-${s.pattern}-${grade})`
-}
+import { GROUPS } from '../lib/view.ts'
+import type { Group } from '../lib/types.ts'
+import { OKABE } from '../lib/palette.ts'
 
 /** The table behind a chart, for readers who cannot see it and for everyone who wants the numbers. */
 export function ChartData({ caption, head, rows }: { caption: string; head: string[]; rows: (string | number)[][] }) {
@@ -38,40 +18,53 @@ export function ChartData({ caption, head, rows }: { caption: string; head: stri
   )
 }
 
-export interface BarRow {
+export interface RangeRow {
   label: string
-  value: number
-  low?: number | null
-  high?: number | null
+  median: number
+  p25: number | null
+  p75: number | null
+  /** Relative uncertainty of the method in percent: drawn as a whisker around the median, never merged with the spread. */
+  bandPct: number | null
+  group: Group | null
   text: string
-  /** Second line, for example the share of partial legs. */
-  note?: string
 }
 
-/** Horizontal bars with the value written at the end of each bar, and the low to high range as a whisker with end caps. */
-export function HBar({ rows, label, color = OKABE.deepBlue, labelWidth = 150, width = 760 }: { rows: BarRow[]; label: string; color?: string; labelWidth?: number; width?: number }) {
-  const rowH = 30
-  const right = 190
-  const max = Math.max(1, ...rows.map((r) => Math.max(r.value, r.high ?? 0)))
-  const x = (v: number) => labelWidth + ((width - labelWidth - right) * v) / max
-  const height = rows.length * rowH + 8
+const nf = (v: number) => (v >= 100 ? v.toFixed(0) : v.toFixed(1))
+
+/**
+ * Medians of several figures on one axis. For each row: the middle half of the flights (a bar with a hatch), the median (a diamond), the method band
+ * (a thin whisker with end caps, a different thing from the spread) and the written value. A group is a symbol and words, never a colour.
+ */
+export function RangeChart({ rows, label, unit, width = 760 }: { rows: RangeRow[]; label: string; unit: string; width?: number }) {
+  const rowH = 34
+  const left = 190
+  const right = 250
+  const max = Math.max(1, ...rows.map((r) => Math.max(r.p75 ?? r.median, r.median * (1 + (r.bandPct ?? 0) / 100))))
+  const x = (v: number) => left + ((width - left - right) * v) / (max * 1.05)
+  const height = rows.length * rowH + 46
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max)
   return (
     <svg className="chart" role="img" aria-label={label} viewBox={`0 0 ${width} ${height}`} width="100%" style={{ maxWidth: width }}>
-      <line className="axis" x1={labelWidth} x2={labelWidth} y1={0} y2={height} />
+      <defs>
+        <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill={OKABE.deepBlue} /><rect width="2.2" height="6" fill="#071526" /></pattern>
+      </defs>
+      {ticks.map((t) => (
+        <g key={t}><line className="grid" x1={x(t)} x2={x(t)} y1={0} y2={height - 34} /><text className="muted-text" x={x(t)} y={height - 20} textAnchor="middle">{nf(t)}</text></g>
+      ))}
+      <text className="muted-text" x={left} y={height - 3} fontSize={11}>{unit}</text>
       {rows.map((r, i) => {
         const y = 4 + i * rowH
+        const lo = r.bandPct == null ? null : r.median * (1 - r.bandPct / 100)
+        const hi = r.bandPct == null ? null : r.median * (1 + r.bandPct / 100)
         return (
-          <g key={r.label}>
-            <text x={labelWidth - 8} y={y + 17} textAnchor="end">{r.label}</text>
-            <rect x={labelWidth} y={y + 3} width={Math.max(1, x(r.value) - labelWidth)} height={16} fill={color} stroke="#e2e8f0" strokeWidth={1} />
-            {r.low != null && r.high != null && (
-              <g stroke="#f8fafc" strokeWidth={2}>
-                <line x1={x(r.low)} x2={x(r.high)} y1={y + 11} y2={y + 11} />
-                <line x1={x(r.low)} x2={x(r.low)} y1={y + 5} y2={y + 17} />
-                <line x1={x(r.high)} x2={x(r.high)} y1={y + 5} y2={y + 17} />
-              </g>
+          <g key={r.label + i}>
+            <text x={left - 8} y={y + 19} textAnchor="end">{r.label}</text>
+            {r.p25 != null && r.p75 != null && <rect x={x(r.p25)} y={y + 8} width={Math.max(2, x(r.p75) - x(r.p25))} height={14} fill="url(#hatch)" stroke="#e2e8f0" strokeWidth={1} />}
+            {lo != null && hi != null && (
+              <g stroke="#f8fafc" strokeWidth={1.4}><line x1={x(lo)} x2={x(hi)} y1={y + 15} y2={y + 15} /><line x1={x(lo)} x2={x(lo)} y1={y + 10} y2={y + 20} /><line x1={x(hi)} x2={x(hi)} y1={y + 10} y2={y + 20} /></g>
             )}
-            <text x={x(Math.max(r.value, r.high ?? 0)) + 8} y={y + 17}>{r.text}</text>
+            <polygon points={`${x(r.median)},${y + 6} ${x(r.median) + 7},${y + 15} ${x(r.median)},${y + 24} ${x(r.median) - 7},${y + 15}`} fill="#f8fafc" stroke="#071526" strokeWidth={1.5} />
+            <text x={width - right + 8} y={y + 19}>{r.text}{r.group ? `  ${GROUPS[r.group].symbol} ${GROUPS[r.group].text}` : ''}</text>
           </g>
         )
       })}
@@ -79,99 +72,11 @@ export function HBar({ rows, label, color = OKABE.deepBlue, labelWidth = 150, wi
   )
 }
 
-export interface Column {
-  from: number
-  to: number
-  count: number
-}
-
-/** A histogram. The y axis starts at zero, the bin edges are labelled, the count is written on each column. */
-export function Columns({ bins, label, xLabel, formatEdge, color = OKABE.deepBlue, marks = [] }: {
-  bins: Column[]
-  label: string
-  xLabel: string
-  formatEdge: (v: number) => string
-  color?: string
-  marks?: { at: number; text: string }[]
-}) {
-  const width = 760
-  const height = 260
-  const left = 54
-  const bottom = 46
-  const top = 18
-  const max = Math.max(1, ...bins.map((b) => b.count))
-  const bw = (width - left - 10) / bins.length
-  const lo = bins[0].from
-  const hi = bins[bins.length - 1].to
-  const xAt = (v: number) => left + ((v - lo) / (hi - lo)) * (width - left - 10)
-  const ticks = [0, 0.5, 1].map((f) => Math.round(max * f))
+export function RangeLegend() {
   return (
-    <svg className="chart" role="img" aria-label={label} viewBox={`0 0 ${width} ${height}`} width="100%" style={{ maxWidth: width }}>
-      {ticks.map((t) => {
-        const y = height - bottom - ((height - bottom - top) * t) / max
-        return <g key={t}><line className="grid" x1={left} x2={width - 10} y1={y} y2={y} /><text className="muted-text" x={left - 6} y={y + 4} textAnchor="end">{t.toLocaleString('en-GB')}</text></g>
-      })}
-      {bins.map((b, i) => {
-        const h = ((height - bottom - top) * b.count) / max
-        return <rect key={i} x={left + i * bw + 1} y={height - bottom - h} width={Math.max(1, bw - 2)} height={h} fill={color} stroke="#e2e8f0" strokeWidth={0.6} />
-      })}
-      <line className="axis" x1={left} x2={width - 10} y1={height - bottom} y2={height - bottom} />
-      {[0, Math.floor(bins.length / 2), bins.length].map((i) => (
-        <text key={i} x={left + i * bw} y={height - bottom + 16} textAnchor="middle">{formatEdge(i === bins.length ? hi : bins[i].from)}</text>
-      ))}
-      <text className="muted-text" x={(left + width) / 2} y={height - 6} textAnchor="middle">{xLabel}</text>
-      {marks.map((m, i) => (
-        <g key={m.text}>
-          <line x1={xAt(m.at)} x2={xAt(m.at)} y1={top} y2={height - bottom} stroke="#f8fafc" strokeWidth={2} strokeDasharray={i % 2 ? '2 4' : '8 4'} />
-          <text x={xAt(m.at) + 4} y={top + 10 + i * 14}>{m.text}</text>
-        </g>
-      ))}
-    </svg>
-  )
-}
-
-export interface Segment {
-  key: string
-  label: string
-  value: number
-  fill: string
-}
-
-/** One stacked bar of shares. Each segment carries its letter and percentage as text, and a pattern. */
-export function Stack({ segments, label }: { segments: Segment[]; label: string }) {
-  const width = 760
-  const total = segments.reduce((a, s) => a + s.value, 0) || 1
-  let at = 0
-  return (
-    <svg className="chart" role="img" aria-label={label} viewBox={`0 0 ${width} 56`} width="100%" style={{ maxWidth: width }}>
-      {segments.map((s) => {
-        const w = (width * s.value) / total
-        const x0 = at
-        at += w
-        return (
-          <g key={s.key}>
-            <rect x={x0} y={4} width={Math.max(0, w)} height={30} fill={s.fill} stroke="#e2e8f0" strokeWidth={1} />
-            {w > 38 && <text x={x0 + w / 2} y={52} textAnchor="middle">{s.key} {((100 * s.value) / total).toFixed(0)}%</text>}
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-
-export function Legend({ children }: { children: ReactNode }) {
-  return <div className="legend">{children}</div>
-}
-
-export function Swatch({ fill, prefix, pattern, children }: { fill: string; prefix?: string; pattern?: string; children: ReactNode }) {
-  const id = useId()
-  return (
-    <span>
-      <svg width="22" height="14" aria-hidden="true">
-        {prefix && <PatternDefs prefix={`${prefix}${id}`} />}
-        <rect width="22" height="14" fill={pattern ? `url(#${prefix}${id}-${pattern})` : fill} stroke="#e2e8f0" strokeWidth="1" />
-      </svg>
-      {children}
-    </span>
+    <p className="muted" style={{ fontSize: '0.85rem' }}>
+      How to read it: the <strong>diamond</strong> is the median of the flights, the <strong>hatched bar</strong> is the middle half of the flights (their real spread), the thin
+      <strong> whisker</strong> is the uncertainty of the method (shared by all flights, it does not shrink with more flights). ▼ clearly lower, ● about the same, ▲ clearly higher than the route as a whole.
+    </p>
   )
 }
