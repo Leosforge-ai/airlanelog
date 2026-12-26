@@ -317,7 +317,8 @@ def build(root: Path, end: date, days: int | None = None, *, allow_missing: bool
     }
     if replace_changed and (out / "manifest.json").is_file():
         have = json.loads((out / "manifest.json").read_text())
-        if [(u["day"], u["run_id"]) for u in have["runs"]] != [(u["day"], u["run_id"]) for u in manifest["runs"]]:
+        # the days changed (a late approval), or the way the method is written changed (the same days, now compared by the method digests of seedmethod.py)
+        if [(u["day"], u["run_id"]) for u in have["runs"]] != [(u["day"], u["run_id"]) for u in manifest["runs"]] or have.get("method_sha256") != manifest["method_sha256"]:
             moved = root / "gold" / MART / "_replaced" / f"end={end.isoformat()}" / f"window={days}-{have['file_sha256'][:8]}"
             moved.parent.mkdir(parents=True, exist_ok=True)
             out.rename(moved)

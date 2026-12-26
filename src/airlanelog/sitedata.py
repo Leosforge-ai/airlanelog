@@ -306,7 +306,7 @@ def export_site_data(root: Path, out: Path, airports_csv: Path | None = None, ai
             f"the window of {manifest.get('start') or manifest['runs'][0]['day']} to {manifest['end']} has no cell that meets display rule A, so there is nothing to export "
             f"({len(manifest['runs'])} day(s) in it: {', '.join(r['day'] for r in manifest['runs'])}; "
             + (f"left out: {'; '.join(m['day'] + ' (' + m['reason'] + ')' for m in left[:3])}{' ...' if len(left) > 3 else ''}" if left else "no day left out")
-            + "). The site keeps showing the previous window; fix the days that were left out first."
+            + "). The site keeps showing the previous window" + ("; fix the days that were left out first." if left else ".")
         )
     db.execute("CREATE TEMP TABLE shown AS SELECT level, origin_icao, dest_icao, doc8643_typecode, operator_icao FROM cells")
     layer = {

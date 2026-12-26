@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Write src/airlanelog/seeds/seed_digest_history.toml: for every version of every seed file anywhere in git, the SHA-256 of its bytes and its method digest.
 
-Run once when the method digest was introduced (it covers every audit bundle written before). Bundles written after carry their method digests themselves, so the
-table never needs to grow. Usage: python scripts/seed_digest_history.py   (from the repository root, with the full git history)
+Run when the method digest is introduced or its algorithm changes, at the final revision of the change (it covers every audit bundle written before). Bundles
+written after carry their method digests themselves, so the table never needs to grow. It reads every ref of the clone (`git log --all`), so another clone may add
+entries for versions that only exist on its branches; it never changes an entry. Usage: python scripts/seed_digest_history.py   (repository root, full history)
 """
 
 import contextlib

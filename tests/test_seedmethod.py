@@ -1,12 +1,13 @@
+# ruff: noqa: F811, F401
 """The method digest of a seed counts what the file means, not its explanation texts or layout; a window compares runs by it."""
 
 import hashlib
 import json
 from datetime import timedelta
 from importlib.resources import files
-from pathlib import Path
 
 import pytest
+from test_pipeline import _verified_with_priors, archives, run
 from test_route_window import D0, cell_legs, publish
 from windowfixture import AIRLINES_DAT, AIRPORTS_CSV, build_root
 
@@ -60,7 +61,25 @@ def test_a_number_a_switch_a_list_or_any_other_key_changes_the_digest():
     ):
         assert digest(change) != base, change
     assert digest("a = 1\nb = 2") == digest("b = 2\na = 1")
-    assert digest("a = 1") != digest("a = 1.0".replace("1.0", "2"))
+    assert digest("a = 1") != digest("a = 1.0"), "an integer is not a float"
+    assert digest("a = 1979-05-27") != digest('a = "1979-05-27"'), "a date is not a string that looks like one"
+    assert digest("a = 1979-05-27T07:32:00Z") != digest("a = 1979-05-27T07:33:00Z")
+
+
+def test_a_key_called_like_a_text_key_that_holds_data_still_counts():
+    """Only a string under `reason` or `evidence` is an explanation. A number, a list or a table under the same name is data, wherever it stands."""
+    for a, b in (
+        ("reason = 1", "reason = 2"),
+        ("evidence = [1]", "evidence = [2]"),
+        ("reason = { scale = 0.5 }", "reason = { scale = 0.6 }"),
+        ("[t]\nevidence = 1.5", "[t]\nevidence = 1.6"),
+        ("[[x]]\n[x.reason]\nscale = 1", "[[x]]\n[x.reason]\nscale = 2"),
+        ("reason = true", "reason = false"),
+    ):
+        assert digest(a) != digest(b), (a, b)
+    # while a string there is dropped at any depth
+    assert digest('[[x]]\nn = 1\n[x.sub]\nreason = "a"') == digest('[[x]]\nn = 1\n[x.sub]\nreason = "b"')
+    assert digest('reason = "a"\nn = 1') != digest('reason = 1\nn = 1'), "a string and a number under the name are not the same"
 
 
 def test_the_text_keys_are_the_two_the_code_only_copies_into_texts():
@@ -78,6 +97,8 @@ def test_every_seed_has_a_method_digest_and_the_table_knows_every_version_of_the
         assert len(table[name]) >= 1 and all(len(k) == 64 and len(v) == 64 for k, v in table[name].items())
     # the edit that made the owner ask for this: fuel_models.toml before the `reason` lines is a different file with the same method digest
     versions = table["fuel_models.toml"]
+    assert set(table) >= set(seedmethod.current_method_digests()), "every seed is in the table"
+    assert all(_bytes_digest(n) in table[n] for n in current), "the current file of every seed is in the table (regenerate it at the final revision)"
     assert len(versions) >= 2 and len({m for m in versions.values() if m == current["fuel_models.toml"]}) == 1
     assert sum(1 for m in versions.values() if m == current["fuel_models.toml"]) >= 2, "an older byte digest that means the same as the current file"
 
@@ -122,12 +143,31 @@ def test_days_built_before_and_after_a_text_only_edit_form_one_window_and_a_chan
     assert [r["day"] for r in left["runs"]] == [(D0 + timedelta(days=1)).isoformat()] and "seed fuel_models.toml" in left["missing_days"][0]["reason"]
 
 
-def test_a_published_run_records_both_digests_in_its_audit_bundle():
-    from airlanelog import publish
+def test_a_published_run_records_both_digests_in_its_audit_bundle(tmp_path, archives, monkeypatch):
+    _verified_with_priors(monkeypatch)
+    result = run(tmp_path, archives, approval_ref="TICKET-1")
+    assert result["status"] == "PUBLISHED"
+    inputs = json.loads((tmp_path / "lake" / "audit" / result["run_id"] / "audit_bundle.json").read_text())["inputs"]
+    assert inputs["seed_method_digests"] == seedmethod.current_method_digests()
+    assert set(inputs["seed_method_digests"]) <= set(inputs["seed_digests"]), "the byte digests of the same files are still recorded"
+    assert inputs["seed_digests"]["fuel_models.toml"] == _bytes_digest("fuel_models.toml")
 
-    assert set(seedmethod.current_method_digests()) <= set(publish._seed_digests()), "the byte digests of the same files are still recorded"
-    src = Path(publish.__file__).read_text()
-    assert '"seed_method_digests": seedmethod.current_method_digests()' in src
+
+def test_a_window_written_with_the_old_form_of_the_method_is_replaced_not_refused_and_the_old_one_is_kept(tmp_path):
+    for i in range(2):
+        day, run_id = D0 + timedelta(days=i), f"{i:08d}-0000-4000-8000-000000000000"
+        publish(tmp_path, day, run_id, cell_legs(day, run_id, 12, 3))
+    end = D0 + timedelta(days=1)
+    first = routewindow.build(tmp_path, end, 2)
+    path = tmp_path / "gold" / routewindow.MART / f"end={end.isoformat()}" / "window=2" / "manifest.json"
+    old = json.loads(path.read_text())
+    path.write_text(json.dumps({**old, "method_sha256": "0" * 64}))  # what a window written before the method digests would carry
+    with pytest.raises(SafeError, match="exists with a different window"):
+        routewindow.build(tmp_path, end, 2)
+    again = routewindow.build(tmp_path, end, 2, replace_changed=True)
+    assert again["method_sha256"] == first["method_sha256"]
+    kept = list((tmp_path / "gold" / routewindow.MART / "_replaced").glob("end=*/window=2-*"))
+    assert len(kept) == 1 and (kept[0] / "mart_route_window.parquet").is_file()
 
 
 def test_an_empty_window_stops_the_export_with_a_clear_message_and_writes_nothing(tmp_path):
@@ -146,5 +186,5 @@ def test_an_empty_window_stops_the_export_with_a_clear_message_and_writes_nothin
         sitedata.export_site_data(root, out, tmp_path / "airports.csv", tmp_path / "airlines.dat", None, 3)
     text = str(error.value)
     assert "has no cell that meets display rule A, so there is nothing to export" in text and "2026-12-18" in text and "keeps showing the previous window" in text
-    assert "1 day(s) in it" in text and "InvalidInput" not in text
+    assert "1 day(s) in it" in text and "InvalidInput" not in text and "fix the days that were left out first" in text
     assert not out.exists(), "nothing was written"

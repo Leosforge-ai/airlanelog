@@ -27,15 +27,21 @@ TEXT_KEYS = frozenset({"reason", "evidence"})
 
 def _strip(value):
     if isinstance(value, dict):
-        return {k: _strip(v) for k, v in value.items() if k not in TEXT_KEYS}
+        # a text key is dropped only when its value is a string: a table, a list or a number under that name is data and counts
+        return {k: _strip(v) for k, v in value.items() if not (k in TEXT_KEYS and isinstance(v, str))}
     if isinstance(value, list):
         return [_strip(v) for v in value]
     return value
 
 
+def _tagged(value):
+    """TOML dates and times, tagged with their type so that a date and a string that looks like it are not the same thing."""
+    return {f"${type(value).__name__}": value.isoformat()}
+
+
 def method_digest(text: str) -> str:
     """SHA-256 of the canonical form of a seed's TOML text without its text-only keys."""
-    canonical = json.dumps(_strip(tomllib.loads(text)), sort_keys=True, separators=(",", ":"), ensure_ascii=True, default=str)
+    canonical = json.dumps(_strip(tomllib.loads(text)), sort_keys=True, separators=(",", ":"), ensure_ascii=True, default=_tagged)
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
