@@ -4,15 +4,16 @@
 // Every outcome is a 303 redirect to a static page, so no failure page is ever a 5xx the edge would replace.
 //
 // Pages settings (all on the project "airlanelog"):
-//   AIRLANELOG_EMAIL_API_KEY         secret  Cloudflare API token, Email Sending only, for noreply@airlanelog.leosforge.xyz
+//   AIRLANELOG_EMAIL_API_KEY         secret  Cloudflare API token, Email Sending only (sends from noreply@contact-form.leosforge.xyz)
 //                                            (the older name AIRLANELOG_EMAIL_API_TOKEN is read if the new one is missing)
 //   AIRLANELOG_TURNSTILE_SECRET_KEY  secret  secret key of this site's Turnstile widget
 //   EMAIL_ACCOUNT_ID                text    Cloudflare account ID (32 hex characters)
-const FROM = 'noreply@airlanelog.leosforge.xyz'
+const SITE = 'AirLaneLog'
+const FROM = 'noreply@contact-form.leosforge.xyz' // the one sending domain of all Leosforge sites (docs/CONTACT_FORM_STANDARD.md)
 const TO = 'contact@leosforge.xyz'
-const FIELDS = new Set(['name', 'reply_to', 'message', 'website', 'cf-turnstile-response'])
+const FIELDS = new Set(['name', 'email', 'message', 'website', 'cf-turnstile-response'])
 const MAX_BODY = 24576 // 2,000 characters percent-encoded as 3-byte UTF-8, plus the other fields and the token
-const MAX = { name: 100, reply_to: 254, message: 2000, token: 2048 }
+const MAX = { name: 100, email: 254, message: 2000, token: 2048 }
 const MIN_MESSAGE = 10
 const TIMEOUT_MS = 8000
 const address = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/
@@ -72,12 +73,12 @@ async function contact(request, env) {
   if (form.get('website')) return redirect(request, true)
 
   const name = (form.get('name') ?? '').trim()
-  const replyTo = (form.get('reply_to') ?? '').trim()
+  const email = (form.get('email') ?? '').trim()
   const message = (form.get('message') ?? '').replace(/\r\n?/g, '\n').trim()
   const challenge = form.get('cf-turnstile-response') ?? ''
   if (message.length < MIN_MESSAGE || message.length > MAX.message || control.test(message)
       || name.length > MAX.name || control.test(name)
-      || (replyTo && (replyTo.length > MAX.reply_to || !address.test(replyTo)))
+      || !email || email.length > MAX.email || !address.test(email)
       || !challenge || challenge.length > MAX.token) return redirect(request, false, 400)
 
   try {
@@ -99,14 +100,14 @@ async function contact(request, env) {
       body: JSON.stringify({
         from: FROM,
         to: TO,
-        ...(replyTo ? { reply_to: replyTo } : {}),
-        subject: 'AirLaneLog contact form',
+        reply_to: email,
+        subject: `${SITE} Kontaktformular`,
         text: [
-          `Name: ${name || '(not given)'}`,
-          `Reply to: ${replyTo || '(none given)'}`,
+          `Name: ${name || '(keine Angabe / not given)'}`,
+          `E-Mail: ${email}`,
           '', message, '', '--',
-          'Contact form airlanelog.leosforge.xyz. The site does not store this message.',
-          'Delete once dealt with (see /datenschutz).',
+          `Kontaktformular ${new URL(request.url).hostname}. Die Seite speichert diese Nachricht nicht.`,
+          'Nach Erledigung löschen (siehe /datenschutz).',
         ].join('\n'),
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),

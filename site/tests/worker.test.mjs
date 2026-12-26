@@ -15,7 +15,7 @@ function post(fields, { origin = 'https://airlanelog.leosforge.xyz', type = 'app
   return new Request('https://airlanelog.leosforge.xyz/api/contact', {
     method: 'POST',
     headers: { origin, 'content-type': type },
-    body: raw ?? new URLSearchParams({ message: SECRET_MESSAGE, 'cf-turnstile-response': 'tok', ...fields }).toString(),
+    body: raw ?? new URLSearchParams({ email: 'ada@example.org', message: SECRET_MESSAGE, 'cf-turnstile-response': 'tok', ...fields }).toString(),
   })
 }
 
@@ -51,7 +51,7 @@ async function run(request, options) {
 const location = r => new URL(r.headers.get('location')).pathname + new URL(r.headers.get('location')).search
 
 test('a valid message is sent once, from noreply to contact, with its own token', async () => {
-  const { response, calls } = await run(post({ name: 'Ada', reply_to: 'ada@example.org' }))
+  const { response, calls } = await run(post({ name: 'Ada' }))
   assert.equal(response.status, 303)
   assert.equal(location(response), '/contact/sent')
   assert.equal(calls.length, 2)
@@ -59,10 +59,11 @@ test('a valid message is sent once, from noreply to contact, with its own token'
   assert.equal(send.url, 'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/email/sending/send')
   assert.equal(send.init.headers.authorization, 'Bearer fake-token-123')
   const mail = JSON.parse(send.init.body)
-  assert.equal(mail.from, 'noreply@airlanelog.leosforge.xyz')
-  assert.equal(mail.subject, 'AirLaneLog contact form')
+  assert.equal(mail.from, 'noreply@contact-form.leosforge.xyz')
+  assert.equal(mail.subject, 'AirLaneLog Kontaktformular', 'fixed subject: no message words reach the provider metadata')
   assert.equal(mail.to, 'contact@leosforge.xyz')
   assert.equal(mail.reply_to, 'ada@example.org')
+  assert.match(mail.text, /^Name: Ada\nE-Mail: ada@example.org\n\n/)
   assert.match(mail.text, /private message/)
   assert.doesNotMatch(calls[0].init.body.toString(), /private message/, 'the message never goes to Turnstile')
   assert.match(calls[0].init.body.toString(), /secret=fake-secret-456/)
@@ -94,7 +95,11 @@ test('spam and malformed requests are rejected', async () => {
   const cases = [
     ['too short', post({ message: 'too short' }), 400],
     ['no token', post({ 'cf-turnstile-response': '' }), 400],
-    ['bad reply address', post({ reply_to: 'not-an-address' }), 400],
+    ['no email address', post({ email: '' }), 400],
+    ['bad email address', post({ email: 'not-an-address' }), 400],
+    ['old field name reply_to', post({ reply_to: 'ada@example.org' }), 400],
+    ['name too long', post({ name: 'x'.repeat(101) }), 400],
+    ['email too long', post({ email: 'a'.repeat(250) + '@example.org' }), 400],
     ['control characters', post({ message: 'hello there\u0000 friend, longer text' }), 400],
     ['unknown field', post({ extra: '1' }), 400],
     ['other origin', post({}, { origin: 'https://evil.example' }), 403],
@@ -150,7 +155,7 @@ test('the token is read from AIRLANELOG_EMAIL_API_KEY (the name in the Pages pro
 
 test('nothing is logged, and no reply carries message, address or token', async () => {
   const runs = [
-    await run(post({ name: 'Ada', reply_to: 'ada@example.org' })),
+    await run(post({ name: 'Ada' })),
     await run(post({}), { sendStatus: 500, sendBody: { detail: SECRET_MESSAGE } }),
     await run(post({}), { verdict: { success: false } }),
     await run(post({ message: 'short' })),

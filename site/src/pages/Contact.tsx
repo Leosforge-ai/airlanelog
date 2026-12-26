@@ -65,8 +65,8 @@ export function Contact() {
               <input id="name" name="name" type="text" maxLength={100} autoComplete="name" />
             </p>
             <p>
-              <label htmlFor="reply_to">Reply address <span className="muted">(optional; without it I cannot answer)</span></label>
-              <input id="reply_to" name="reply_to" type="email" maxLength={254} autoComplete="email" />
+              <label htmlFor="email">Email address <span className="muted">(for the reply)</span></label>
+              <input id="email" name="email" type="email" maxLength={254} autoComplete="email" required />
             </p>
             <p>
               <label htmlFor="message">Message <span className="muted">(10 to 2000 characters)</span></label>
@@ -77,6 +77,9 @@ export function Contact() {
               <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
             </div>
             <div ref={box} />
+            <p className="muted form-note">
+              Email address and message are needed so I can answer. I use them only for that, and the site does not store them (<a href="/datenschutz#contact-form">privacy notice</a>).
+            </p>
             <p><button type="submit">Send</button></p>
           </form>
         </>
@@ -91,7 +94,7 @@ export function ContactSent() {
   return (
     <main className="doc">
       <h1>Thank you</h1>
-      <p>Your message is on its way. If you gave a reply address, I will answer there.</p>
+      <p>Your message is on its way. I will answer at the email address you gave; please check your spam folder if you do not see a reply.</p>
       <p>{link('/', 'Back to the routes')}</p>
     </main>
   )
@@ -102,8 +105,8 @@ export function ContactError() {
     <main className="doc">
       <h1>That did not work</h1>
       <p>
-        Your message was not sent and not stored. Check the length (10 to 2000 characters) and the reply address and try again, or write to me directly at <ContactEmail />.
-        If you write, please mention the number after <code>code=</code> in the address bar.
+        Your message was not sent and not stored. Check the length (10 to 2000 characters) and the email address and try again, or write to me directly at <ContactEmail />.
+        The number 403 means the bot check failed: reload the page and try again. If you write, please mention the number after <code>code=</code> in the address bar.
       </p>
       <p>{link('/contact', 'Back to the form')}</p>
     </main>
