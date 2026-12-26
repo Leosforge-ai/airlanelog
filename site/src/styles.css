@@ -223,3 +223,32 @@ details.chart-data summary { cursor: pointer; color: var(--c-link); min-height: 
 .theme-switch-text { display: none; }
 @media (min-width: 40rem) and (max-width: 63.99rem) { .theme-switch-text { display: inline; } }
 /* From 64rem the navigation shares the row with the logo and the switch, so the switch shows icons only (the names stay in each button's label and tooltip). */
+
+/* ---- Contact form: 2px borders and a visible label above every field, so nothing relies on colour alone. ---- */
+.contact label { display: block; font-weight: 700; margin-bottom: 0.3rem; }
+.contact label .muted { font-weight: 400; }
+.contact input[type="text"], .contact input[type="email"], .contact textarea { display: block; width: 100%; max-width: var(--container-read); font: inherit; color: var(--c-ink); background: var(--c-surface); border: 2px solid var(--c-ink-2); border-radius: var(--radius-control); padding: 0.6rem 0.75rem; min-height: 44px; }
+.contact textarea { resize: vertical; }
+.contact button[type="submit"] { font-weight: 700; min-height: 48px; padding: 0 1.75rem; border: 2px solid var(--c-sign); border-radius: var(--radius-control); background: var(--c-sign); color: var(--c-sign-ink); }
+.contact button[type="submit"]:hover { text-decoration: underline; text-underline-offset: 0.18em; }
+.trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+/* ---- Statistics consent (public/consent.js). A bar at the bottom that reserves its own height (--consent-h), so it never covers text.
+   Accept and Decline share every property: same size, border, fill and weight; they differ by their words only. ---- */
+html.consent-open body { padding-bottom: var(--consent-h, 0); }
+html.consent-open { scroll-padding-bottom: var(--consent-h, 0); }
+.linkbtn { display: none; font: inherit; padding: 0; border: 0; background: none; color: var(--c-ink-2); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+html.consent-on .linkbtn { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-small); }
+.doc .linkbtn, .consent .linkbtn { color: var(--c-link); font-size: inherit; min-height: 0; }
+.consent { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; max-height: 70vh; overflow-y: auto; background: var(--c-surface); color: var(--c-ink); border-top: 4px solid var(--c-ink); box-shadow: 0 -2px 12px rgb(0 0 0 / 0.18); }
+.consent:focus-visible { outline: 3px solid var(--c-focus); outline-offset: -6px; }
+.consent-in { width: min(100% - 2.5rem, var(--container-read, 46rem)); margin-inline: auto; padding: 1rem 0 1.1rem; }
+.consent .consent-title { font-size: 1.25rem; margin: 0 0 0.4rem; }
+.consent p { margin: 0 0 0.75rem; font-size: 1rem; max-width: none; }
+.consent .consent-state { font-weight: 700; }
+.consent-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.consent-btn { font: inherit; font-weight: 700; min-height: 48px; width: 11rem; padding: 0 1rem; border: 2px solid var(--c-ink); border-radius: var(--radius-control); background: var(--c-bg); color: var(--c-ink); cursor: pointer; }
+.consent-btn:hover { background: var(--c-sunken); text-decoration: underline; text-underline-offset: 0.18em; }
+.consent-close { font: inherit; border: 0; background: none; color: var(--c-link); text-decoration: underline; text-underline-offset: 0.18em; cursor: pointer; min-height: 44px; padding: 0 0.5rem; margin-left: auto; }
+.consent-btn:focus-visible, .consent-close:focus-visible, .linkbtn:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 3px; }
+@media (max-width: 30rem) { .consent-btn { flex: 1 1 0; width: auto; } .consent-close { margin-left: 0; } }

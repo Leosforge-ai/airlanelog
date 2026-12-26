@@ -71,7 +71,7 @@ def test_the_public_site_that_is_the_build_with_its_headers_and_no_cookie_passes
 
 def test_the_headers_come_from_the_headers_file_of_the_site_and_the_real_one_has_the_csp():
     real = expected_headers(ROOT / "site" / "public" / "_headers")
-    assert "default-src 'self'" in real["content-security-policy"] and real["x-content-type-options"] == "nosniff" and real["referrer-policy"] == "no-referrer"
+    assert "default-src 'self'" in real["content-security-policy"] and real["x-content-type-options"] == "nosniff" and real["referrer-policy"] == "same-origin"
     assert "cache-control" not in real, "only the /* block counts, not the /data/* one"
 
 
@@ -146,7 +146,7 @@ def inject(page=PAGE, script=CF_INJECTION):
     return page.replace("</body>", script + "</body>")
 
 
-def pages(dist, body, paths=("/", "/impressum", "/datenschutz", "/route/EDDF-EGLL"), headers=None):
+def pages(dist, body, paths=("/", "/impressum", "/datenschutz", "/contact", "/route/EDDF-EGLL"), headers=None):
     (dist / "index.html").write_text(PAGE)
     return {p: Response(200, {k: [v] for k, v in (headers or HEADERS).items()}, body.encode() if isinstance(body, str) else body) for p in paths}
 
@@ -227,3 +227,35 @@ def test_the_note_about_the_cloudflare_script_reaches_the_publish_report(dist):
     assert run(dist, Site(dist, override=pages(dist, inject())))["notes"] == [
         "Cloudflare appends its bot-detection script to every HTML page (a zone setting); the CSP blocks it, and it is ignored in the comparison"
     ]
+
+
+# The Web Analytics beacon as Cloudflare's automatic setup injects it (the token is a made-up one). With manual setup and a consent banner it must never be served.
+TOKEN = "0123456789abcdef0123456789abcdef"
+BEACON = f"<!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{{\"token\": \"{TOKEN}\"}}'></script><!-- Cloudflare Pages Analytics -->"
+BEACON_PROBLEM = "/: the served page carries the Web Analytics beacon: automatic setup is still on in Cloudflare and injects it before any consent (switch it off; the site loads the beacon itself after Accept)"
+
+
+@pytest.mark.parametrize("where", ["before the bot script", "alone", "twice", "in the head", "after the bot script"])
+def test_an_injected_web_analytics_beacon_fails_the_check_with_its_own_message(dist, where):
+    body = {
+        "before the bot script": PAGE.replace("</body>", BEACON + CF_INJECTION + "</body>"),
+        "alone": PAGE.replace("</body>", BEACON + "</body>"),
+        "twice": PAGE.replace("</body>", BEACON + BEACON + CF_INJECTION + "</body>"),
+        "in the head": PAGE.replace("<html>", "<html><head>" + BEACON + "</head>"),
+        "after the bot script": PAGE.replace("</body>", CF_INJECTION + BEACON + "</body>"),
+    }[where]
+    result = run(dist, Site(dist, override=pages(dist, body)), wait=0)
+    assert not result["ok"]
+    assert BEACON_PROBLEM in result["problems"]
+
+
+def test_a_page_without_the_beacon_passes_and_the_beacon_is_not_a_note(dist):
+    result = run(dist, Site(dist, override=pages(dist, inject())))
+    assert result["ok"], result["problems"]
+    assert not any("Web Analytics" in n for n in result["notes"])
+
+
+def test_the_beacon_on_a_data_file_is_a_difference_too(dist):
+    (dist / "data" / "meta.json").write_text('{"meta":1}')
+    data = Response(200, {k: [v] for k, v in HEADERS.items()}, b'{"meta":1}' + BEACON.encode())
+    assert "/data/meta.json: not the file just built (an older deployment or a cache is answering)" in run(dist, Site(dist, override={**pages(dist, inject()), "/data/meta.json": data}), wait=0)["problems"]

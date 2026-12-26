@@ -100,6 +100,12 @@ def strip_cloudflare_injection(body: bytes) -> tuple[bytes, bool]:
     return out, bool(n)
 
 
+# Cloudflare Web Analytics is set up manually: the site loads the beacon itself, only after the visitor accepts the consent banner (site/public/consent.js).
+# So the served HTML never carries the beacon. If it does, the automatic setup of the Pages project is still on: Cloudflare injects the beacon into every page
+# before any banner can run. That is a problem, not something to ignore.
+_BEACON_HOST = b"cloudflareinsights.com"
+
+
 def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], Response], notes: set[str] | None = None) -> list[str]:
     """Every problem found in one pass over the site. ``notes`` collects things worth knowing that are not problems."""
     problems: list[str] = []
@@ -109,7 +115,7 @@ def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], 
     built_data = (dist / "data" / "index.json").read_bytes()
     routes = sorted((dist / "data" / "routes").glob("*.json"))
     pages = [
-        ("/", built_index), ("/impressum", built_index), ("/datenschutz", built_index),
+        ("/", built_index), ("/impressum", built_index), ("/datenschutz", built_index), ("/contact", built_index),
         ("/data/index.json", built_data), ("/data/meta.json", (dist / "data" / "meta.json").read_bytes()), ("/data/search.json", (dist / "data" / "search.json").read_bytes()),
         ("/favicon.svg", (dist / "favicon.svg").read_bytes()), ("/social-preview.png", (dist / "social-preview.png").read_bytes()),
         ("/theme-init.js", (dist / "theme-init.js").read_bytes()),
@@ -134,6 +140,8 @@ def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], 
         body = r.body
         if built is built_index:
             body, injected = strip_cloudflare_injection(body)
+            if _BEACON_HOST in body and _BEACON_HOST not in built:
+                problems.append(f"{path}: the served page carries the Web Analytics beacon: automatic setup is still on in Cloudflare and injects it before any consent (switch it off; the site loads the beacon itself after Accept)")
             if injected:
                 notes.add("Cloudflare appends its bot-detection script to every HTML page (a zone setting); the CSP blocks it, and it is ignored in the comparison")
         if _sha(body) != _sha(built):

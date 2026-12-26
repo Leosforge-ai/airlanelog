@@ -241,3 +241,24 @@ test('the date helpers write ranges in plain words', () => {
   assert.equal(updatedAt('2026-12-25T08:28:22.087137+00:00'), '25 December 2026, 08:28 UTC')
   assert.equal(updatedAt(null), 'not recorded')
 })
+
+test('the contact page offers only the email address without a Turnstile site key; the answer pages say plainly what happened and link on', async () => {
+  const { Contact, ContactSent, ContactError } = await import('../src/pages/Contact.tsx')
+  const none = textOf(render(h(Contact)))
+  assert.match(none, /not switched on yet/)
+  assert.match(none, /contact@leosforge\.xyz/)
+  assert.doesNotMatch(render(h(Contact)), /<form|name="website"/)
+  assert.match(textOf(render(h(ContactSent))), /Your message is on its way/)
+  const error = render(h(ContactError))
+  assert.match(textOf(error), /not sent and not stored/)
+  assert.match(error, /href="\/contact"/)
+})
+
+test('with a site key the contact page has the labelled fields, the honeypot and the privacy link', async () => {
+  const source = text(join(SITE, 'src', 'pages', 'Contact.tsx'))
+  for (const field of ['name', 'reply_to', 'message', 'website']) assert.match(source, new RegExp(`name="${field}"`))
+  for (const field of ['name', 'reply_to', 'message', 'website']) assert.match(source, new RegExp(`htmlFor="${field}"`), `${field} has a visible label`)
+  assert.match(source, /method="post" action="\/api\/contact"/)
+  assert.match(source, /href="\/datenschutz#contact-form"/)
+  assert.match(source, /required/)
+})
