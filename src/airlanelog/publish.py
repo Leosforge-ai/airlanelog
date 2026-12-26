@@ -18,7 +18,7 @@ from uuid import UUID
 
 import duckdb
 
-from . import __version__, codeversion, disclosure
+from . import __version__, codeversion, disclosure, seedmethod
 from .errors import SafeError
 from .reference import iso14083
 
@@ -311,6 +311,8 @@ def build_audit(db, root: Path, run_id, exported: dict, reference_files: dict | 
             "factor_verification": iso14083.verification_record() if manifest_row.get("primary_factor_sk") == str(iso14083.ISO_FACTOR_SK) else None,
             "reference_files": reference,
             "seed_digests": _seed_digests(),
+            # what the seeds mean (explanation texts and comments left out): this is what a route window compares (airlanelog.seedmethod)
+            "seed_method_digests": seedmethod.current_method_digests(),
         },
         "gates": table("SELECT gate_id, check_name, severity, measured_value, comparison, threshold, passed FROM silver_star.fact_pipeline_qa WHERE calc_run_id=? ORDER BY gate_id", [run]),
         "region_gate": table(
