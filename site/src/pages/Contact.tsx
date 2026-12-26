@@ -56,7 +56,7 @@ export function Contact() {
       {SITE_KEY ? (
         <>
           <p>
-            Your message reaches me as an email. The site does not store it and sets no cookies. To protect against spam, only this page loads Cloudflare Turnstile. What is processed is described in the{' '}
+            Your message reaches me as an email. The site does not store it. To protect against spam, only this page loads Cloudflare Turnstile. What is processed is described in the{' '}
             <a href="/datenschutz#contact-form">privacy notice</a>. You can also write by email directly: <ContactEmail />.
           </p>
           <form className="contact" method="post" action="/api/contact" acceptCharset="utf-8">
