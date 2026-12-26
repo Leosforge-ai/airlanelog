@@ -6,7 +6,7 @@
 
 | Name | Type | Value |
 | --- | --- | --- |
-| `AIRLANELOG_EMAIL_API_TOKEN` | secret | API token with Email Sending: Edit, AirLaneLog's own |
+| `AIRLANELOG_EMAIL_API_KEY` | secret | API token with Email Sending: Edit, AirLaneLog's own |
 | `AIRLANELOG_TURNSTILE_SECRET_KEY` | secret | Secret key of the existing Turnstile widget `sealanelog-form` (see below); already set |
 | `EMAIL_ACCOUNT_ID` | secret (a Pages secret, not secret by nature) | Cloudflare account ID; already set |
 
@@ -25,4 +25,4 @@ Turnstile's own `auto` follows the device only. The contact page draws the widge
 ## Which widget and which sending domain (decided 2026-12-25)
 - Turnstile: the one existing widget `sealanelog-form` (site key `0x4AAAAAAGxI2UlWJVWzzw5Z`, public; domain `leosforge.xyz`, which covers every subdomain). No second widget. Its secret key was copied straight from the Cloudflare API into the Pages secret `AIRLANELOG_TURNSTILE_SECRET_KEY` and never shown or stored. The site key is in the untracked `site/.env.production.local` as `VITE_TURNSTILE_SITE_KEY`.
 - Sending: `airlanelog.leosforge.xyz` is onboarded for Cloudflare Email Sending (return-path `cf-bounce.` and DKIM records on that subdomain only), so the sender is `noreply@airlanelog.leosforge.xyz`. The apex `leosforge.xyz` is not a sending domain; its mail records are not touched by this.
-- Still to do by the owner: create the token `AIRLANELOG_EMAIL_API_TOKEN` (dashboard only, Email Sending: Edit).
+- Done by the owner (2026-12-26): the token is in the Pages secret `AIRLANELOG_EMAIL_API_KEY` (Email Sending: Edit); Email preview is off. The function also reads the older name `AIRLANELOG_EMAIL_API_TOKEN` if the new one is missing.

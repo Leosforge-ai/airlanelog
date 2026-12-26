@@ -4,7 +4,8 @@
 // Every outcome is a 303 redirect to a static page, so no failure page is ever a 5xx the edge would replace.
 //
 // Pages settings (all on the project "airlanelog"):
-//   AIRLANELOG_EMAIL_API_TOKEN       secret  Cloudflare API token, Email Sending only, for noreply@airlanelog.leosforge.xyz
+//   AIRLANELOG_EMAIL_API_KEY         secret  Cloudflare API token, Email Sending only, for noreply@airlanelog.leosforge.xyz
+//                                            (the older name AIRLANELOG_EMAIL_API_TOKEN is read if the new one is missing)
 //   AIRLANELOG_TURNSTILE_SECRET_KEY  secret  secret key of this site's Turnstile widget
 //   EMAIL_ACCOUNT_ID                text    Cloudflare account ID (32 hex characters)
 const FROM = 'noreply@airlanelog.leosforge.xyz'
@@ -59,7 +60,7 @@ async function contact(request, env) {
   if (raw === null) return redirect(request, false, 413)
   const form = new URLSearchParams(raw)
 
-  const token = env.AIRLANELOG_EMAIL_API_TOKEN
+  const token = env.AIRLANELOG_EMAIL_API_KEY ?? env.AIRLANELOG_EMAIL_API_TOKEN
   const secret = env.AIRLANELOG_TURNSTILE_SECRET_KEY
   const account = env.EMAIL_ACCOUNT_ID
   if (!/^[!-~]+$/.test(token ?? '') || !/^[!-~]+$/.test(secret ?? '') || !/^[0-9a-f]{32}$/.test(account ?? '')) {

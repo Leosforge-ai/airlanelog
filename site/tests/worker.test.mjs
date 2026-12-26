@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import worker from '../public/_worker.js'
 
 const env = {
-  AIRLANELOG_EMAIL_API_TOKEN: 'fake-token-123',
+  AIRLANELOG_EMAIL_API_KEY: 'fake-token-123',
   AIRLANELOG_TURNSTILE_SECRET_KEY: 'fake-secret-456',
   EMAIL_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
   ASSETS: { fetch: async () => new Response('asset') },
@@ -128,10 +128,24 @@ test('provider failures give a code, never a 5xx', async () => {
 test('not configured: refuses with 412', async () => {
   const h = harness()
   try {
-    const response = await worker.fetch(post({}), { ...env, AIRLANELOG_EMAIL_API_TOKEN: undefined })
+    const response = await worker.fetch(post({}), { ...env, AIRLANELOG_EMAIL_API_KEY: undefined })
     assert.equal(location(response), '/contact/error?code=412')
     assert.equal(h.calls.length, 0)
   } finally { h.restore() }
+})
+
+test('the token is read from AIRLANELOG_EMAIL_API_KEY (the name in the Pages project), else from the older AIRLANELOG_EMAIL_API_TOKEN', async () => {
+  for (const names of [{ AIRLANELOG_EMAIL_API_KEY: 'key-name' }, { AIRLANELOG_EMAIL_API_KEY: undefined, AIRLANELOG_EMAIL_API_TOKEN: 'token-name' }]) {
+    const h = harness()
+    try {
+      const response = await worker.fetch(post({}), { ...env, ...names })
+      assert.equal(location(response), '/contact/sent', JSON.stringify(Object.keys(names)))
+      const send = h.calls.find((c) => /email\/sending\/send/.test(c.url))
+      assert.ok(send, 'the email is sent')
+      const expected = names.AIRLANELOG_EMAIL_API_KEY ?? names.AIRLANELOG_EMAIL_API_TOKEN
+      assert.equal(new Headers(send.init.headers).get('authorization'), `Bearer ${expected}`)
+    } finally { h.restore() }
+  }
 })
 
 test('nothing is logged, and no reply carries message, address or token', async () => {
