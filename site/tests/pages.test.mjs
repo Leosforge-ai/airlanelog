@@ -256,8 +256,8 @@ test('the contact page offers only the email address without a Turnstile site ke
 
 test('with a site key the contact page has the labelled fields, the honeypot and the privacy link', async () => {
   const source = text(join(SITE, 'src', 'pages', 'Contact.tsx'))
-  for (const field of ['name', 'reply_to', 'message', 'website']) assert.match(source, new RegExp(`name="${field}"`))
-  for (const field of ['name', 'reply_to', 'message', 'website']) assert.match(source, new RegExp(`htmlFor="${field}"`), `${field} has a visible label`)
+  for (const field of ['name', 'email', 'message', 'website']) assert.match(source, new RegExp(`name="${field}"`))
+  for (const field of ['name', 'email', 'message', 'website']) assert.match(source, new RegExp(`htmlFor="${field}"`), `${field} has a visible label`)
   assert.match(source, /method="post" action="\/api\/contact"/)
   assert.match(source, /href="\/datenschutz#contact-form"/)
   assert.match(source, /required/)
