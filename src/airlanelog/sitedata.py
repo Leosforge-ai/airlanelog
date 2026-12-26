@@ -300,6 +300,14 @@ def export_site_data(root: Path, out: Path, airports_csv: Path | None = None, ai
     cur = db.execute("SELECT * FROM cells")
     names = [d[0] for d in cur.description]
     cells = [dict(zip(names, r, strict=True)) for r in cur.fetchall()]
+    if not cells:
+        left = manifest.get("missing_days", [])
+        raise SafeError(
+            f"the window of {manifest.get('start') or manifest['runs'][0]['day']} to {manifest['end']} has no cell that meets display rule A, so there is nothing to export "
+            f"({len(manifest['runs'])} day(s) in it: {', '.join(r['day'] for r in manifest['runs'])}; "
+            + (f"left out: {'; '.join(m['day'] + ' (' + m['reason'] + ')' for m in left[:3])}{' ...' if len(left) > 3 else ''}" if left else "no day left out")
+            + "). The site keeps showing the previous window; fix the days that were left out first."
+        )
     db.execute("CREATE TEMP TABLE shown AS SELECT level, origin_icao, dest_icao, doc8643_typecode, operator_icao FROM cells")
     layer = {
         "ROUTE": _shares(db, "l.origin_icao, l.dest_icao", "s.level = 'ROUTE' AND s.origin_icao = l.origin_icao AND s.dest_icao = l.dest_icao", "l.load_grain"),
@@ -374,9 +382,11 @@ def export_site_data(root: Path, out: Path, airports_csv: Path | None = None, ai
     # types and operators: only legs of shown cells, per distance band, each row has to pass the display rule itself
     dist_of = {k: distance_km(airports[k.split("-")[0]], airports[k.split("-")[1]]) for k in by_route if k.split("-")[0] in airports and k.split("-")[1] in airports}
     db.execute("CREATE TEMP TABLE dist(route_key VARCHAR, km DOUBLE)")
-    db.executemany("INSERT INTO dist VALUES (?, ?)", list(dist_of.items()))
+    if dist_of:
+        db.executemany("INSERT INTO dist VALUES (?, ?)", list(dist_of.items()))
     db.execute("CREATE TEMP TABLE reg(route_key VARCHAR, region VARCHAR)")
-    db.executemany("INSERT INTO reg VALUES (?, ?)", [(k, region_of(airports.get(k.split("-")[0]), airports.get(k.split("-")[1]))) for k in by_route])
+    if by_route:
+        db.executemany("INSERT INTO reg VALUES (?, ?)", [(k, region_of(airports.get(k.split("-")[0]), airports.get(k.split("-")[1]))) for k in by_route])
     region_counts: dict[str, dict[str, int]] = {}
     for level, col, folder, labels in (("ROUTE_TYPE", "doc8643_typecode", "types", tnames), ("ROUTE_OPERATOR", "operator_icao", "operators", onames)):
         join = f"s.origin_icao = l.origin_icao AND s.dest_icao = l.dest_icao AND s.{col} = l.{col}"

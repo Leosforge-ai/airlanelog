@@ -18,7 +18,7 @@ from pathlib import Path
 
 import duckdb
 
-from . import disclosure
+from . import disclosure, seedmethod
 from .errors import SafeError
 from .releasefiles import FORBIDDEN_KEY
 from .releasefiles import sha256_file as _sha256
@@ -62,7 +62,8 @@ def method(root: Path, release: dict) -> dict:
     if missing:
         raise SafeError(f"the audit bundle of run {release['run_id'][:8]} does not list the seeds {', '.join(missing)}")
     return {
-        "seeds": {s: digests[s] for s in r["method_seeds"]},
+        # what the seeds meant, not their bytes: a changed explanation text or comment is not a change of method (airlanelog.seedmethod)
+        "seeds": seedmethod.method_digests_of(bundle["inputs"], list(r["method_seeds"])),
         "inputs": {k: bundle["inputs"].get(k) for k in r["method_inputs"]},
         "code": bundle["code"]["airlanelog"],
     }

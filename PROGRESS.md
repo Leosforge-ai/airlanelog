@@ -478,3 +478,7 @@ Owner decision: AirLaneLog and SeaLaneLog everywhere. Redrawn logo lockups, favi
 ### Public site and theme switch (feat/public-and-theme-toggle, 2026-12-25; pull request)
 
 The owner made airlanelog.leosforge.xyz public. Deploys are now judged by `airlanelog check-public` (200 for pages and data, the headers of `_headers`, no cookie, the bytes of the build just made, data date shown; waits for the new build) and roll back when it fails; `check-access` warns if the pages.dev addresses stop asking for a sign-in. Publish steps: approve, window, site_data, site_check, purge, build, deploy, public_check, access_check (the preview step and the wall check are gone). Theme: System / Light / Dark in the header, localStorage `airlanelog-theme` only, applied before the first paint by `public/theme-init.js`, named in the privacy notice (German and English). "Private preview" texts removed; the legal pages keep the AI-drafted note.
+
+### Method digest of the seeds (fix/method-digest-text-only, 2026-12-26)
+
+`airlanelog.seedmethod`: the method digest of a seed ignores explanation keys (`reason`, `evidence`), comments and layout; the audit bundle records `seed_method_digests`; older bundles are read through `seeds/seed_digest_history.toml` (made from git by `scripts/seed_digest_history.py`). Days 18 to 24 December match again. An empty window stops the site export with a clear message.
