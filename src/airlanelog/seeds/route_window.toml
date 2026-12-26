@@ -17,8 +17,8 @@ window_days = 7
 # The comparison columns (medians and spreads) are computed from the flights that are comparable and fully observed only. They are filled in
 # only when those flights alone meet the thresholds above; the totals use every flight of the cell.
 
-# Runs of a window are never averaged together when they were built with a different method. The method of a run is the digest of these seeds,
-# its load priors file and route table (from the audit bundle) and the version of the code. Seeds that only carry texts or lists of names are not part of it.
+# Runs of a window are never averaged together when they were built with a different method. The method of a run is the method digest of these seeds (what the file
+# means: explanation texts such as `reason` and `evidence`, comments and layout do not count, airlanelog.seedmethod), its load priors file and route table (from the audit bundle) and the version of the code. Seeds that only carry texts or lists of names are not part of it.
 method_seeds = [
     "body_class.toml", "fuel_models.toml", "fuel_uncertainty.toml", "intensity.toml", "iso14083_corsia.toml", "load_sources.toml",
     "load_uncertainty.toml", "regions.toml", "route_inference.toml", "types.toml",

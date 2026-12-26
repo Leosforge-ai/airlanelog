@@ -18,7 +18,7 @@ from pathlib import Path
 
 import duckdb
 
-from . import disclosure
+from . import disclosure, seedmethod
 from .errors import SafeError
 from .releasefiles import FORBIDDEN_KEY
 from .releasefiles import sha256_file as _sha256
@@ -62,7 +62,8 @@ def method(root: Path, release: dict) -> dict:
     if missing:
         raise SafeError(f"the audit bundle of run {release['run_id'][:8]} does not list the seeds {', '.join(missing)}")
     return {
-        "seeds": {s: digests[s] for s in r["method_seeds"]},
+        # what the seeds meant, not their bytes: a changed explanation text or comment is not a change of method (airlanelog.seedmethod)
+        "seeds": seedmethod.method_digests_of(bundle["inputs"], list(r["method_seeds"])),
         "inputs": {k: bundle["inputs"].get(k) for k in r["method_inputs"]},
         "code": bundle["code"]["airlanelog"],
     }
@@ -316,7 +317,8 @@ def build(root: Path, end: date, days: int | None = None, *, allow_missing: bool
     }
     if replace_changed and (out / "manifest.json").is_file():
         have = json.loads((out / "manifest.json").read_text())
-        if [(u["day"], u["run_id"]) for u in have["runs"]] != [(u["day"], u["run_id"]) for u in manifest["runs"]]:
+        # the days changed (a late approval), or the way the method is written changed (the same days, now compared by the method digests of seedmethod.py)
+        if [(u["day"], u["run_id"]) for u in have["runs"]] != [(u["day"], u["run_id"]) for u in manifest["runs"]] or have.get("method_sha256") != manifest["method_sha256"]:
             moved = root / "gold" / MART / "_replaced" / f"end={end.isoformat()}" / f"window={days}-{have['file_sha256'][:8]}"
             moved.parent.mkdir(parents=True, exist_ok=True)
             out.rename(moved)
