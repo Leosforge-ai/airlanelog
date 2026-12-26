@@ -30,3 +30,18 @@ test('labels, note and button use the standard wording', () => {
   }
   assert.doesNotMatch(form, /reply_to|Reply address/)
 })
+
+test('the privacy notice names what the function really sends (sender, fixed subject, fields)', () => {
+  const worker = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'public', '_worker.js'), 'utf8')
+  const notice = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'pages', 'Datenschutz.tsx'), 'utf8')
+  const from = worker.match(/const FROM = '([^']+)'/)[1]
+  assert.equal(from, 'noreply@contact-form.leosforge.xyz')
+  assert.equal(notice.split(from).length - 1, 2, 'the notice names the sender once in German and once in English')
+  assert.match(worker, /const SITE = 'AirLaneLog'/)
+  assert.match(worker, /subject: `\$\{SITE\} Kontaktformular`/)
+  assert.match(notice, /den Betreff \(immer derselbe Text\)/)
+  assert.match(notice, /the subject \(always the same text\)/)
+  assert.match(notice, /Ihre E-Mail-Adresse, eine Nachricht und freiwillig einen Namen/)
+  assert.match(notice, /your email address, a message and, optionally, a name/)
+  assert.doesNotMatch(notice, /airlanelog\.leosforge\.xyz<\/code>|Antwortadresse/)
+})
