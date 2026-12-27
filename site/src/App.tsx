@@ -14,32 +14,32 @@ import Datenschutz from './pages/Datenschutz.tsx'
 import { Contact, ContactError, ContactSent } from './pages/Contact.tsx'
 import { PRODUCT_NAME, SITE_ORIGIN } from './brand.ts'
 import { DesignRoute, DesignSystem } from './design/DesignPages.tsx'
+import { PAGE_META } from './seo.ts'
 
-const TITLES: Record<string, string> = {
-  '/': 'Routes', '/types': 'Aircraft types', '/airlines': 'Airlines', '/coverage': 'Data quality and coverage', '/methodology': 'Method', '/disclosures': 'Disclosures',
-  '/sources': 'Sources and credits', '/impressum': 'Impressum', '/datenschutz': 'Datenschutzerklärung', '/contact': 'Contact', '/contact/sent': 'Message sent', '/contact/error': 'Message not sent', '/design': 'Design system', '/design/route': 'Design reference: route page', '/404': 'Not found',
-}
 
 export default function App() {
   const match = usePath()
-  const title = match.name === 'route' ? `Route ${match.param}` : match.name === 'type' ? `Aircraft type ${match.param}` : match.name === 'airline' ? `Airline ${match.param}` : TITLES[match.name]
+  const title = match.name === 'route' ? `Route ${match.param}` : match.name === 'type' ? `Aircraft type ${match.param}` : match.name === 'airline' ? `Airline ${match.param}` : PAGE_META[match.name].title
   useEffect(() => {
     document.title = `${title} · ${PRODUCT_NAME}`
     if (!window.location.hash) window.scrollTo(0, 0)
   }, [title])
   useEffect(() => {
-    // Search engines run the script: every page names its own address as canonical, and the answers of the contact form and the 404 page are kept out of the index.
-    // (The static index.html carries neither, because the host serves it for every path.)
+    // The build writes each static page with its own canonical; route, type and airline pages share one shell (app.html), so the script names
+    // the canonical of every indexable page and keeps the answers of the contact form and the 404 page out of the index.
     const head = document.head
-    let canonical = head.querySelector<HTMLLinkElement>('link[rel="canonical"]')
-    if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; head.appendChild(canonical) }
-    canonical.href = `${SITE_ORIGIN}${window.location.pathname.replace(/\/+$/, '') || '/'}`
+    const noindex = match.name !== 'route' && match.name !== 'type' && match.name !== 'airline' && PAGE_META[match.name].noindex
     head.querySelector('meta[name="robots"]')?.remove()
-    if (match.name === '/404' || match.name === '/contact/sent' || match.name === '/contact/error') {
+    let canonical = head.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    if (noindex) {
+      canonical?.remove()
       const robots = document.createElement('meta')
       robots.name = 'robots'
       robots.content = 'noindex'
       head.appendChild(robots)
+    } else {
+      if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; head.appendChild(canonical) }
+      canonical.href = `${SITE_ORIGIN}${window.location.pathname.replace(/\/+$/, '') || '/'}`
     }
   }, [match.name, match.name === 'route' || match.name === 'type' || match.name === 'airline' ? match.param : ''])
   useEffect(() => {

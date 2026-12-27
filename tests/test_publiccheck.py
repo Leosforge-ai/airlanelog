@@ -259,3 +259,40 @@ def test_the_beacon_on_a_data_file_is_a_difference_too(dist):
     (dist / "data" / "meta.json").write_text('{"meta":1}')
     data = Response(200, {k: [v] for k, v in HEADERS.items()}, b'{"meta":1}' + BEACON.encode())
     assert "/data/meta.json: not the file just built (an older deployment or a cache is answering)" in run(dist, Site(dist, override={**pages(dist, inject()), "/data/meta.json": data}), wait=0)["problems"]
+
+class PagesSite(Site):
+    """Serves like Cloudflare Pages with the seo-pages build: a page's own .html file, app.html for /route/*, and 404.html with 404 for the rest."""
+
+    def __init__(self, dist, *, unknown_status=404, **kw):
+        super().__init__(dist, **kw)
+        self.unknown_status = unknown_status
+
+    def __call__(self, url):
+        path = "/" + url.split("://", 1)[1].split("/", 1)[1]
+        rel = path.lstrip("/")
+        for candidate in (rel or "index.html", f"{rel}.html"):
+            if rel and (self.dist / candidate).is_file() or not rel:
+                return Response(200, {k: [v] for k, v in self.headers.items()}, (self.dist / candidate).read_bytes())
+        if path.startswith("/route/"):
+            return Response(200, {k: [v] for k, v in self.headers.items()}, (self.dist / "app.html").read_bytes())
+        return Response(self.unknown_status, {k: [v] for k, v in self.headers.items()}, (self.dist / "404.html").read_bytes())
+
+
+@pytest.fixture
+def seo_dist(dist):
+    for name in ("impressum", "datenschutz", "contact"):
+        (dist / f"{name}.html").write_text(f'<html><title>{name}</title><script src="/assets/index-AbC123.js"></script></html>')
+    (dist / "app.html").write_text('<html><title>shell</title><script src="/assets/index-AbC123.js"></script></html>')
+    (dist / "404.html").write_text('<html><meta name="robots" content="noindex"><script src="/assets/index-AbC123.js"></script></html>')
+    return dist
+
+
+def test_a_build_with_page_files_is_compared_page_by_page_and_unknown_paths_must_answer_404(seo_dist):
+    assert run(seo_dist, PagesSite(seo_dist))["problems"] == []
+    # the host still serving index.html for every page (an old deployment) is caught
+    stale = run(seo_dist, Site(seo_dist), wait=0)
+    assert any(p.startswith("/impressum: not the file just built") for p in stale["problems"])
+    assert any(p.startswith("/route/EDDF-EGLL: not the file just built") for p in stale["problems"])
+    # unknown paths answered with 200 (404.html missing on the host, or a catch-all rewrite) are a problem
+    soft = run(seo_dist, PagesSite(seo_dist, unknown_status=200), wait=0)
+    assert any("expected 404" in p for p in soft["problems"])

@@ -482,3 +482,7 @@ The owner made airlanelog.leosforge.xyz public. Deploys are now judged by `airla
 ### Method digest of the seeds (fix/method-digest-text-only, 2026-12-26)
 
 `airlanelog.seedmethod`: the method digest of a seed ignores explanation keys (`reason`, `evidence`), comments and layout; the audit bundle records `seed_method_digests`; older bundles are read through `seeds/seed_digest_history.toml` (made from git by `scripts/seed_digest_history.py`). Days 18 to 24 December match again. An empty window stops the site export with a clear message.
+
+### Search and sharing (seo/visibility-quick-wins, 2026-12-27; pull request)
+
+Build step `seo-pages` (site/seo-build.ts, titles and descriptions in site/src/seo.ts): one HTML file per static page with its own title, description, canonical, og:url and Twitter tags; `app.html` is the shell for `/route/*`, `/type/*` and `/airline/*` (public/_redirects rewrites only those); the contact answers and `404.html` are noindex without canonical. The catch-all `/* /index.html 200` is gone, so unknown paths and missing data files answer 404. `sitemap.xml` is written by the build: the 10 static pages plus every route, type and airline with a data file. The start page carries JSON-LD: WebSite, Dataset (ODbL-1.0, coverage dates and regions from the data) and Leosforge as publisher; no personal data. The footer links to www.leosforge.xyz. `airlanelog check-public` compares each page with its own file and expects 404 for an unknown path. Tests: site/tests/seo.test.mjs, tests/test_publiccheck.py.
