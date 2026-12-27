@@ -158,6 +158,8 @@ def main(argv=None) -> int:
 
             result = publiccheck.check_public(args.dist, host=args.host or publiccheck.PUBLIC_HOST, headers_file=args.dist / "_headers", wait=args.wait)
             print(json.dumps(result, indent=1, sort_keys=True))
+            for w in result.get("warnings", []):
+                print(f"WARNING {w}", file=sys.stderr)
             if not result["ok"]:
                 print("airlanelog check-public: the public site is NOT as built; roll back (see README)", file=sys.stderr)
             return 0 if result["ok"] else 1

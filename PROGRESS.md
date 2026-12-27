@@ -486,3 +486,7 @@ The owner made airlanelog.leosforge.xyz public. Deploys are now judged by `airla
 ### Search and sharing (seo/visibility-quick-wins, 2026-12-27; pull request)
 
 Build step `seo-pages` (site/seo-build.ts, titles and descriptions in site/src/seo.ts): one HTML file per static page with its own title, description, canonical, og:url and Twitter tags; `app.html` is the shell for `/route/*`, `/type/*` and `/airline/*` (public/_redirects rewrites only those); the contact answers and `404.html` are noindex without canonical. The catch-all `/* /index.html 200` is gone, so unknown paths and missing data files answer 404. `sitemap.xml` is written by the build: the 10 static pages plus every route, type and airline with a data file. The start page carries JSON-LD: WebSite, Dataset (no licence named; coverage dates and regions from the data) and Leosforge as publisher; no personal data. The footer links to www.leosforge.xyz. `airlanelog check-public` compares each page with its own file and expects 404 for an unknown path. Tests: site/tests/seo.test.mjs, tests/test_publiccheck.py.
+
+### Kept build, stale headers, rollback guard (fix/kept-build-and-stale-headers, 2026-12-27; pull request)
+
+After the 25 December publish: the kept build is written automatically after a passed public check to `<data dir>/deploy/last-good`; old headers on unchanged static files (edge cache) are a warning, found with a cache-busting query string and retried, never a rollback; the rollback refuses a kept build older than the production it would replace and names the dashboard target.

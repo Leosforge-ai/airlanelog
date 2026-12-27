@@ -48,6 +48,8 @@ class Site:
     def __call__(self, url):
         path = url.split("://", 1)[1].split("/", 1)[1]
         path = "/" + path
+        self.urls = getattr(self, "urls", []) + [url]
+        path = path.split("?")[0]  # a query string changes nothing for a static host
         if path in self.override:
             return self.override[path]
         self.calls += 1
@@ -268,7 +270,7 @@ class PagesSite(Site):
         self.unknown_status = unknown_status
 
     def __call__(self, url):
-        path = "/" + url.split("://", 1)[1].split("/", 1)[1]
+        path = "/" + url.split("://", 1)[1].split("/", 1)[1].split("?")[0]
         rel = path.lstrip("/")
         for candidate in (rel or "index.html", f"{rel}.html"):
             if rel and (self.dist / candidate).is_file() or not rel:
@@ -296,3 +298,73 @@ def test_a_build_with_page_files_is_compared_page_by_page_and_unknown_paths_must
     # unknown paths answered with 200 (404.html missing on the host, or a catch-all rewrite) are a problem
     soft = run(seo_dist, PagesSite(seo_dist, unknown_status=200), wait=0)
     assert any("expected 404" in p for p in soft["problems"])
+
+
+# --- edge-cache staleness on unchanged static files (25 December: new _headers, three unchanged files still carried the old headers from Cloudflare's cache) ---
+
+OLD = {"content-security-policy": "default-src 'self'; script-src 'self'", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "permissions-policy": "camera=(), microphone=()"}
+
+
+class StaleEdge(Site):
+    """The new build is served, but the plain address of some static files answers from the cache with old headers (``stale_polls`` times, or for ever);
+    an address with a query string nobody asked for before gets the right headers, as on Cloudflare."""
+
+    def __init__(self, dist, stale_paths=("/favicon.svg", "/social-preview.png", "/theme-init.js"), stale_polls=10**9, fresh_also_stale=(), **kw):
+        super().__init__(dist, **kw)
+        self.stale_paths, self.stale_polls, self.fresh_also_stale, self.plain = set(stale_paths), stale_polls, set(fresh_also_stale), {}
+
+    def __call__(self, url):
+        r = super().__call__(url)
+        path = "/" + url.split("://", 1)[1].split("/", 1)[1].split("?")[0]
+        fresh = "?" in url
+        if path in self.override:
+            return r
+        if path in self.fresh_also_stale:
+            return Response(r.status, {k: [v] for k, v in OLD.items()}, r.body)
+        if path in self.stale_paths and not fresh:
+            self.plain[path] = self.plain.get(path, 0) + 1
+            if self.plain[path] <= self.stale_polls:
+                return Response(r.status, {k: [v] for k, v in OLD.items()}, r.body)
+        return r
+
+
+def test_old_headers_on_unchanged_files_from_the_edge_cache_are_a_warning_and_never_a_failure(dist):
+    site = StaleEdge(dist)
+    result = run(dist, site, wait=15, interval=5)
+    assert result["ok"] and result["problems"] == [], result["problems"]
+    assert len(result["warnings"]) == 3 and all("served from the edge cache with old headers" in w and "a fresh request gets the right ones" in w for w in result["warnings"])
+    assert {w.split(":")[0] for w in result["warnings"]} == {"/favicon.svg", "/social-preview.png", "/theme-init.js"}
+    assert result["waited"] >= 15, "it waited for the cache to clear before giving up"
+    fresh = [u for u in site.urls if "?airlanelog-check=" in u]
+    assert fresh and all(u.startswith("https://airlanelog.leosforge.xyz/") for u in fresh), "a cache-busting query string is used to look"
+    assert len(set(fresh)) == len(fresh), "a new query string every time, so no cache can answer"
+
+
+def test_old_headers_that_clear_while_waiting_end_without_a_warning(dist):
+    result = run(dist, StaleEdge(dist, stale_polls=2), wait=60, interval=5)
+    assert result["ok"] and result["warnings"] == [] and result["problems"] == [] and 0 < result["waited"] < 60
+
+
+def test_wrong_headers_that_a_fresh_request_also_gets_are_a_real_failure(dist):
+    result = run(dist, StaleEdge(dist, fresh_also_stale=("/favicon.svg",)), wait=0)
+    assert not result["ok"] and "/favicon.svg: header content-security-policy differs from site/public/_headers" in result["problems"]
+    assert not any("/favicon.svg" in w for w in result["warnings"]), "this one is not cache staleness"
+    assert any("/social-preview.png" in w for w in result["warnings"]), "the others stay warnings"
+
+
+def test_stale_headers_do_not_hide_a_stale_body_a_cookie_or_a_missing_page(dist):
+    cookie = Response(200, {**{k: [v] for k, v in OLD.items()}, "set-cookie": ["a=b"]}, (dist / "favicon.svg").read_bytes())
+    assert "/favicon.svg: sets a cookie" in run(dist, StaleEdge(dist, override={"/favicon.svg": cookie}), wait=0)["problems"]
+    body = Response(200, {k: [v] for k, v in OLD.items()}, b"<svg>an older file</svg>")
+    result = run(dist, StaleEdge(dist, override={"/favicon.svg": body}), wait=0)
+    assert not result["ok"] and "/favicon.svg: not the file just built (an older deployment or a cache is answering)" in result["problems"]
+    gone = Response(404, {}, b"")
+    assert "/theme-init.js: HTTP 404, expected 200" in run(dist, StaleEdge(dist, override={"/theme-init.js": gone}), wait=0)["problems"]
+
+
+def test_the_command_line_exits_0_with_a_warning_for_stale_headers(dist, monkeypatch, capsys):
+    monkeypatch.setattr(publiccheck, "fetch", StaleEdge(dist))
+    monkeypatch.setattr(publiccheck.time, "sleep", lambda s: None)
+    assert cli.main(["check-public", "--dist", str(dist), "--wait", "0"]) == 0
+    captured = capsys.readouterr()
+    assert "WARNING /favicon.svg: served from the edge cache with old headers" in captured.err and '"ok": true' in captured.out

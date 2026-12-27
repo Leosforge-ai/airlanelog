@@ -455,12 +455,27 @@ def publish(root: Path, days: list[date], approval_ref: str, steps: Steps, *, de
     done[-1]["data"] = result.get("data")
     if result.get("notes"):
         done[-1]["notes"] = result["notes"]
+    if result.get("warnings"):
+        # a difference that is only the edge cache serving old headers on an unchanged file is a warning: it never rolls back (the site is right, the cache will clear)
+        done[-1]["warning"] = "; ".join(result["warnings"][:4])
+        _log(root, {"step": "public_check", "status": "warning", "text": done[-1]["warning"]})
+    # The deploy passed: this build is now the one a rollback goes back to. Not a step that can stop the publish (the site is live and right), but a failure is loud.
+    kept = True
+    try:
+        steps.keep_good(production)
+    except Exception as error:  # noqa: BLE001 - a failure to keep the build must not undo a deploy that passed
+        kept = False
+        text = str(error) if isinstance(error, SafeError) else f"{type(error).__name__}: {str(error)[:120]}"
+        done.append({"step": "keep_good", "status": "failed", "warning": f"the kept build was NOT updated ({text}): the next rollback would go to an older build or none"})
+        _log(root, {"step": "keep_good", "status": "failed", "text": text})
+    else:
+        done.append({"step": "keep_good", "status": "ok"})
+        _log(root, {"step": "keep_good", "status": "ok"})
     warnings = step("access_check", steps.access_check, production)
     if warnings:
         done[-1]["warning"] = "; ".join(warnings[:3])
         _log(root, {"step": "access_check", "status": "warning", "text": done[-1]["warning"]})
-    steps.keep_good(production)
-    return {"end": end.isoformat(), "steps": done, "deployed": True, "deployment": production.get("deployment"), "data": result.get("data"), "access_warnings": warnings}
+    return {"end": end.isoformat(), "steps": done, "deployed": True, "deployment": production.get("deployment"), "data": result.get("data"), "access_warnings": warnings, "check_warnings": result.get("warnings", []), "kept_build_updated": kept}
 
 
 class PublishStopped(SafeError):
@@ -508,11 +523,13 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
     def deploy() -> dict:
         # wrangler itself, not scripts/site_deploy.sh: the script runs check-public under `set -e`, so a failing check would end this step with an error and
         # publish would stop before its public_check step, the one that rolls back. Here the checks are the next steps, and a failure there rolls back (review).
+        before = [r["hash"] for r in listing() or [] if r["branch"] == "main"]  # the production this deploy replaces, for the report and for the rollback guard
         code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deploy", "site/dist", "--project-name", "airlanelog", "--branch", "main"])
         deployed = re.search(r"https://([a-f0-9]{8})\.airlanelog\.pages\.dev", text)
         if code or "Deployment complete" not in text:
             raise SafeError("the deployment did not complete: " + (text.strip().splitlines() or ["no output"])[-1][:200])
-        return {"deployment": deployed.group(1) if deployed else None, "branch": "main", "hosts": [f"{deployed.group(1)}.airlanelog.pages.dev"] if deployed else []}
+        return {"deployment": deployed.group(1) if deployed else None, "branch": "main", "previous": before[0] if before else None,
+                "hosts": [f"{deployed.group(1)}.airlanelog.pages.dev"] if deployed else []}
 
     def public_check(deployment: dict) -> dict:
         return publiccheck.check_public(repo / "site" / "dist", headers_file=repo / "site" / "public" / "_headers")
@@ -520,22 +537,40 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
     def access_check(deployment: dict) -> list[str]:
         return publiccheck.check_access([*publiccheck.ACCESS_HOSTS, *deployment.get("hosts", [])])
 
-    last_good = repo / "site" / "dist-last-good"
+    # The kept build lives with the data (not in a checkout, so any checkout or worktree finds the same one): <data dir>/deploy/last-good/ and last-good.json.
+    kept_dir, kept_file = Path(root) / "deploy" / "last-good", Path(root) / "deploy" / "last-good.json"
+
+    def kept_hash() -> str | None:
+        try:
+            return str(json.loads(kept_file.read_text())["deployment"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
 
     def keep_good(production: dict | None = None) -> None:
-        """The build that just passed the public check becomes the one a rollback redeploys; its deployment hash is kept beside it, so that a
-        rollback can never delete the deployment of the build it goes back to."""
+        """The build that just passed the public check becomes the one a rollback redeploys, with the hash of its deployment (so that a rollback can never
+        delete it and can tell whether it is older than the live one). Replaces whatever was there, a directory, a link or a file."""
         import shutil
 
-        tmp = last_good.with_name("dist-last-good.tmp")
-        shutil.rmtree(tmp, ignore_errors=True)
-        shutil.copytree(repo / "site" / "dist", tmp)
-        shutil.rmtree(last_good, ignore_errors=True)
-        tmp.rename(last_good)
-        marker = Path(str(last_good) + ".deployment")
-        marker.unlink(missing_ok=True)
-        if production and production.get("deployment"):
-            marker.write_text(str(production["deployment"]) + "\n")
+        if not production or not production.get("deployment"):
+            raise SafeError("the deployment id is unknown, so the build cannot be kept with it")
+        source = repo / "site" / "dist"
+        if not (source / "index.html").is_file():
+            raise SafeError("site/dist has no index.html to keep")
+        kept_dir.parent.mkdir(parents=True, exist_ok=True)
+        tmp = kept_dir.with_name("last-good.tmp")
+        if tmp.is_symlink() or tmp.is_file():
+            tmp.unlink()
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
+        shutil.copytree(source, tmp)
+        if kept_dir.is_symlink() or kept_dir.is_file():
+            kept_dir.unlink()
+        else:
+            shutil.rmtree(kept_dir, ignore_errors=True)
+        tmp.rename(kept_dir)
+        marker = kept_file.with_name("last-good.json.tmp")
+        marker.write_text(json.dumps({"deployment": str(production["deployment"]), "kept_at": datetime.now(UTC).isoformat(timespec="seconds"), "previous": production.get("previous")}, sort_keys=True) + "\n")
+        marker.replace(kept_file)
 
     def listing() -> list[dict] | None:
         """The deployments of the project, newest first as wrangler prints them: id, environment, branch and the 8-character hash of the address. None when it cannot be read."""
@@ -564,23 +599,36 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
     def rollback(deployment: dict) -> str:
         """A deployment failed the public check. Wrangler has no rollback command, Cloudflare refuses to delete the live production deployment, and
         ``--force`` (needed because wrangler's confirmation prompt answers "no" by itself without a terminal) switches that refusal off, so these checks stand
-        in for it. Nothing is deleted unless all of them hold, and anything unclear means nothing is deleted:
-        - the failed deployment is in the deployment list, on its own branch, and is not the kept build's deployment;
-        - on main, the last good build (site/dist-last-good) is first deployed again, and the deployment is deleted only when the list shows that new
-          deployment as the newest on main and the failed one older than it. Without a kept build nothing is deleted: the failed one may be the live one."""
+        in for it. Nothing is redeployed or deleted unless all of them hold, and anything unclear means nothing is:
+        - the failed deployment is in the deployment list on main, with the production deployment it replaced listed below it;
+        - the kept build (kept with the data, with its deployment hash) is that previous production deployment or a newer one: a kept build that is OLDER
+          than the production it would replace is never redeployed (it would bring back an older site, for example without a feature released since);
+          the message then names the previous deployment to roll back to in the dashboard;
+        - the failed deployment is not the kept build's deployment;
+        - after the kept build is deployed again, the list shows it as the newest on main with the failed one older, and only then the failed one is deleted."""
         failed, branch = deployment.get("deployment"), "main"
         if not failed:
             return "no deployment id to roll back; check the Pages dashboard now"
-        kept = Path(str(last_good) + ".deployment").read_text().strip() if Path(str(last_good) + ".deployment").is_file() else None
+        kept = kept_hash()
         if failed == kept:
             return f"{failed} is the deployment of the kept good build and was not touched: check the Pages dashboard now"
-        if not last_good.is_dir():
+        if not (kept_dir / "index.html").is_file():
             return f"no kept build to go back to: roll back deployment {failed} in the Cloudflare Pages dashboard NOW"
-        code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deploy", str(last_good), "--project-name", "airlanelog", "--branch", branch])
+        rows = listing()
+        order = [r["hash"] for r in rows or [] if r["branch"] == branch]
+        if failed not in order or order.index(failed) + 1 >= len(order):
+            return f"the deployment list does not show {failed} with an earlier production deployment under it, so nothing was redeployed or deleted: roll back in the Cloudflare Pages dashboard NOW"
+        previous = order[order.index(failed) + 1]
+        if kept is None or kept not in order or order.index(kept) > order.index(previous):
+            return (
+                f"the kept build ({kept or 'unknown'}) is older than the production deployment this one replaced ({previous}), or cannot be placed in the list: it was NOT "
+                f"redeployed and nothing was deleted. Roll back to {previous} in the Cloudflare Pages dashboard (Deployments, {previous}, Rollback to this deployment) NOW"
+            )
+        code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deploy", str(kept_dir), "--project-name", "airlanelog", "--branch", branch])
         back = re.search(r"https://([a-f0-9]{8})\.airlanelog\.pages\.dev", text)
         if code or not back:
             return f"redeploying the last good build to {branch} failed: roll back in the Cloudflare Pages dashboard NOW"
-        note = f"the last good build is active again on {branch} as {back[1]}"
+        note = f"the last good build ({kept}) is active again on {branch} as {back[1]}"
         rows = listing()
         on_branch = [r for r in rows or [] if r["branch"] == branch]
         if not on_branch or on_branch[0]["hash"] != back[1] or back[1] == failed or failed not in [r["hash"] for r in on_branch[1:]]:

@@ -12,6 +12,7 @@ Access. If one does not, that is a warning for the operator, never a rollback, b
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import re
 import time
@@ -106,9 +107,31 @@ def strip_cloudflare_injection(body: bytes) -> tuple[bytes, bool]:
 _BEACON_HOST = b"cloudflareinsights.com"
 
 
-def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], Response], notes: set[str] | None = None) -> list[str]:
-    """Every problem found in one pass over the site. ``notes`` collects things worth knowing that are not problems."""
+def _header_issues(r: Response, expected: dict[str, str]) -> list[str]:
+    out = []
+    for name, want in expected.items():
+        got = r.headers.get(name)
+        if not got:
+            out.append(f"header {name} is missing")
+        elif got[0].strip() != want:
+            out.append(f"header {name} differs from site/public/_headers")
+    return out
+
+
+_cache_buster = itertools.count(int(time.time()))
+
+
+def _fresh_url(url: str) -> str:
+    """The same address with a query string nobody has asked for before, so that the edge cache cannot answer with an old copy (static files ignore the query)."""
+    return f"{url}{'&' if '?' in url else '?'}airlanelog-check={next(_cache_buster)}"
+
+
+def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], Response], notes: set[str] | None = None, warnings: list[str] | None = None) -> list[str]:
+    """Every problem found in one pass over the site. ``notes`` collects things worth knowing that are not problems; ``warnings`` the files that only the edge
+    cache gets wrong: the right body, no cookie, and wrong headers on the plain address but the right ones on a fresh address (after a change of
+    site/public/_headers a file that did not change keeps the headers of its cached copy for a while)."""
     problems: list[str] = []
+    warnings = warnings if warnings is not None else []
     notes = notes if notes is not None else set()
     built_index = (dist / "index.html").read_bytes()
 
@@ -161,12 +184,15 @@ def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], 
             problems.append(f"{path}: not the file just built (an older deployment or a cache is answering)")
         if "set-cookie" in r.headers:
             problems.append(f"{path}: sets a cookie")
-        for name, want in expected.items():
-            got = r.headers.get(name)
-            if not got:
-                problems.append(f"{path}: header {name} is missing")
-            elif got[0].strip() != want:
-                problems.append(f"{path}: header {name} differs from site/public/_headers")
+        issues = _header_issues(r, expected)
+        if not issues:
+            continue
+        clean = _sha(body) == _sha(built) and "set-cookie" not in r.headers
+        fresh = get(_fresh_url(f"https://{host}{path}")) if clean else None
+        if fresh is not None and fresh.status == 200 and not _header_issues(fresh, expected) and "set-cookie" not in fresh.headers:
+            warnings.append(f"{path}: served from the edge cache with old headers ({'; '.join(issues)}); a fresh request gets the right ones, so only the cache is behind")
+        else:
+            problems += [f"{path}: {i}" for i in issues]
     return problems
 
 
@@ -180,17 +206,20 @@ def check_public(
     dist: Path, *, host: str = PUBLIC_HOST, headers_file: Path | None = None, get: Callable[[str], Response] | None = None, wait: float = 90.0, interval: float = 5.0,
     sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic,
 ) -> dict:
-    """Fetch the public site and compare it with the build. Repeats for up to ``wait`` seconds while the answer is not yet the new build; any other problem
-    is final at once. Returns ``{"ok", "problems", "data", "host", "waited"}``."""
+    """Fetch the public site and compare it with the build. Repeats for up to ``wait`` seconds while the answer is not yet the new build, or while only the
+    edge cache serves old headers on an unchanged file; any other problem is final at once. A stale-header-only difference ends as ``ok`` with a warning, never as a
+    failure (and so never as a rollback). Returns ``{"ok", "problems", "warnings", "data", "host", "waited", "notes"}``."""
     dist, get = Path(dist), get or fetch
     expected = expected_headers(headers_file or dist / "_headers")
     start = clock()
     while True:
         notes: set[str] = set()
-        problems = _once(host, dist, expected, get, notes)
-        waiting = problems and all("not the file just built" in p for p in problems)
-        if not problems or not waiting or clock() - start >= wait:
-            return {"ok": not problems, "problems": problems, "host": host, "data": data_date(dist), "waited": round(clock() - start, 1), "notes": sorted(notes)}
+        warnings: list[str] = []
+        problems = _once(host, dist, expected, get, notes, warnings)
+        # wait while the new build has not arrived, or while only the edge cache is behind (it may clear); any other problem is final at once
+        waiting = (problems and all("not the file just built" in p for p in problems)) or (not problems and warnings)
+        if not waiting or clock() - start >= wait:
+            return {"ok": not problems, "problems": problems, "warnings": warnings, "host": host, "data": data_date(dist), "waited": round(clock() - start, 1), "notes": sorted(notes)}
         sleep(interval)
 
 

@@ -211,7 +211,7 @@ def test_publish_runs_the_steps_in_order_with_one_reference_for_all_days(prepare
     steps = _fake_steps(calls)
     steps.approve = lambda r, d, ref: (calls.append(f"approve {d} {ref}"), release_dir(r, d, "approved"))
     result = daily.publish(prepared, [DAY], "TICKET-9", steps)
-    assert calls == [f"approve {DAY} TICKET-9", "window", "site_data", "site_check", "purge", "build", "deploy", "public_check", "access_check", "keep_good"]
+    assert calls == [f"approve {DAY} TICKET-9", "window", "site_data", "site_check", "purge", "build", "deploy", "public_check", "keep_good", "access_check"]
     assert result["deployed"] is True and result["end"] == DAY.isoformat() and result["steps"][0]["step"] == f"approve {DAY}"
     log = [json.loads(line) for line in (prepared / "daily" / "publish_log.jsonl").read_text().splitlines()]
     assert [e["status"] for e in log if e["step"] == "purge"] == ["start", "ok"]
@@ -252,11 +252,51 @@ def test_a_private_address_that_is_no_longer_behind_access_is_a_warning_not_a_ro
     steps = _fake_steps(calls, access=["airlanelog.pages.dev/ no longer asks for a sign-in (HTTP 200); it was meant to stay behind Cloudflare Access"])
     steps.approve = lambda r, d, ref: (calls.append("approve"), release_dir(r, d, "approved"))
     result = daily.publish(prepared, [DAY], "T", steps)
-    assert result["deployed"] is True and result["access_warnings"] and "rollback" not in " ".join(calls) and calls[-1] == "keep_good"
+    assert result["deployed"] is True and result["access_warnings"] and "rollback" not in " ".join(calls) and calls[-2:] == ["keep_good", "access_check"]
     assert "no longer asks for a sign-in" in result["steps"][-1]["warning"]
     log = [json.loads(line) for line in (prepared / "daily" / "publish_log.jsonl").read_text().splitlines()]
     assert [e["status"] for e in log if e["step"] == "access_check"][-1] == "warning"
     assert result["data"]["end"] == "2026-12-23" and result["data"]["updated_at"], "the report says which data date went live"
+
+
+def test_a_stale_header_warning_of_the_public_check_never_rolls_back_and_the_build_is_kept(prepared):
+    calls: list = []
+    warn = ["/favicon.svg: served from the edge cache with old headers (header referrer-policy differs from site/public/_headers); a fresh request gets the right ones, so only the cache is behind"]
+    steps = _fake_steps(calls, public={"ok": True, "problems": [], "warnings": warn, "data": {"start": "2026-12-19", "end": "2026-12-25", "updated_at": "x"}})
+    steps.approve = lambda r, d, ref: (calls.append("approve"), release_dir(r, d, "approved"))
+    result = daily.publish(prepared, [DAY], "T", steps)
+    assert result["deployed"] is True and result["check_warnings"] == warn and result["kept_build_updated"] is True
+    assert "rollback" not in " ".join(calls) and calls[-3:] == ["public_check", "keep_good", "access_check"]
+    public = next(x for x in result["steps"] if x["step"] == "public_check")
+    assert "edge cache" in public["warning"]
+    log = [json.loads(line) for line in (prepared / "daily" / "publish_log.jsonl").read_text().splitlines()]
+    assert [e["status"] for e in log if e["step"] == "public_check"][-2:] == ["warning", "ok"] or any(e["step"] == "public_check" and e["status"] == "warning" for e in log)
+
+
+def test_a_failure_to_keep_the_build_is_loud_but_does_not_undo_a_deploy_that_passed(prepared):
+    calls: list = []
+    steps = _fake_steps(calls)
+    steps.approve = lambda r, d, ref: (calls.append("approve"), release_dir(r, d, "approved"))
+
+    def broken(production=None):
+        raise SafeError("no space left")
+
+    steps.keep_good = broken
+    result = daily.publish(prepared, [DAY], "T", steps)
+    assert result["deployed"] is True and result["kept_build_updated"] is False and "rollback" not in " ".join(calls) and calls[-1] == "access_check"
+    kept = next(x for x in result["steps"] if x["step"] == "keep_good")
+    assert kept["status"] == "failed" and "the kept build was NOT updated (no space left)" in kept["warning"]
+    log = [json.loads(line) for line in (prepared / "daily" / "publish_log.jsonl").read_text().splitlines()]
+    assert any(e["step"] == "keep_good" and e["status"] == "failed" for e in log)
+
+
+def test_a_real_failure_of_the_public_check_still_rolls_back_and_keeps_nothing(prepared):
+    calls: list = []
+    steps = _fake_steps(calls, public={"ok": False, "problems": ["/favicon.svg: header referrer-policy differs from site/public/_headers"], "warnings": [], "data": None})
+    steps.approve = lambda r, d, ref: (calls.append("approve"), release_dir(r, d, "approved"))
+    with pytest.raises(SafeError, match="public_check"):
+        daily.publish(prepared, [DAY], "T", steps)
+    assert calls[-1] == "rollback abc12345" and "keep_good" not in calls
 
 
 def test_publish_without_deploy_stops_after_the_purge(prepared):
@@ -431,12 +471,13 @@ def test_the_command_line_exits_with_the_distinct_codes(tmp_path, capsys, monkey
 
 
 class Wrangler:
-    """A stand-in for wrangler and Cloudflare that answers like the real ones (seen in review): the deployment list is a table, delete without a terminal answers
-    "no" by itself and exits 0, and a real deletion prints "Successfully deleted deployment <id>". Every command is recorded."""
+    """A stand-in for wrangler and Cloudflare that answers like the real ones (seen in review): the deployment list is a table, newest first, delete without a
+    terminal answers "no" by itself and exits 0, and a real deletion prints "Successfully deleted deployment <id>". The failed deployment is the newest on main,
+    ``cafe0001`` is the production it replaced and ``0ddba115`` one before. A deploy adds a new deployment on top. Every command is recorded."""
 
-    def __init__(self, listing=None, delete_says=None, still_listed=False, list_code=0, deploy_code=0):
-        self.commands, self.still_listed, self.list_code, self.deploy_code = [], still_listed, list_code, deploy_code
-        self.rows = listing if listing is not None else [("0a1b2c3d", "Production", "main"), ("deadbeef", "Production", "main"), ("cafe0001", "Production", "main")]
+    def __init__(self, rows=None, delete_says=None, still_listed=False, list_code=0, deploy_code=0, deploy_hash="0a1b2c3d", racing=None):
+        self.commands, self.still_listed, self.list_code, self.deploy_code, self.deploy_hash, self.racing = [], still_listed, list_code, deploy_code, deploy_hash, racing
+        self.rows = rows if rows is not None else [("deadbeef", "Production", "main"), ("cafe0001", "Production", "main"), ("0ddba115", "Production", "main")]
         self.delete_says = delete_says
 
     def table(self):
@@ -449,7 +490,11 @@ class Wrangler:
         self.commands.append(cmd)
         kind = cmd[4] if cmd[3] == "pages" and cmd[4] == "deploy" else cmd[5]
         if kind == "deploy":
-            out = "✨ Deployment complete! Take a peek over at https://0a1b2c3d.airlanelog.pages.dev"
+            if self.deploy_code == 0:
+                self.rows.insert(0, (self.deploy_hash, "Production", "main"))
+                if self.racing:
+                    self.rows.insert(0, (self.racing, "Production", "main"))
+            out = f"✨ Deployment complete! Take a peek over at https://{self.deploy_hash}.airlanelog.pages.dev"
             return subprocess.CompletedProcess(cmd, self.deploy_code, out, "")
         if kind == "list":
             return subprocess.CompletedProcess(cmd, self.list_code, self.table() if self.list_code == 0 else "boom", "")
@@ -465,85 +510,129 @@ class Wrangler:
 
 @pytest.fixture
 def rollback_env(tmp_path, monkeypatch):
+    """The steps against the stand-in. The kept build lives with the data (tmp_path/lake/deploy), not in the checkout."""
     repo = tmp_path / "repo"
     (repo / "site" / "dist").mkdir(parents=True)
     (repo / "site" / "dist" / "index.html").write_text("new")
 
-    def make(wrangler, keep=True, production=None):
+    def make(wrangler, keep="cafe0001"):
         monkeypatch.setattr(daily.subprocess, "run", wrangler)
         steps = daily.real_steps(root=tmp_path / "lake", repo=repo, airports=tmp_path, desnz=tmp_path, airlines=tmp_path, routes=None, load_priors=tmp_path)
         if keep:
-            steps.keep_good(production) if production else steps.keep_good()
-        return steps, repo
+            steps.keep_good({"deployment": keep})
+        return steps, tmp_path / "lake" / "deploy"
 
     return make
 
 
-def test_the_real_rollback_goes_back_to_the_kept_build_checks_the_list_then_deletes_with_force(rollback_env):
-    wrangler = Wrangler()
-    steps, repo = rollback_env(wrangler, production={"deployment": "cafe0001"})
-    assert (repo / "site" / "dist-last-good" / "index.html").read_text() == "new" and (repo / "site" / "dist-last-good.deployment").read_text() == "cafe0001\n"
-    text = steps.rollback({"deployment": "deadbeef", "branch": "main"})
-    assert wrangler.kinds() == ["deploy", "list", "delete", "list"]
-    assert wrangler.commands[0][4:] == ["deploy", str(repo / "site" / "dist-last-good"), "--project-name", "airlanelog", "--branch", "main"]
-    assert wrangler.commands[2][-2:] == ["deadbeef", "--force"] and text == "the last good build is active again on main as 0a1b2c3d; the failed deployment deadbeef was deleted"
+FAILED = {"deployment": "deadbeef", "branch": "main"}
 
 
-def test_without_a_kept_build_nothing_is_deleted_because_the_failed_one_may_be_live(rollback_env):
+def test_the_kept_build_is_stored_with_the_data_with_its_deployment_and_replaces_anything_that_was_there(rollback_env, tmp_path):
+    steps, deploy = rollback_env(Wrangler(), keep="cafe0001")
+    assert (deploy / "last-good" / "index.html").read_text() == "new"
+    marker = json.loads((deploy / "last-good.json").read_text())
+    assert marker["deployment"] == "cafe0001" and marker["kept_at"].startswith("20") and set(marker) == {"deployment", "kept_at", "previous"}
+    (tmp_path / "repo" / "site" / "dist" / "index.html").write_text("newer")
+    steps.keep_good({"deployment": "0a1b2c3d", "previous": "cafe0001"})
+    assert (deploy / "last-good" / "index.html").read_text() == "newer" and json.loads((deploy / "last-good.json").read_text())["deployment"] == "0a1b2c3d"
+    # a link where the directory should be (a checkout that borrowed the folder), or a plain file: replaced, never an error
+    import shutil
+    shutil.rmtree(deploy / "last-good")
+    (tmp_path / "elsewhere").mkdir()
+    (deploy / "last-good").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    steps.keep_good({"deployment": "0b1b2b3b"})
+    assert (deploy / "last-good").is_dir() and not (deploy / "last-good").is_symlink() and (deploy / "last-good" / "index.html").read_text() == "newer" and not list((tmp_path / "elsewhere").iterdir())
+    shutil.rmtree(deploy / "last-good")
+    (deploy / "last-good").write_text("a file")
+    steps.keep_good({"deployment": "0c1c2c3c"})
+    assert (deploy / "last-good" / "index.html").is_file() and not (deploy / "last-good.tmp").exists()
+    with pytest.raises(SafeError, match="deployment id is unknown"):
+        steps.keep_good({"deployment": None})
+    with pytest.raises(SafeError, match="has no index.html"):
+        (tmp_path / "repo" / "site" / "dist" / "index.html").unlink()
+        steps.keep_good({"deployment": "0d1d2d3d"})
+
+
+def test_the_real_rollback_goes_back_to_the_kept_build_when_it_is_the_production_it_replaced_checks_the_list_then_deletes_with_force(rollback_env):
     wrangler = Wrangler()
-    steps, _ = rollback_env(wrangler, keep=False)
-    assert "roll back deployment deadbeef in the Cloudflare Pages dashboard NOW" in steps.rollback({"deployment": "deadbeef", "branch": "main"}) and wrangler.commands == []
+    steps, deploy = rollback_env(wrangler, keep="cafe0001")
+    text = steps.rollback(FAILED)
+    assert wrangler.kinds() == ["list", "deploy", "list", "delete", "list"]
+    assert wrangler.commands[1][4:] == ["deploy", str(deploy / "last-good"), "--project-name", "airlanelog", "--branch", "main"]
+    assert wrangler.commands[3][-2:] == ["deadbeef", "--force"]
+    assert text == "the last good build (cafe0001) is active again on main as 0a1b2c3d; the failed deployment deadbeef was deleted"
+
+
+def test_a_kept_build_that_is_older_than_the_production_it_would_replace_is_never_redeployed(rollback_env):
+    wrangler = Wrangler()
+    steps, _ = rollback_env(wrangler, keep="0ddba115")  # two releases old, as on 25 December: it predates the contact form
+    text = steps.rollback(FAILED)
+    assert wrangler.kinds() == ["list"], "only the list was read: no redeploy, no delete"
+    assert "is older than the production deployment this one replaced (cafe0001)" in text and "was NOT redeployed and nothing was deleted" in text
+    assert "Rollback to this deployment" in text and "cafe0001" in text.split("Roll back to")[1]
+
+
+@pytest.mark.parametrize("case", ["no marker", "marker names a deployment that is not listed", "the list fails", "the list is garbage", "the failed one is the oldest", "the failed one is not listed", "the failed one is on another branch"])
+def test_nothing_is_redeployed_or_deleted_when_the_kept_build_or_the_list_cannot_be_placed(rollback_env, case):
+    wrangler = Wrangler()
+    keep = "cafe0001"
+    if case == "marker names a deployment that is not listed":
+        keep = "11111111"
+    elif case == "the list fails":
+        wrangler.list_code = 1
+    elif case == "the list is garbage":
+        wrangler.table = lambda: "no table here\n│ x │ y │"
+    elif case == "the failed one is the oldest":
+        wrangler.rows = [("cafe0001", "Production", "main"), ("deadbeef", "Production", "main")]
+    elif case == "the failed one is not listed":
+        wrangler.rows = [("cafe0001", "Production", "main"), ("0ddba115", "Production", "main")]
+    elif case == "the failed one is on another branch":
+        wrangler.rows = [("cafe0001", "Production", "main"), ("deadbeef", "Preview", "wall-check"), ("0ddba115", "Production", "main")]
+    steps, deploy = rollback_env(wrangler, keep=keep)
+    if case == "no marker":
+        (deploy / "last-good.json").unlink()
+    text = steps.rollback(FAILED)
+    assert "deploy" not in wrangler.kinds() and "delete" not in wrangler.kinds(), (case, wrangler.kinds(), text)
+    assert "NOW" in text, text
+
+
+def test_without_a_kept_build_nothing_is_touched_because_the_failed_one_may_be_live(rollback_env):
+    wrangler = Wrangler()
+    steps, _ = rollback_env(wrangler, keep=None)
+    assert "roll back deployment deadbeef in the Cloudflare Pages dashboard NOW" in steps.rollback(FAILED) and wrangler.commands == []
 
 
 def test_the_kept_builds_own_deployment_is_never_touched(rollback_env):
     wrangler = Wrangler()
-    steps, _ = rollback_env(wrangler, production={"deployment": "deadbeef"})
-    assert "kept good build and was not touched" in steps.rollback({"deployment": "deadbeef", "branch": "main"}) and wrangler.commands == []
+    steps, _ = rollback_env(wrangler, keep="deadbeef")
+    assert "kept good build and was not touched" in steps.rollback(FAILED) and wrangler.commands == []
 
 
-@pytest.mark.parametrize(
-    "case",
-    ["list fails", "list is garbage", "another deployment is newest", "the failed one is newest", "the failed one is not listed", "the failed one is on another branch", "the redeploy is the failed one"],
-)
-def test_nothing_is_deleted_when_the_newest_check_fails_or_is_unclear(rollback_env, case):
-    wrangler = Wrangler()
-    if case == "list fails":
-        wrangler.list_code = 1
-    elif case == "list is garbage":
-        wrangler.table = lambda: "no table here\n│ x │ y │"
-    elif case == "another deployment is newest":
-        wrangler.rows = [("99999999", "Production", "main"), ("0a1b2c3d", "Production", "main"), ("deadbeef", "Production", "main")]
-    elif case == "the failed one is newest":
-        wrangler.rows = [("deadbeef", "Production", "main"), ("0a1b2c3d", "Production", "main")]
-    elif case == "the failed one is not listed":
-        wrangler.rows = [("0a1b2c3d", "Production", "main"), ("cafe0001", "Production", "main")]
-    elif case == "the failed one is on another branch":
-        wrangler.rows = [("0a1b2c3d", "Production", "main"), ("deadbeef", "Preview", "wall-check")]
+@pytest.mark.parametrize("case", ["another deployment is newest after the redeploy", "the redeploy is the failed one"])
+def test_nothing_is_deleted_when_the_newest_check_after_the_redeploy_fails(rollback_env, case):
+    wrangler = Wrangler(racing="99999999") if case.startswith("another") else Wrangler(deploy_hash="deadbeef")
     steps, _ = rollback_env(wrangler)
-    failed = "0a1b2c3d" if case == "the redeploy is the failed one" else "deadbeef"
-    text = steps.rollback({"deployment": failed, "branch": "main"})
+    text = steps.rollback(FAILED)
     assert "delete" not in wrangler.kinds() and "was not deleted" in text, text
 
 
 def test_a_misreported_deletion_is_impossible(rollback_env):
     # wrangler's silent "no": exit 0, no success message
-    wrangler = Wrangler(delete_says="Using fallback value in non-interactive context: no")
-    steps, _ = rollback_env(wrangler)
-    text = steps.rollback({"deployment": "deadbeef", "branch": "main"})
+    steps, _ = rollback_env(Wrangler(delete_says="Using fallback value in non-interactive context: no"))
+    text = steps.rollback(FAILED)
     assert "deleting the failed deployment deadbeef failed" in text and "was deleted" not in text
     # a success message about another deployment
-    wrangler = Wrangler(delete_says="Successfully deleted deployment cafe0001")
-    steps, _ = rollback_env(wrangler)
-    assert "was deleted" not in steps.rollback({"deployment": "deadbeef", "branch": "main"})
+    steps, _ = rollback_env(Wrangler(delete_says="Successfully deleted deployment cafe0001"))
+    assert "was deleted" not in steps.rollback(FAILED)
     # Cloudflare says it is deleted but the list still shows it
-    wrangler = Wrangler(still_listed=True)
-    steps, _ = rollback_env(wrangler)
-    text = steps.rollback({"deployment": "deadbeef", "branch": "main"})
+    steps, _ = rollback_env(Wrangler(still_listed=True))
+    text = steps.rollback(FAILED)
     assert "the list does not confirm it" in text and "was deleted" not in text
     # a failed redeploy deletes nothing and says so
     wrangler = Wrangler(deploy_code=1)
     steps, _ = rollback_env(wrangler)
-    assert "redeploying the last good build to main failed" in steps.rollback({"deployment": "deadbeef", "branch": "main"}) and wrangler.kinds() == ["deploy"]
+    assert "redeploying the last good build to main failed" in steps.rollback(FAILED) and wrangler.kinds() == ["list", "deploy"]
 
 
 def test_publish_hands_the_production_deployment_to_keep_good(prepared):
@@ -566,6 +655,6 @@ def test_the_real_deploy_step_does_not_run_the_public_check_itself_so_a_failed_c
 
     monkeypatch.setattr(daily.subprocess, "run", fake_run)
     steps = daily.real_steps(root=tmp_path / "lake", repo=tmp_path, airports=tmp_path, desnz=tmp_path, airlines=tmp_path, routes=None, load_priors=tmp_path)
-    assert steps.deploy() == {"deployment": "0a1b2c3d", "branch": "main", "hosts": ["0a1b2c3d.airlanelog.pages.dev"]}
-    assert commands == [["npx", "--yes", "wrangler@4", "pages", "deploy", "site/dist", "--project-name", "airlanelog", "--branch", "main"]]
+    assert steps.deploy() == {"deployment": "0a1b2c3d", "branch": "main", "previous": None, "hosts": ["0a1b2c3d.airlanelog.pages.dev"]}
+    assert commands[-1] == ["npx", "--yes", "wrangler@4", "pages", "deploy", "site/dist", "--project-name", "airlanelog", "--branch", "main"]
     assert not any("site_deploy.sh" in " ".join(c) or "check-public" in " ".join(c) for c in commands)
