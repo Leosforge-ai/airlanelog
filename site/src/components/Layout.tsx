@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Logo } from './Logo.tsx'
 import ThemeSwitch from './ThemeSwitch.tsx'
 import { go, link } from '../nav.tsx'
+import { PRODUCT_NAME } from '../brand.ts'
 
 const NAV: [string, string][] = [['/', 'Routes'], ['/types', 'Aircraft types'], ['/airlines', 'Airlines'], ['/coverage', 'Data quality and coverage'], ['/methodology', 'Method'], ['/disclosures', 'Disclosures'], ['/sources', 'Sources']]
 
@@ -32,7 +33,7 @@ export default function Layout({ current, children }: { current: string; childre
           </div>
           <div className="space-y-2 text-small text-ink-2 [&_p]:m-0 [&_p]:max-w-[var(--container-read)]">
             <p><strong className="text-ink">Figures are estimates.</strong> They are modelled, not a certified report and not for navigation.</p>
-            <p>Version {__APP_VERSION__}. The code is licensed under the PolyForm Noncommercial License 1.0.0: source-available, not open source. Data derived from adsb.lol are under ODbL-1.0 (see Sources). Fonts: Atkinson Hyperlegible Next (Braille Institute) and Host Grotesk (Element Type), both under the SIL Open Font License 1.1, served from this site. Logo and colours: the Leosforge brand kit.</p>
+            <p>Version {__APP_VERSION__}. The code is licensed under the PolyForm Noncommercial License 1.0.0: source-available, not open source. Data derived from adsb.lol are under ODbL-1.0 (see Sources). Fonts: Atkinson Hyperlegible Next (Braille Institute) and Host Grotesk (Element Type), both under the SIL Open Font License 1.1, served from this site. Logo and colours: the Leosforge brand kit. {PRODUCT_NAME} is a project on <a href="https://www.leosforge.xyz/en/">Leosforge</a>.</p>
             <p>Texts of this site were drafted with AI assistance (EU AI Act, Art. 50) and are not yet reviewed by the operator.</p>
           </div>
         </div>

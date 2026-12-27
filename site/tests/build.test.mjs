@@ -16,12 +16,13 @@ test('the site builds, ships its own files only and has the headers and the fall
     const result = build(out, OPERATOR)
     assert.equal(result.status, 0, result.stderr + result.stdout)
     const files = walk(out).map((p) => p.slice(out.length + 1))
-    for (const required of ['index.html', 'favicon.svg', '_headers', '_redirects', 'robots.txt', 'sitemap.xml', '_worker.js', '_routes.json']) assert.ok(files.includes(required), required)
+    for (const required of ['index.html', 'app.html', '404.html', 'types.html', 'contact/sent.html', 'favicon.svg', '_headers', '_redirects', 'robots.txt', 'sitemap.xml', '_worker.js', '_routes.json']) assert.ok(files.includes(required), required)
     assert.ok(files.some((f) => /^assets\/index-.*\.js$/.test(f)) && files.some((f) => /^assets\/index-.*\.css$/.test(f)))
     assert.ok(!files.some((f) => f.endsWith('.map')), 'no source maps')
     const html = readFileSync(join(out, 'index.html'), 'utf8')
     assert.doesNotMatch(html, /consent\.js|cloudflareinsights/, 'without a token the page carries no consent tag')
-    assert.doesNotMatch(html.replace(/<meta (?:property|name)="(?:og|twitter):image" content="https:\/\/airlanelog\.leosforge\.xyz\/[a-z0-9.-]+" \/>/g, ''), /https?:\/\//)
+    // the only absolute addresses: the site's own (canonical, og:url, preview image) and those named in the structured data block
+    assert.doesNotMatch(html.replace(/<script type="application\/ld\+json">.*?<\/script>/s, '').replace(/https:\/\/airlanelog\.leosforge\.xyz\/[a-z0-9.-]*/g, ''), /https?:\/\//)
     for (const f of ['social-preview.png', 'favicon.ico', 'apple-touch-icon.png', 'site.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'brand/airlanelog-lockup-dark.svg', 'brand/airlanelog-lockup-light.svg', 'fonts/host-grotesk-latin.woff2', 'fonts/OFL-HostGrotesk.txt', 'fonts/OFL-AtkinsonHyperlegibleNext.txt']) assert.ok(files.includes(f), f)
     for (const m of html.matchAll(/(?:href|content)="(https:\/\/airlanelog\.leosforge\.xyz\/)?(\/?[a-z0-9.-]+\.(?:png|ico|svg|webmanifest))"/g)) assert.ok(files.includes(m[2].replace(/^\//, '')), `${m[2]} is in the build`)
     // _worker.js is the contact function (a server file, never sent to a browser; tests/worker.test.mjs); _routes.json runs it for /api/contact only
@@ -38,7 +39,10 @@ test('the site builds, ships its own files only and has the headers and the fall
     // the operator details given in the environment are in the build, none of them in git
     const js = readFileSync(join(out, files.find((f) => /^assets\/index-.*\.js$/.test(f))), 'utf8')
     assert.match(js, /Teststrasse 1/)
-    assert.match(readFileSync(join(out, '_redirects'), 'utf8'), /\/\* \/index\.html 200/)
+    // no catch-all: route, type and airline pages go to the shell, every other unknown path gets 404.html with 404
+    const redirects = readFileSync(join(out, '_redirects'), 'utf8')
+    assert.doesNotMatch(redirects, /^\/\*/m)
+    for (const prefix of ['route', 'type', 'airline']) assert.match(redirects, new RegExp(`^/${prefix}/\\* /app 200$`, 'm'))
   } finally {
     rmSync(out, { recursive: true, force: true })
   }

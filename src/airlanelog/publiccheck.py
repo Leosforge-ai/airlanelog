@@ -111,21 +111,34 @@ def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], 
     problems: list[str] = []
     notes = notes if notes is not None else set()
     built_index = (dist / "index.html").read_bytes()
+
+    def page(path: str) -> bytes:
+        """The file the host serves for a page: its own file (seo-pages in vite.config.ts), else index.html (builds before it)."""
+        own = dist / f"{path.lstrip('/')}.html"
+        return own.read_bytes() if own.is_file() else built_index
+
+    built_html = {built_index}
     asset = re.search(rb'/assets/index-[A-Za-z0-9_-]+\.js', built_index)
     built_data = (dist / "data" / "index.json").read_bytes()
     routes = sorted((dist / "data" / "routes").glob("*.json"))
+    shell = (dist / "app.html").read_bytes() if (dist / "app.html").is_file() else built_index
+    built_html |= {shell, *(page(p) for p in ("/impressum", "/datenschutz", "/contact"))}
     pages = [
-        ("/", built_index), ("/impressum", built_index), ("/datenschutz", built_index), ("/contact", built_index),
+        ("/", built_index), ("/impressum", page("/impressum")), ("/datenschutz", page("/datenschutz")), ("/contact", page("/contact")),
         ("/data/index.json", built_data), ("/data/meta.json", (dist / "data" / "meta.json").read_bytes()), ("/data/search.json", (dist / "data" / "search.json").read_bytes()),
         ("/favicon.svg", (dist / "favicon.svg").read_bytes()), ("/social-preview.png", (dist / "social-preview.png").read_bytes()),
         ("/theme-init.js", (dist / "theme-init.js").read_bytes()),
     ]
-    if routes:  # a route page is index.html for every key (the static host's fallback); the data file of the same key has to be there too
-        pages += [(f"/route/{routes[0].stem}", built_index), (f"/data/routes/{routes[0].name}", routes[0].read_bytes())]
+    if routes:  # a route page is the shell app.html for every key (public/_redirects); the data file of the same key has to be there too
+        pages += [(f"/route/{routes[0].stem}", shell), (f"/data/routes/{routes[0].name}", routes[0].read_bytes())]
     if asset:
         pages.append((asset.group(0).decode(), (dist / asset.group(0).decode().lstrip("/")).read_bytes()))
     else:
         problems.append("the built index.html names no /assets/index-*.js")
+    if (dist / "404.html").is_file():  # with a top-level 404.html the host answers unknown paths with 404, never with a page
+        r = get(f"https://{host}/no-such-page-publiccheck")
+        if r.status != 404 and r.status != 0:
+            problems.append(f"/no-such-page-publiccheck: HTTP {r.status}, expected 404: not the file just built (an older deployment, or 404.html missing)")
     for path, built in pages:
         r = get(f"https://{host}{path}")
         if r.status == 0:
@@ -138,7 +151,7 @@ def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], 
             problems.append(f"{path}: HTTP {r.status}, expected 200")
             continue
         body = r.body
-        if built is built_index:
+        if built in built_html:
             body, injected = strip_cloudflare_injection(body)
             if _BEACON_HOST in body and _BEACON_HOST not in built:
                 problems.append(f"{path}: the served page carries the Web Analytics beacon: automatic setup is still on in Cloudflare and injects it before any consent (switch it off; the site loads the beacon itself after Accept)")

@@ -25,7 +25,9 @@ test('no source file loads anything from another origin: fetches go to the data 
   const images = [...html.matchAll(/<meta (?:property|name)="(?:og|twitter):image" content="(https:\/\/airlanelog\.leosforge\.xyz\/([a-z0-9.-]+))"/g)]
   assert.equal(images.length, 2, 'og:image and twitter:image')
   for (const m of images) assert.ok(existsSync(join(SITE, 'public', m[2])), `${m[2]} is a self-hosted file`)
-  assert.doesNotMatch(html.replace(/<meta (?:property|name)="(?:og|twitter):image" content="[^"]*" \/>/g, ''), /https?:\/\/(?!www\.w3\.org)/)
+  // canonical and og:url name the site's own address (a link and a meta tag load nothing)
+  assert.match(html, /<link rel="canonical" href="https:\/\/airlanelog\.leosforge\.xyz\/" \/>/)
+  assert.doesNotMatch(html.replace(/<meta (?:property|name)="(?:og|twitter):image" content="[^"]*" \/>/g, '').replace(/"https:\/\/airlanelog\.leosforge\.xyz\/"/g, ''), /https?:\/\/(?!www\.w3\.org)/)
 })
 
 const HOSTS = ['challenges.cloudflare.com', 'static.cloudflareinsights.com', 'cloudflareinsights.com']
@@ -61,12 +63,13 @@ test('search engines may list the site: no noindex in the page, crawling allowed
   assert.match(robots, /^Allow: \/$/m)
   assert.doesNotMatch(robots, /^Disallow:\s*\/\s*$/m)
   assert.match(robots, /Sitemap: https:\/\/airlanelog\.leosforge\.xyz\/sitemap\.xml/)
-  const sitemap = text(join(SITE, 'public', 'sitemap.xml'))
-  for (const path of ['/', '/impressum', '/datenschutz', '/contact']) assert.ok(sitemap.includes(`<loc>https://airlanelog.leosforge.xyz${path}</loc>`), path)
-  assert.doesNotMatch(sitemap, /contact\/(sent|error)/)
+  // the build writes sitemap.xml (seo-build.ts; tests/seo.test.mjs checks its content)
+  assert.equal(existsSync(join(SITE, 'public', 'sitemap.xml')), false, 'no hand-kept sitemap that could go stale')
+  const seo = text(join(SITE, 'src', 'seo.ts'))
+  for (const path of ['/contact/sent', '/contact/error', '/404']) assert.match(seo, new RegExp(`'${path.replace(/\//g, '\\/')}': \\{[^}]*noindex: true`), path)
   const app = text(join(SITE, 'src', 'App.tsx'))
   assert.match(app, /rel = 'canonical'/)
-  assert.match(app, /match\.name === '\/404' \|\| match\.name === '\/contact\/sent' \|\| match\.name === '\/contact\/error'/)
+  assert.match(app, /PAGE_META\[match\.name\]\.noindex/)
 })
 
 test('the retention periods of the privacy notice are those of the code', () => {

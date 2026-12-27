@@ -27,9 +27,13 @@ test.before(async () => {
     { cwd: SITE, env: { ...process.env, ...OPERATOR, VITE_CF_BEACON_TOKEN: TOKEN }, encoding: 'utf8' })
   assert.equal(built.status, 0, built.stderr + built.stdout)
   server = createServer((req, res) => {
-    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname)
-    let file = join(out, path)
-    if (!file.startsWith(out) || !existsSync(file) || statSync(file).isDirectory()) file = join(out, 'index.html')
+    // Resolves like Cloudflare Pages with public/_redirects: a file, else <path>.html, the shell app.html for route, type and airline
+    // pages, else 404.html with status 404.
+    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/(.)\/+$/, '$1')
+    const isFile = (f) => f.startsWith(out) && existsSync(f) && !statSync(f).isDirectory()
+    let file = [join(out, path), join(out, path === '/' ? 'index.html' : `${path}.html`)].find(isFile)
+    if (!file && /^\/(route|type|airline)\//.test(path)) file = join(out, 'app.html')
+    if (!file) { file = join(out, '404.html'); res.statusCode = 404 }
     res.setHeader('Content-Security-Policy', csp)
     res.setHeader('Content-Type', TYPES[extname(file)] ?? 'application/octet-stream')
     res.end(readFileSync(file))
@@ -192,4 +196,16 @@ test('static: consent.js has both languages and names only the pinned beacon URL
   assert.match(csp, /script-src 'self' https:\/\/challenges\.cloudflare\.com https:\/\/static\.cloudflareinsights\.com;/)
   assert.match(csp, /connect-src 'self' https:\/\/challenges\.cloudflare\.com https:\/\/cloudflareinsights\.com;/)
   assert.doesNotMatch(readFileSync(join(SITE, 'index.html'), 'utf8'), /cloudflareinsights|consent\.js/)
+})
+
+test('the test server serves the per-page files like the host: the banner runs on them, on the shell and on 404.html', { skip }, async () => {
+  const head = async (path) => { const r = await fetch(base + path); return [r.status, (await r.text()).match(/<title>([^<]*)/)[1]] }
+  assert.deepEqual(await head('/impressum'), [200, 'Impressum · AirLaneLog'])
+  assert.deepEqual(await head('/no-such-page'), [404, 'Not found · AirLaneLog'])
+  assert.deepEqual(await head('/route/EDDF-EGLL'), [200, 'AirLaneLog'])
+  for (const path of ['/impressum', '/no-such-page']) {
+    const { ctx, page } = await visit(path)
+    assert.equal(await page.locator('#consent').count(), 1, path)
+    await ctx.close()
+  }
 })

@@ -226,3 +226,9 @@ A rollback to `site/dist-last-good` brings back an older build without the funct
 1. **What changed**: a seed's digest for "same method" is now of its parsed content without the explanation keys (`reason`, `evidence`), so a text-only edit no longer splits a window (the 20 `reason` lines of 25 December had made the window to 24 December hold one day). Runs from now on record both digests in their audit bundle; older bundles are read through `seeds/seed_digest_history.toml`. A new text-only key may only be added to `seedmethod.TEXT_KEYS` if no code reads its value for a result.
 2. **Empty window**: the site export now stops with a clear message instead of a database error, and keeps the previous site.
 3. **24 December**: approved earlier (owner-item129-e2019); the method change is approved by your answer B (owner-item129-e2035).
+
+## Search and sharing (seo/visibility-quick-wins, 2026-12-27; pull request, not merged)
+
+1. After the deploy: `curl -sI https://airlanelog.leosforge.xyz/no-such-page` answers 404; `/sitemap.xml` lists the pages and the routes, types and airlines of the published data; `/types` has its own title in the page source. `make site-deploy` checks the 404 itself.
+2. Search Console: the Domain property `leosforge.xyz` (one TXT record on `leosforge.xyz`, see the Faretakt owner steps) covers this subdomain; submit `https://airlanelog.leosforge.xyz/sitemap.xml` there. Bing Webmaster Tools: "Import from Google Search Console".
+3. Check the Dataset with the Rich Results Test (https://search.google.com/test/rich-results) on the start page; Google Dataset Search picks it up after indexing.
