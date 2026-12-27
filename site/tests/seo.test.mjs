@@ -42,7 +42,7 @@ test('noindex pages and the shell name no canonical and no og:url', () => {
   assert.doesNotMatch(app, /noindex|ld\+json/)
 })
 
-test('the structured data: WebSite, Dataset with licence and coverage from the data, Leosforge; no personal data', () => {
+test('the structured data: WebSite, Dataset with coverage from the data and no licence, Leosforge; no personal data', () => {
   const dir = mkdtempSync(join(tmpdir(), 'seo-data-'))
   try {
     writeFileSync(join(dir, 'index.json'), JSON.stringify({ days: [{ day: '2026-12-20' }, { day: '2026-12-18' }] }))
@@ -51,7 +51,11 @@ test('the structured data: WebSite, Dataset with licence and coverage from the d
     const data = JSON.parse(block.match(/<script type="application\/ld\+json">(.*)<\/script>/s)[1])
     assert.deepEqual(data['@graph'].map((n) => n['@type']), ['WebSite', 'Dataset', 'Organization'])
     const dataset = data['@graph'][1]
-    assert.equal(dataset.license, 'https://opendatacommons.org/licenses/odbl/1-0/')
+    // the owner has not chosen a licence for the published figures: none is claimed
+    assert.equal('license' in dataset, false)
+    assert.doesNotMatch(block, /licen[cs]e|odbl|creativecommons/i)
+    // no version or constant that would go stale on an upgrade
+    assert.doesNotMatch(dataset.measurementTechnique, /\d\.\d/)
     assert.equal(dataset.temporalCoverage, '2026-12-18/2026-12-20')
     assert.deepEqual(dataset.spatialCoverage, [{ '@type': 'Place', name: 'Europe' }])
     assert.ok(dataset.description.length >= 50 && dataset.description.length <= 5000)
@@ -88,4 +92,19 @@ test('the build step writes the page files, the shell, 404.html and a sitemap wi
   } finally {
     rmSync(out, { recursive: true, force: true })
   }
+})
+
+test('a route, type or airline without a data file is reported as missing (the page then shows not found with noindex)', async () => {
+  const { loadRoute, DataError } = await import('../src/lib/data.ts')
+  const saved = globalThis.fetch
+  globalThis.fetch = async () => new Response('Not found', { status: 404 })
+  try {
+    await assert.rejects(loadRoute('NOPE-NOPE'), (e) => e instanceof DataError && e.status === 404)
+  } finally {
+    globalThis.fetch = saved
+  }
+  const context = readFileSync(join(SITE, 'src', 'DataContext.tsx'), 'utf8')
+  assert.match(context, /missing: e instanceof DataError && e\.status === 404/)
+  assert.match(context, /resource\.missing \? <NotPublished \/>/)
+  assert.match(context, /robots\.content = 'noindex'/)
 })

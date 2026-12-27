@@ -31,9 +31,15 @@ export function validate<T extends { schema: number }>(name: string, file: T, ex
   return file
 }
 
+/** A data file the host did not deliver; `status` 404 means there is no such file (the host answers missing files with 404). */
+export class DataError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) { super(message); this.status = status }
+}
+
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(`${DATA_BASE}/${path}`, { credentials: 'same-origin' })
-  if (!response.ok) throw new Error(`${path}: ${response.status}`)
+  if (!response.ok) throw new DataError(`${path}: ${response.status}`, response.status)
   return (await response.json()) as T
 }
 

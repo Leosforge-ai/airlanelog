@@ -39,7 +39,7 @@ export function pageHtml(shell: string, path: string | null, meta: PageMeta, str
 
 const readJson = (file: string) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null)
 
-/** JSON-LD for the start page: WebSite, the Dataset of published figures, and Leosforge as publisher. No person, address or email.
+/** JSON-LD for the start page: WebSite, the Dataset of published figures (no licence named), and Leosforge as publisher. No person, address or email.
  * Browsers never run an ld+json block, so script-src 'self' holds. */
 export function structuredData(dataDir: string): string {
   const index = readJson(join(dataDir, 'index.json')) as { days?: { day: string }[] } | null
@@ -51,14 +51,15 @@ export function structuredData(dataDir: string): string {
     '@type': 'Dataset',
     '@id': `${SITE_ORIGIN}/#dataset`,
     name: `${PRODUCT_NAME}: modelled fuel and CO2e of airline flights by route, aircraft type and airline`,
-    description: `Daily estimates of fuel burn and CO2e (combustion and life-cycle) for commercial flights, rebuilt from openly broadcast ADS-B positions (adsb.lol) and modelled with OpenAP. Figures are aggregated by route, aircraft type and airline; small groups are suppressed, and every filled-in value (airports, loads, fuel model) is declared next to the figure. Estimates from a model, not measurements and not a certified report.`,
+    description: `Daily estimates of fuel burn and CO2e (combustion and life-cycle) for commercial flights, rebuilt from openly broadcast ADS-B positions (adsb.lol) and modelled with an open aircraft performance model. Figures are aggregated by route, aircraft type and airline; small groups are suppressed, and every filled-in value (airports, loads, fuel model) is declared next to the figure. Estimates from a model, not measurements and not a certified report.`,
     url: `${SITE_ORIGIN}/`,
-    license: 'https://opendatacommons.org/licenses/odbl/1-0/',
+    // No `license`: the owner has not chosen a licence for the published figures (the footer names the adsb.lol terms).
     isAccessibleForFree: true,
     creator: { '@id': org },
     publisher: { '@id': org },
     keywords: ['aviation emissions', 'CO2e', 'flight fuel', 'ADS-B', 'airlines', 'aircraft types', 'routes'],
-    measurementTechnique: 'Flights rebuilt from ADS-B positions; fuel flow modelled with OpenAP 2.6.2; combustion CO2 3.16 kg per kg of jet kerosene',
+    // Versions and constants stay on the method page (they change with an upgrade); here only the technique.
+    measurementTechnique: 'Flights rebuilt from ADS-B positions; fuel flow from an aircraft performance model; CO2e from fuel with published emission factors',
     isBasedOn: ['https://github.com/adsblol/globe_history_2026', 'https://ourairports.com/data/', 'https://openflights.org/data.php'],
     distribution: [{ '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: `${SITE_ORIGIN}/data/index.json` }],
   }
