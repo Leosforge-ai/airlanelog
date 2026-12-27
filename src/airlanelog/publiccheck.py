@@ -15,6 +15,7 @@ import hashlib
 import itertools
 import json
 import re
+import secrets
 import time
 import urllib.error
 import urllib.request
@@ -119,11 +120,18 @@ def _header_issues(r: Response, expected: dict[str, str]) -> list[str]:
 
 
 _cache_buster = itertools.count(int(time.time()))
+_RUN_TOKEN = secrets.token_hex(4)  # so that two runs (or two machines) never share a query string either
+
+
+def _fresh_body_ok(r: Response, built: bytes, html: bool) -> bool:
+    """The answer to the fresh address must be the built file too (an HTML page after the Cloudflare script was taken out): the headers of a wrong file prove nothing."""
+    body = strip_cloudflare_injection(r.body)[0] if html else r.body
+    return _sha(body) == _sha(built)
 
 
 def _fresh_url(url: str) -> str:
     """The same address with a query string nobody has asked for before, so that the edge cache cannot answer with an old copy (static files ignore the query)."""
-    return f"{url}{'&' if '?' in url else '?'}airlanelog-check={next(_cache_buster)}"
+    return f"{url}{'&' if '?' in url else '?'}airlanelog-check={_RUN_TOKEN}{next(_cache_buster)}"
 
 
 def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], Response], notes: set[str] | None = None, warnings: list[str] | None = None) -> list[str]:
@@ -180,16 +188,19 @@ def _once(host: str, dist: Path, expected: dict[str, str], get: Callable[[str], 
                 problems.append(f"{path}: the served page carries the Web Analytics beacon: automatic setup is still on in Cloudflare and injects it before any consent (switch it off; the site loads the beacon itself after Accept)")
             if injected:
                 notes.add("Cloudflare appends its bot-detection script to every HTML page (a zone setting); the CSP blocks it, and it is ignored in the comparison")
-        if _sha(body) != _sha(built):
+        stale_body = _sha(body) != _sha(built)
+        if stale_body:
             problems.append(f"{path}: not the file just built (an older deployment or a cache is answering)")
         if "set-cookie" in r.headers:
             problems.append(f"{path}: sets a cookie")
+        if stale_body:
+            continue  # the headers of an old answer say nothing about the new build: wait for the new one, then judge its headers
         issues = _header_issues(r, expected)
         if not issues:
             continue
-        clean = _sha(body) == _sha(built) and "set-cookie" not in r.headers
+        clean = "set-cookie" not in r.headers
         fresh = get(_fresh_url(f"https://{host}{path}")) if clean else None
-        if fresh is not None and fresh.status == 200 and not _header_issues(fresh, expected) and "set-cookie" not in fresh.headers:
+        if fresh is not None and fresh.status == 200 and not _header_issues(fresh, expected) and "set-cookie" not in fresh.headers and _fresh_body_ok(fresh, built, built in built_html):
             warnings.append(f"{path}: served from the edge cache with old headers ({'; '.join(issues)}); a fresh request gets the right ones, so only the cache is behind")
         else:
             problems += [f"{path}: {i}" for i in issues]

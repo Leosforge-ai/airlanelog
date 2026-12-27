@@ -368,3 +368,39 @@ def test_the_command_line_exits_0_with_a_warning_for_stale_headers(dist, monkeyp
     assert cli.main(["check-public", "--dist", str(dist), "--wait", "0"]) == 0
     captured = capsys.readouterr()
     assert "WARNING /favicon.svg: served from the edge cache with old headers" in captured.err and '"ok": true' in captured.out
+
+
+def test_a_fresh_answer_with_the_wrong_body_does_not_make_old_headers_a_warning(dist):
+    """Review: the headers of a wrong file prove nothing, so a fresh answer is accepted only if it is the built file too."""
+
+    class WrongFresh(StaleEdge):
+        def __call__(self, url):
+            r = super().__call__(url)
+            if "?airlanelog-check=" in url and url.split("?")[0].endswith("/favicon.svg"):
+                return Response(200, {k: [v] for k, v in HEADERS.items()}, b"<svg>another file</svg>")
+            return r
+
+    result = run(dist, WrongFresh(dist), wait=0)
+    assert not result["ok"] and "/favicon.svg: header content-security-policy differs from site/public/_headers" in result["problems"]
+
+
+def test_an_old_deployment_with_old_headers_is_waited_for_and_judged_by_the_new_one(dist):
+    """Review: while the old deployment still answers, only the body problem counts (it is waited for); the new build then passes with its right headers."""
+
+    class Lagging(Site):
+        def __init__(self, dist, **kw):
+            super().__init__(dist, **kw)
+            self.passes = 0
+
+        def __call__(self, url):
+            r = super().__call__(url)
+            if url.rstrip("/").endswith("leosforge.xyz"):
+                self.passes += 1
+            if self.passes <= 2:
+                return Response(200, {k: [v] for k, v in OLD.items()}, b"an older deployment")
+            return r
+
+    first = run(dist, Lagging(dist), wait=0)
+    assert not first["ok"] and all("not the file just built" in p for p in first["problems"]), first["problems"]
+    later = run(dist, Lagging(dist), wait=60, interval=5)
+    assert later["ok"] and later["problems"] == [] and later["waited"] > 0

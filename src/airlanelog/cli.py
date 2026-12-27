@@ -49,6 +49,11 @@ def _daily(args) -> int:
     steps = daily.real_steps(root=args.data_dir, repo=Path.cwd(), airports=args.airports, desnz=args.desnz, airlines=args.airlines, routes=args.routes, load_priors=args.load_priors)
     result = daily.publish(args.data_dir, args.day, args.approval_ref, steps, deploy=not args.no_deploy)
     print(json.dumps(result, indent=1, sort_keys=True, default=str))
+    for w in result.get("check_warnings", []):
+        print(f"WARNING public check: {w}", file=sys.stderr)
+    for step in result.get("steps", []):
+        if step.get("warning"):
+            print(f"WARNING {step['step']}: {step['warning']}", file=sys.stderr)
     return 0
 
 

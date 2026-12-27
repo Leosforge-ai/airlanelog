@@ -597,6 +597,33 @@ def test_nothing_is_redeployed_or_deleted_when_the_kept_build_or_the_list_cannot
     assert "NOW" in text, text
 
 
+def test_a_newer_deployment_on_top_of_the_failed_one_means_nothing_is_redeployed(rollback_env):
+    """Review: with rows newer, failed, kept the older kept build would have been put over the newer live deployment."""
+    wrangler = Wrangler(rows=[("99999999", "Production", "main"), ("deadbeef", "Production", "main"), ("cafe0001", "Production", "main")])
+    steps, _ = rollback_env(wrangler, keep="cafe0001")
+    text = steps.rollback(FAILED)
+    assert wrangler.kinds() == ["list"] and "as the newest on main" in text and "a newer deployment may be live" in text and "NOW" in text
+
+
+def test_a_half_replaced_kept_build_never_looks_valid(rollback_env, tmp_path, monkeypatch):
+    """Review: the marker is removed first, so a copy or replacement that fails leaves no marker that vouches for a broken directory."""
+    steps, deploy = rollback_env(Wrangler(), keep="cafe0001")
+    assert (deploy / "last-good.json").is_file()
+    import shutil
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(shutil, "copytree", boom)
+    with pytest.raises(OSError, match="disk full"):
+        steps.keep_good({"deployment": "0a1b2c3d"})
+    assert not (deploy / "last-good.json").exists(), "the old marker no longer vouches for anything"
+    wrangler = Wrangler()
+    monkeypatch.setattr(daily.subprocess, "run", wrangler)
+    assert "kept build" in steps.rollback(FAILED) or "NOW" in steps.rollback(FAILED)
+    assert "deploy" not in wrangler.kinds() and "delete" not in wrangler.kinds()
+
+
 def test_without_a_kept_build_nothing_is_touched_because_the_failed_one_may_be_live(rollback_env):
     wrangler = Wrangler()
     steps, _ = rollback_env(wrangler, keep=None)
@@ -658,3 +685,14 @@ def test_the_real_deploy_step_does_not_run_the_public_check_itself_so_a_failed_c
     assert steps.deploy() == {"deployment": "0a1b2c3d", "branch": "main", "previous": None, "hosts": ["0a1b2c3d.airlanelog.pages.dev"]}
     assert commands[-1] == ["npx", "--yes", "wrangler@4", "pages", "deploy", "site/dist", "--project-name", "airlanelog", "--branch", "main"]
     assert not any("site_deploy.sh" in " ".join(c) or "check-public" in " ".join(c) for c in commands)
+
+
+def test_publish_on_the_command_line_prints_the_warnings_and_a_failed_keep(tmp_path, capsys, monkeypatch):
+    from airlanelog import cli
+
+    monkeypatch.setattr(daily, "real_steps", lambda **kw: object())
+    monkeypatch.setattr(daily, "publish", lambda *a, **k: {"deployed": True, "kept_build_updated": False, "check_warnings": ["/favicon.svg: served from the edge cache with old headers"],
+                                                         "steps": [{"step": "keep_good", "status": "failed", "warning": "the kept build was NOT updated (no space left)"}, {"step": "access_check", "status": "ok"}]})
+    assert cli.main(["daily", "publish", "--data-dir", str(tmp_path), "--day", "2026-12-25", "--approval-ref", "T"]) == 0
+    err = capsys.readouterr().err
+    assert "WARNING public check: /favicon.svg: served from the edge cache" in err and "WARNING keep_good: the kept build was NOT updated (no space left)" in err

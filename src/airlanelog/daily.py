@@ -557,6 +557,7 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
         if not (source / "index.html").is_file():
             raise SafeError("site/dist has no index.html to keep")
         kept_dir.parent.mkdir(parents=True, exist_ok=True)
+        kept_file.unlink(missing_ok=True)  # until the new copy is in place the old marker must not vouch for a directory that is being replaced
         tmp = kept_dir.with_name("last-good.tmp")
         if tmp.is_symlink() or tmp.is_file():
             tmp.unlink()
@@ -565,8 +566,8 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
         shutil.copytree(source, tmp)
         if kept_dir.is_symlink() or kept_dir.is_file():
             kept_dir.unlink()
-        else:
-            shutil.rmtree(kept_dir, ignore_errors=True)
+        elif kept_dir.exists():
+            shutil.rmtree(kept_dir)  # a failure here is an error, not a half-deleted build that still looks valid
         tmp.rename(kept_dir)
         marker = kept_file.with_name("last-good.json.tmp")
         marker.write_text(json.dumps({"deployment": str(production["deployment"]), "kept_at": datetime.now(UTC).isoformat(timespec="seconds"), "previous": production.get("previous")}, sort_keys=True) + "\n")
@@ -616,13 +617,17 @@ def real_steps(*, root: Path, repo: Path, airports: Path, desnz: Path, airlines:
             return f"no kept build to go back to: roll back deployment {failed} in the Cloudflare Pages dashboard NOW"
         rows = listing()
         order = [r["hash"] for r in rows or [] if r["branch"] == branch]
-        if failed not in order or order.index(failed) + 1 >= len(order):
-            return f"the deployment list does not show {failed} with an earlier production deployment under it, so nothing was redeployed or deleted: roll back in the Cloudflare Pages dashboard NOW"
+        if failed not in order or order.index(failed) != 0 or len(order) < 2:
+            return (
+                f"the deployment list does not show {failed} as the newest on main with an earlier production deployment under it (a newer deployment may be live), so nothing was "
+                "redeployed or deleted: check the Cloudflare Pages dashboard NOW"
+            )
         previous = order[order.index(failed) + 1]
         if kept is None or kept not in order or order.index(kept) > order.index(previous):
             return (
                 f"the kept build ({kept or 'unknown'}) is older than the production deployment this one replaced ({previous}), or cannot be placed in the list: it was NOT "
-                f"redeployed and nothing was deleted. Roll back to {previous} in the Cloudflare Pages dashboard (Deployments, {previous}, Rollback to this deployment) NOW"
+                f"redeployed and nothing was deleted. Roll back to {previous}, the deployment listed under it, in the Cloudflare Pages dashboard (Deployments, {previous}, Rollback to this deployment) NOW, "
+                "after looking that it is a good one"
             )
         code, text = run_text(["npx", "--yes", "wrangler@4", "pages", "deploy", str(kept_dir), "--project-name", "airlanelog", "--branch", branch])
         back = re.search(r"https://([a-f0-9]{8})\.airlanelog\.pages\.dev", text)
