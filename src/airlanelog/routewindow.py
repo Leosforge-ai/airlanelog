@@ -16,9 +16,8 @@ from datetime import date, timedelta
 from importlib.resources import files
 from pathlib import Path
 
-import duckdb
-
 from . import disclosure, seedmethod
+from .db import connect as connect_db
 from .errors import SafeError
 from .releasefiles import FORBIDDEN_KEY
 from .releasefiles import sha256_file as _sha256
@@ -181,7 +180,7 @@ FROM legs WHERE origin_icao IS NOT NULL AND dest_icao IS NOT NULL{extra} GROUP B
 def compute(paths: list[Path]) -> tuple[list[dict], list[str], dict]:
     """All cells of the window, the column names, and the counts the rule suppressed. The suppressed cells are not returned."""
     r = rules()
-    db = duckdb.connect()
+    db = connect_db()
     db.execute("CREATE TEMP TABLE legs AS SELECT * FROM read_parquet(?)", [[str(p) for p in paths]])
     cur = db.execute(_cells_sql(paths))
     names = [d[0] for d in cur.description]
@@ -257,7 +256,7 @@ def verify_window(parquet: Path, manifest: dict) -> list[str]:
     """What must be true of the mart the site reads: no suppressed cell, no identifier, one run per day, the counts of the manifest."""
     r = rules()
     problems = []
-    db = duckdb.connect()
+    db = connect_db()
     cols = [d[0] for d in db.execute("SELECT * FROM read_parquet(?) LIMIT 0", [str(parquet)]).description]
     problems += [f"identifier column {c}" for c in cols if FORBIDDEN_KEY.search(c) or re.search(r"icao24|regist|callsign|tail|hex", c, re.IGNORECASE)]
     for col, limit in (("flights", r["min_flights"]), ("days", r["min_days"]), ("aircraft", r["min_aircraft"])):

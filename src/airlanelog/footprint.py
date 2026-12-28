@@ -18,7 +18,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-import duckdb
+from .db import connect as connect_db
 
 VARIANTS = {
     "base": None,
@@ -39,7 +39,7 @@ def _files(files) -> str:
 
 def column_breakdown(files) -> list[tuple[str, int, float]]:
     """Compressed bytes and share per column of the given Parquet files."""
-    with duckdb.connect() as db:
+    with connect_db() as db:
         rows = db.execute(
             "SELECT path_in_schema, sum(total_compressed_size) FROM parquet_metadata(" + _files(files) + ") GROUP BY 1 ORDER BY 2 DESC"
         ).fetchall()
@@ -48,7 +48,7 @@ def column_breakdown(files) -> list[tuple[str, int, float]]:
 
 
 def phase_counts(files) -> list[tuple[str, int]]:
-    with duckdb.connect() as db:
+    with connect_db() as db:
         return db.execute(
             "SELECT flight_phase, count(*) FROM read_parquet(" + _files(files) + ") GROUP BY 1 ORDER BY 2 DESC"
         ).fetchall()
@@ -56,7 +56,7 @@ def phase_counts(files) -> list[tuple[str, int]]:
 
 def encoding_sizes(files, workdir: Path | None = None) -> dict[str, int]:
     """Size of the same rows written with other settings. Lossy options are labelled."""
-    with duckdb.connect() as db, tempfile.TemporaryDirectory(dir=workdir) as tmp:
+    with connect_db() as db, tempfile.TemporaryDirectory(dir=workdir) as tmp:
         db.execute("CREATE VIEW p AS SELECT * FROM read_parquet(" + _files(files) + ")")
 
         def size(sql: str, opts: str = "COMPRESSION zstd") -> int:
@@ -91,7 +91,7 @@ def compare_fuel(base: Path, variant: Path, tolerance_s: int = 300) -> dict:
 
     Both departure and arrival must be within ``tolerance_s`` of the base leg.
     """
-    with duckdb.connect() as db:
+    with connect_db() as db:
         q = f"""
         WITH b AS (SELECT * FROM read_parquet('{base}') WHERE fuel_kg_mid IS NOT NULL),
              v AS (SELECT * FROM read_parquet('{variant}') WHERE fuel_kg_mid IS NOT NULL),
@@ -124,7 +124,7 @@ def run_variant(name: str, root: Path, day: date, airports: Path, desnz: Path, r
     root = Path(root)
     path = root / f"var_{name}.db"
     started = time.monotonic()
-    with duckdb.connect(str(path), config={"threads": 3, "memory_limit": "4GB", "temp_directory": str(root / "spill")}) as db:
+    with connect_db(path, spill=root / "spill") as db:
         qa.apply_schema(db)
         load.load_factor_set(db, fx.parse(desnz))
         load.load_allocation_rules(db)

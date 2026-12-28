@@ -55,6 +55,7 @@ def test_prepare_runs_the_day_to_awaiting_approval_and_writes_the_summary(tmp_pa
     text = (lake / "daily" / DAY.isoformat() / "summary.md").read_text()
     assert "| Flights that would publish | 2 |" in text and "| Region | Flights | Unknown airports | Open |" in text
     assert f"airlanelog daily publish --day {DAY}" in text and "Automatic approval is off" in text
+    assert summary["peak_rss_mb"] > 0 and "Peak memory of the run so far:" in text
 
 
 def test_prepare_without_the_next_day_archive_says_so_with_its_own_exit_code_and_runs_nothing(tmp_path, archives):
@@ -215,6 +216,7 @@ def test_publish_runs_the_steps_in_order_with_one_reference_for_all_days(prepare
     assert result["deployed"] is True and result["end"] == DAY.isoformat() and result["steps"][0]["step"] == f"approve {DAY}"
     log = [json.loads(line) for line in (prepared / "daily" / "publish_log.jsonl").read_text().splitlines()]
     assert [e["status"] for e in log if e["step"] == "purge"] == ["start", "ok"]
+    assert all(e["peak_rss_mb"] > 0 for e in log), "every publish log line carries the peak memory so far"
 
 
 @pytest.mark.parametrize("failing", ["window", "site_data", "purge", "build"])

@@ -318,10 +318,9 @@ def main(argv=None) -> int:
     from datetime import date
     from pathlib import Path
 
-    import duckdb
-
     from . import legs as legs_mod
     from . import qa
+    from .db import connect as connect_db
     from .reference import load
 
     parser = argparse.ArgumentParser(prog="python -m airlanelog.routeinfer", description=main.__doc__)
@@ -342,7 +341,7 @@ def main(argv=None) -> int:
     existed = {sub: (args.data_dir / sub).exists() for sub in subs}
     keep = {p for sub in subs for p in (args.data_dir / sub).rglob("*")}
     try:
-        with duckdb.connect(str(scratch), config={"threads": 3, "memory_limit": "4GB", "temp_directory": str(args.data_dir / "spill")}) as db:
+        with connect_db(scratch, spill=args.data_dir / "spill") as db:
             qa.apply_schema(db)
             load.load_allocation_rules(db)
             load.load_aircraft_types(db)
