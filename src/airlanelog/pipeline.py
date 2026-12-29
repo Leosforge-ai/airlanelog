@@ -17,9 +17,8 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
-import duckdb
-
 from . import codeversion, emissions, ingest, legs, loadpriors, publish, qa, retention
+from .db import connect as connect_db
 from .errors import SafeError
 from .qa import BlockingQAError
 from .reference import factors as factors_mod
@@ -54,7 +53,7 @@ class DayState:
 
 
 def _connect(path: Path):
-    return duckdb.connect(str(path), config={"threads": 3, "memory_limit": "4GB", "temp_directory": str(path.parent / "spill")})
+    return connect_db(path, spill=path.parent / "spill")
 
 
 def _has_bronze(root: Path, day: date) -> bool:
@@ -189,7 +188,7 @@ def run_day(
         retention.compact_database(db_path)
         state.data["run_id"] = str(run)
         state.data["iso_factor_sk"] = iso_sk
-        with duckdb.connect(str(db_path), read_only=True) as db:
+        with connect_db(db_path, read_only=True, spill=db_path.parent / "spill") as db:
             commit, dirty = db.execute("SELECT git_commit_sha, code_dirty FROM silver_star.dim_run_manifest WHERE run_id=?", [run]).fetchone()
         state.data["code"] = {"commit": commit, "dirty": dirty}  # the revision the run was built from, kept in the pipeline manifest
         state.mark("build", run_id=str(run), outcome=outcome)
@@ -257,7 +256,7 @@ def _finish(state: DayState, root: Path, db_path: Path, run: UUID, status: str, 
     manifest.write_text(json.dumps(state.data, indent=1, sort_keys=True) + "\n")
     gates = []
     if db_path.exists():
-        with duckdb.connect(str(db_path), read_only=True) as db:
+        with connect_db(db_path, read_only=True, spill=db_path.parent / "spill") as db:
             gates = db.execute(
                 "SELECT gate_id, check_name, severity, measured_value, passed FROM silver_star.fact_pipeline_qa WHERE calc_run_id=? ORDER BY 1",
                 [run],

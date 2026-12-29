@@ -40,6 +40,7 @@ from pathlib import Path
 
 import duckdb
 
+from .db import connect as connect_db
 from .errors import SafeError
 
 # Hard upper limits the configuration may never exceed (owner rules).
@@ -107,7 +108,7 @@ def compact_database(path: Path) -> None:
     new = path.with_name(path.name + ".compact")
     for f in (new, new.with_name(new.name + ".wal")):
         f.unlink(missing_ok=True)
-    with duckdb.connect() as db:
+    with connect_db() as db:
         db.execute("ATTACH ? AS old (READ_ONLY)", [str(path)])
         db.execute("ATTACH ? AS new", [str(new)])
         db.execute("COPY FROM DATABASE old TO new")
@@ -132,7 +133,7 @@ def drop_workspace_positions(path: Path, cutoff: date | None = None) -> int:
     ``cutoff`` None removes every position. Otherwise rows with ``flight_date <= cutoff`` go.
     """
     path = Path(path)
-    with duckdb.connect(str(path)) as db:
+    with connect_db(path) as db:
         where = "TRUE" if cutoff is None else "flight_date <= ?"
         params = [] if cutoff is None else [cutoff]
         (n,) = db.execute(f"SELECT count(*) FROM silver_stg.track_points_clean WHERE {where}", params).fetchone()
@@ -167,7 +168,7 @@ def _purge_workspaces(root: Path, today: date, config: RetentionConfig, dry_run:
                     f.unlink()
             continue
         try:
-            with duckdb.connect(str(db_file), read_only=True) as db:
+            with connect_db(db_file, read_only=True) as db:
                 (n,) = db.execute("SELECT count(*) FROM silver_stg.track_points_clean WHERE flight_date <= ?", [cutoff]).fetchone()
         except duckdb.Error:
             skipped.append({"path": str(db_file.relative_to(root)), "reason": "workspace unreadable or in use"})

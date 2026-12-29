@@ -22,9 +22,9 @@ from datetime import UTC, date, datetime, timedelta
 from importlib.resources import files
 from pathlib import Path
 
-import duckdb
-
 from . import codeversion, pipeline, releases, routewindow
+from .db import connect as connect_db
+from .db import peak_rss_mb
 from .errors import SafeError
 
 EXIT_OK = 0
@@ -116,7 +116,7 @@ def published_figures(root: Path, day: str) -> dict | None:
         mart = routewindow._verify_release(root, release)[routewindow.LEG_MART]
     except (SafeError, KeyError, OSError):
         return None
-    with duckdb.connect() as db:
+    with connect_db(spill=Path(root) / "spill") as db:
         db.execute("CREATE TEMP TABLE m AS SELECT * FROM read_parquet(?)", [str(mart)])
         return {"day": day, **_totals(db, "m")}
 
@@ -136,7 +136,7 @@ def _workspace_figures(root: Path, day: date, run_id: str) -> dict:
     if not path.is_file():
         raise SafeError(f"the workspace of {day} is gone, so the summary cannot read the run (run prepare again after restoring it)")
     out: dict = {}
-    with duckdb.connect(str(path), read_only=True) as db:
+    with connect_db(path, read_only=True, spill=Path(root) / "spill") as db:
         # What v_publishable and mart_leg_route_current select once the run is approved, without the approval itself (the checks are the same; the test
         # of tests/test_daily.py compares this count and the tonnes with the published mart).
         db.execute(
@@ -176,7 +176,7 @@ def _failed_gates(root: Path, day: date, run_id: str) -> list[dict]:
     path = Path(root) / "work" / day.isoformat() / "workspace.duckdb"
     if not path.is_file():
         return []
-    with duckdb.connect(str(path), read_only=True) as db:
+    with connect_db(path, read_only=True, spill=Path(root) / "spill") as db:
         rows = db.execute(
             "SELECT gate_id, check_name, severity, measured_value FROM silver_star.fact_pipeline_qa WHERE calc_run_id = ? AND NOT passed ORDER BY 1", [run_id]).fetchall()
     return [{"id": int(g), "name": n, "severity": sev, "measured": None if v is None else round(float(v), 4)} for g, n, sev, v in rows]
@@ -292,6 +292,8 @@ def markdown(summary: dict) -> str:
         failed = [g for g in d.get("gates", []) if not g["passed"]]
         lines += ["", "Gates not passed (all of them warnings): " + (", ".join(f"{g['id']} {g['name']} ({g['measured']})" for g in failed) or "none")]
     lines += ["", "Flags:"] + ([f"- {x}" for x in d["flags"]] or ["- Nothing unusual."])
+    if d.get("peak_rss_mb") is not None:
+        lines += ["", f"Peak memory of the run so far: {d['peak_rss_mb']:,.0f} MB."]
     if "auto_approval" in d:
         a = d["auto_approval"]
         lines += ["", f"Automatic approval is off. Would it qualify? {'yes' if a['would_qualify'] else 'no: ' + '; '.join(a['reasons'])}"]
@@ -347,6 +349,7 @@ def prepare(
             break
         result = run(d, root, **run_kwargs)
         summary = summarise(root, d, result, cfg=cfg)
+        summary["peak_rss_mb"] = peak_rss_mb()  # the highest memory of this process so far (it covers the earlier days of the same call)
         folder = write_summary(root, summary)
         out.append({"day": d.isoformat(), "status": summary["status"], "run_id": summary.get("run_id"), "summary": str(folder / "summary.md"), "flags": summary["flags"]})
         if summary["status"] == "QA_FAILED":
@@ -383,7 +386,7 @@ def _log(root: Path, entry: dict) -> None:
     path = Path(root) / "daily" / "publish_log.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a") as f:
-        f.write(json.dumps({"at": datetime.now(UTC).isoformat(timespec="seconds"), **entry}, sort_keys=True) + "\n")
+        f.write(json.dumps({"at": datetime.now(UTC).isoformat(timespec="seconds"), "peak_rss_mb": peak_rss_mb(), **entry}, sort_keys=True) + "\n")
 
 
 def preflight(root: Path, days: list[date]) -> None:

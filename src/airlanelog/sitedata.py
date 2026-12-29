@@ -24,9 +24,8 @@ import tomllib
 from importlib.resources import files
 from pathlib import Path
 
-import duckdb
-
 from . import disclosure, routewindow
+from .db import connect as connect_db
 from .errors import SafeError
 from .releasefiles import FORBIDDEN_KEY, forbidden_keys, sha256_file, verify_release  # noqa: F401  (re-exported for the tests)
 
@@ -294,7 +293,7 @@ def export_site_data(root: Path, out: Path, airports_csv: Path | None = None, ai
     min_share = float(rules["type_comparable_min_share_pct"])
     kinds = list(disclosure.CODES)
 
-    db = duckdb.connect()
+    db = connect_db(spill=Path(root) / "spill")
     _leg_table(db, marts)
     db.execute("CREATE TEMP TABLE cells AS SELECT * FROM read_parquet(?)", [str(parquet)])
     cur = db.execute("SELECT * FROM cells")

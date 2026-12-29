@@ -267,10 +267,9 @@ def main(argv=None) -> int:
     from multiprocessing import get_context
     from pathlib import Path
 
-    import duckdb
-
     from . import legs as legs_mod
     from . import qa
+    from .db import connect as connect_db
     from .reference import load
 
     parser = argparse.ArgumentParser(prog="python -m airlanelog.uncertainty", description=main.__doc__)
@@ -284,7 +283,7 @@ def main(argv=None) -> int:
     path = args.data_dir / "uncertainty.db"
     for f in args.data_dir.glob("uncertainty.db*"):
         f.unlink()
-    with duckdb.connect(str(path), config={"threads": 3, "memory_limit": "4GB", "temp_directory": str(args.data_dir / "spill")}) as db:
+    with connect_db(path, spill=args.data_dir / "spill") as db:
         qa.apply_schema(db)
         load.load_allocation_rules(db)
         load.load_aircraft_types(db)

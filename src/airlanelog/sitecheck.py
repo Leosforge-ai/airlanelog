@@ -13,9 +13,8 @@ import re
 import sys
 from pathlib import Path
 
-import duckdb
-
 from . import routewindow
+from .db import connect as connect_db
 
 KEY = re.compile(r"icao24|regist|callsign|^flight$|flight_?(no|number)|^hex$|^tail|aircraft_sk|leg_key|ownop", re.IGNORECASE)
 HEX = re.compile(r"^[0-9a-f]{6}$")
@@ -51,7 +50,7 @@ def check(root: Path, site: Path) -> list[str]:
         if release["run_id"] != run["run_id"]:
             problems.append(f"{run['day']}: the site used run {run['run_id'][:8]}, the current release is {release['run_id'][:8]}")
         files += [str(root / f["path"]) for f in release["files"] if f"/{routewindow.LEG_MART}/" in "/" + f["path"]]
-    db = duckdb.connect()
+    db = connect_db(spill=root / "spill")
     db.execute("CREATE TABLE legs AS SELECT * FROM read_parquet(?) WHERE origin_icao IS NOT NULL AND dest_icao IS NOT NULL", [files])
 
     def stats(where: str, params) -> tuple:

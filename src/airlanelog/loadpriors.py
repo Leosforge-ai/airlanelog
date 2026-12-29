@@ -15,6 +15,7 @@ from uuid import UUID
 
 import duckdb
 
+from .db import connect as connect_db
 from .errors import SafeError
 from .qa import SQL
 
@@ -416,7 +417,7 @@ def build_file(reference_dir, airports, airlines_dat, out) -> dict:
 
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    with duckdb.connect() as db:
+    with connect_db() as db:
         apply_schema(db)
         load.load_airports(db, Path(airports))
         report = build_all(db, reference_dir, Path(airlines_dat).read_bytes())
