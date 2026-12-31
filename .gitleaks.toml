@@ -1,0 +1,7 @@
+# The two known hits are the fake Cloudflare Web Analytics token of two tests (tests/test_publiccheck.py, site/tests/consent.test.mjs).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake test token"
+regexes = ['''0123456789abcdef0123456789abcdef''']
