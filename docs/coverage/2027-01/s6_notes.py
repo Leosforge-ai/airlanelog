@@ -206,7 +206,9 @@ w("uv run --no-project s4_render.py      # maps: master (PNG, PDF), 1200x1200 an
 w("uv run --no-project s6_notes.py       # this file")
 w("uv run --no-project s7_source.py      # source_stats.json: what is dropped between the archive and the map, reach of the shadows from land")
 w("uv run --no-project s9_source_notes.py  # source_coverage.md: coverage of the source itself, access levels, market context")
-w("# s8_archive_footprint.py is prepared for a later run on one raw archive day (heavy, after 23:00 Berlin time, with the owner's approval)")
+w("# s8_archive_footprint.py streams one raw archive day (run on 29 December 2026 after 23:00 Berlin time, with the owner's approval; nothing is stored)")
+w("uv run --no-project s10_unfiltered.py   # source_unfiltered_stats.json: whole archive against commercial flights, shadows, low level")
+w("uv run --no-project s4_render.py both archive   # whole-archive master and 1200x1200 crop")
 w("```")
 w("")
 w("Credits: positions from the adsb.lol archive (ODbL-1.0), cleaned by AirLaneLog; Natural Earth (public domain) for land, coast and borders; "

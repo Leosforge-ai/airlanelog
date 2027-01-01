@@ -40,7 +40,7 @@ w("## 1. Is our map the whole archive? No: it is the archive minus a filter")
 w("")
 w("The positions behind the map are the Silver positions of AirLaneLog. Between the archive and Silver the code path drops or thins data in the steps below "
   "(`src/airlanelog/archive.py`, `traces.py`, `ingest.py`, `tracks.py`). Shares are measured from the ingest manifests of the product (every day on disk) "
-  "and from Bronze against Silver for 29 December. The raw archive is never stored, so what the dropped aircraft did cannot be measured from disk.")
+  "and from Bronze against Silver for 29 December. The raw archive is never stored; the dropped aircraft were counted by a separate streaming run (section 1b).")
 w("")
 w("| Step | What it drops or thins | Share | How measured |")
 w("| --- | --- | ---: | --- |")
@@ -66,15 +66,69 @@ w(f"| 3. Leg stitching | Aircraft with positions on 29 Dec: {TH['aircraft_bronze
 w("| 4. The analysis of this folder | Adds no filter on region or altitude. Positions without altitude (2,649) stay out of the bands; only flight-like gaps count as bridged (implied speed 300 to 1,150 km/h, at least 150 km). | tiny | `coverage_stats.json` |")
 w("")
 w("**Plain statement: the map is the archive minus the allowlist (about 71% of the aircraft records of a day are not counted), with the remaining positions thinned to about "
-  f"{tot_s / tot_b * 100:.0f}%.** The thinning costs under 1% of the occupied cells. The allowlist is the step that matters, and its effect by region is not measurable from disk: "
-  "the counts per reason exist, the positions of the dropped aircraft do not. Two directions are clear: "
+  f"{tot_s / tot_b * 100:.0f}%.** The thinning costs under 1% of the occupied cells. The allowlist is the step that matters; its effect by region is measured in section 1b. "
+  "the counts per reason existed, the positions of the dropped aircraft were counted by the step-8 run (section 1b). Two directions were expected, and 1b confirms them: "
   "(a) at cruise, airliners dominate, so the footprint of the map at FL250 and up should be close to the network's own footprint wherever airliners fly; "
   "(b) low-level reception, general-aviation areas, helicopters, and traffic of operators or types that the lists do not know (relevant in regions with many small or unlisted operators) are under-counted, "
-  "so the map is a **lower bound** of what the network hears and cannot show where the network hears only small aircraft.")
+  "so the commercial map is a **lower bound** at low level; at altitude the whole archive adds only a few percent of cells.")
 w("")
-w("**What a full answer needs:** one archive day streamed once, every trace counted per cell, band and admission class, with no identity stored. "
-  "The script is prepared and tested on a synthetic three-trace tar, and has not been run on real data: `s8_archive_footprint.py`. It downloads a 3.4 GB day and decodes all traces "
-  "(minutes of CPU, a few GB of memory), so it belongs after 23:00 Berlin time and needs the owner's approval. Until then no unfiltered map of the source can be drawn from what is on disk.")
+w("**The full answer was measured afterwards, see section 1b.** The step-8 run streamed the whole archive of 29 December without storing it; the numbers of the unfiltered footprint follow.")
+w("")
+U = json.loads((HERE / "source_unfiltered_stats.json").read_text())
+ru = U["run"]
+ut = U["totals"]
+lf = U["low_level_footprint"]
+w("## 1b. The unfiltered footprint: the whole archive of 29 December 2026")
+w("")
+w(f"**Run.** `s8_archive_footprint.py` streamed release `v2026.12.29-planes-readsb-prod-0` (two parts, 3.42 GB) after 23:00 Berlin time, at the lowest CPU and disk priority, 2 threads. "
+  f"Runtime {ru['seconds']} s ({ru['seconds'] // 60} min {ru['seconds'] % 60} s); {ru['traces']:,} aircraft traces (the same count as the product's own manifest for the day) and {ru['positions']:,} positions read; "
+  f"free disk {ru['free_disk_gb_before']} GB before and {ru['free_disk_gb_after']} GB after (nothing stored but {ru['count_rows']:,} count rows); peak memory {ru['peak_memory_gb']} GB. "
+  "Day chosen: 29 December, the day of the Bronze against Silver comparison, with the product manifest and a normal weekday traffic level (25 December has 42% of the aircraft kept because of the holiday, and is not representative). "
+  "Output: positions and aircraft per 55 km cell by altitude band, source kind (ADS-B, MLAT, TIS-B and ADS-R) and class. No per-aircraft row exists; military, privacy-flagged (PIA, LADD) and private aircraft count like any other aircraft and are never listed or looked up. "
+  "The per-cell table stays outside the repository.")
+w("")
+w(f"**What the day holds.** {ut['positions_all']:,} positions; commercial flights (the product's `kept` class) {ut['positions_kept']:,} = {ut['positions_kept'] / ut['positions_all'] * 100:.0f}%. "
+  "By class of the first failed admission test: " + ", ".join(f"{k} {v / ut['positions_all'] * 100:.0f}%" for k, v in ut["positions_by_class"].items()) + ". "
+  "By source: " + ", ".join(f"{k} {v / ut['positions_all'] * 100:.1f}%" for k, v in ut["positions_by_source"].items()) + ". "
+  "By band: " + ", ".join(f"{k} {v / ut['positions_all'] * 100:.0f}%" for k, v in sorted(ut["positions_by_band"].items())) + " (G surface, L under 3,000 ft, M to FL250, H FL250 and up, U no altitude).")
+w("")
+w("**Cells heard, whole archive against commercial flights, same day** (a cell is heard when it holds at least one position; the last two columns compare shares of the cells with traffic evidence; *silver 5 d* is the earlier five-day commercial view).")
+w("")
+w("| Region | Airborne: whole / commercial | Cruise FL250+: whole / commercial | Low or surface: whole / commercial | Share heard: whole / commercial / silver 5 d | Cells heard only by non-commercial | Commercial share of positions |")
+w("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+for r, v in U["regions"].items():
+    a_, c_, l_ = v["cells_heard_airborne"], v["cells_heard_cruise_fl250"], v["cells_heard_low_or_surface"]
+    sh_ = v["share_of_evidence_cells_heard"]
+    w(f"| {r} | {a_['whole_archive']:,} / {a_['commercial_same_day']:,} | {c_['whole_archive']:,} / {c_['commercial_same_day']:,} | {l_['whole_archive']:,} / {l_['commercial_same_day']:,} | "
+      f"{pc(sh_['whole_archive'])} / {pc(sh_['commercial_same_day'])} / {pc(sh_['commercial_silver_5_days'])} | {v['cells_heard_only_by_non_commercial']:,} | {pc(v['commercial_share_of_airborne_positions'])} |")
+aw, ac = lf["cells_airborne"]["whole_archive"], lf["cells_airborne"]["commercial_same_day"]
+w("")
+w(f"**Reading.** At altitude the network's footprint is the airliners' footprint: {aw:,} cells heard in the air against {ac:,} ({(aw / ac - 1) * 100:.0f}% more), {lf['cells_cruise']['whole_archive']:,} against {lf['cells_cruise']['commercial_same_day']:,} at cruise. "
+  f"The footprint at low level is not: {lf['cells_low_or_surface']['whole_archive']:,} cells with a position below 3,000 ft or on the ground against {lf['cells_low_or_surface']['commercial_same_day']:,} for commercial flights the same day "
+  f"({lf['cells_low_or_surface']['whole_archive'] / lf['cells_low_or_surface']['commercial_same_day']:.1f} times) and {lf['cells_low_or_surface']['commercial_silver_5_days']:,} over five days of Silver. "
+  "The extra cells are general aviation, helicopters and other non-airline traffic around airfields, most of all in Oceania, Europe and North America. No region changes from not covered to covered.")
+w("")
+ra = U["receiver_areas"]
+rg = U["ranges_measured_whole_archive_km"]
+w(f"**Receiver areas and ranges from the whole archive.** With one day and the same surface rule (at least 100 ADS-B surface positions and 5 aircraft; the product rule also asks for 3 days) the whole archive shows **{ra['whole_archive']} estimated areas** against {ra['commercial_same_day']} for commercial flights the same day "
+  f"(287 by the five-day commercial rule). Measured against the whole-archive areas, cruise range is p50 {rg['H']['p50_km']:.0f} km and p95 {rg['H']['p95_km']:.0f} km (commercial, five days: 130 and 361), mid level {rg['M']['p50_km']:.0f} and {rg['M']['p95_km']:.0f} km, "
+  f"low level {rg['L']['p50_km']:.0f} and {rg['L']['p95_km']:.0f} km (horizon 125 km): low-level traffic of the whole archive is not concentrated on airports, so its median is not below the cell size. The areas are still estimated, not receiver positions.")
+w("")
+w("**The twelve shadows in the unfiltered view.** *Dark* = share of the shadow's cells with no position above 3,000 ft. A shadow *disappears* if under a quarter of its cells stay dark, *shrinks* if the dark share falls by 10 points or more, else it is *unchanged*.")
+w("")
+w("| # | Area | Dark above 3,000 ft: whole / commercial | Cells heard at cruise: whole / commercial | Heard low or surface: whole / commercial | Cells heard only by non-commercial | Verdict |")
+w("| ---: | --- | ---: | ---: | ---: | ---: | --- |")
+for x in U["shadows"]:
+    d_, c_, l_ = x["dark_share_of_cells_above_3000ft"], x["cells_heard_at_cruise_fl250"], x["cells_heard_low_or_surface"]
+    w(f"| {x['rank']} | {x['name']} | {pc(d_['whole_archive'])} / {pc(d_['commercial_same_day'])} | {pc(c_['whole_archive'])} / {pc(c_['commercial_same_day'])} | {pc(l_['whole_archive'])} / {pc(l_['commercial_same_day'])} | {x['cells_heard_only_by_non_commercial']} | {x['verdict']} |")
+nd = sum(1 for x in U["shadows"] if x["verdict"] == "disappears")
+ns = sum(1 for x in U["shadows"] if x["verdict"] == "shrinks")
+w("")
+w(f"**Result: {nd} of 12 shadows disappear and {ns} shrink.** The shadows are network holes, not artefacts of the commercial filter: where airliners vanish, small aircraft and helicopters are not heard either. "
+  "Counting every aircraft adds a few percent of cells at the edges, nothing inside. The mid-Atlantic area stays 100% dark, as expected for open water beyond any land receiver.")
+w("")
+w("Limits of 1b: one day, not five; the receiver-area rule has no three-day test; a cell heard by one aircraft counts as heard; military, PIA and private aircraft are in the counts but cannot be separated here (the `flags` class covers military, interesting, PIA and LADD addresses that were not already rejected as non-ICAO), "
+  "which is intended. The first failed test decides the class, so an address that is both flagged and lacking a category counts as `flags` only for the positions analysed.")
 w("")
 w("## 2. Access levels of adsb.lol (public pages, read 2027-01-01)")
 w("")
@@ -177,11 +231,11 @@ w("| Published by the sources | Measured here | Unknown or not verified |")
 w("| --- | --- | --- |")
 w("| Archive and live are the same unfiltered feed; both carry ADS-B, MLAT, TIS-B; archive tags the source per point; licence ODbL-1.0; access levels and prices of adsb.lol; about 14,000 connections and 9,800 aircraft at once; coverage \"follows the receivers\"; no satellite data mentioned. | "
   "What the map shows through commercial flights: density, shadows, estimated receiver areas, ranges; the share lost per step between archive and Silver; the share of each shadow within reach of land. | "
-  "The footprint of the unfiltered archive (needs `s8`); receiver counts and positions of adsb.lol; how readsb thins trace files; whether live differs from the archive in any region; other networks' real coverage (claims only); prices of Aireon, Spire, FlightAware Firehose, OpenSky commercial licences, ADS-B Exchange commercial use. |")
+  "Receiver counts and positions of adsb.lol; how readsb thins trace files; whether live differs from the archive in any region; other networks' real coverage (claims only); prices of Aireon, Spire, FlightAware Firehose, OpenSky commercial licences, ADS-B Exchange commercial use. |")
 w("")
 w("## 8. Limits")
 w("")
-w("- The map is a lower bound of the network's footprint; its dropped aircraft are not recoverable from disk.")
+w("- The commercial map is a lower bound of the network's footprint; the whole-archive map (1b) covers one day only.")
 w("- \"Within reach of land\" is geometry (radio horizon to the nearest land cell of Natural Earth at 55 km), not a statement that a receiver exists or is allowed there.")
 w("- Vendor claims about other networks are marketing statements, several are old or from search summaries; none was checked against data.")
 w("- OpenSky's own page could not be read (404); RadarBox's (403). No account, payment or key was used; pages were read as text only.")

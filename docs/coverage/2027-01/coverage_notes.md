@@ -177,7 +177,9 @@ uv run --no-project s4_render.py      # maps: master (PNG, PDF), 1200x1200 and 1
 uv run --no-project s6_notes.py       # this file
 uv run --no-project s7_source.py      # source_stats.json: what is dropped between the archive and the map, reach of the shadows from land
 uv run --no-project s9_source_notes.py  # source_coverage.md: coverage of the source itself, access levels, market context
-# s8_archive_footprint.py is prepared for a later run on one raw archive day (heavy, after 23:00 Berlin time, with the owner's approval)
+# s8_archive_footprint.py streams one raw archive day (run on 29 December 2026 after 23:00 Berlin time, with the owner's approval; nothing is stored)
+uv run --no-project s10_unfiltered.py   # source_unfiltered_stats.json: whole archive against commercial flights, shadows, low level
+uv run --no-project s4_render.py both archive   # whole-archive master and 1200x1200 crop
 ```
 
 Credits: positions from the adsb.lol archive (ODbL-1.0), cleaned by AirLaneLog; Natural Earth (public domain) for land, coast and borders; Host Grotesk (SIL OFL 1.1) from the Leosforge brand kit, used for all text because Atkinson Hyperlegible Next has only a slashed zero. The shadow and receiver layers are a derived database of the archive: not for public release before the ODbL share-alike check of the owner.

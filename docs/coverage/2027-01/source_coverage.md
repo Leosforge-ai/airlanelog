@@ -4,7 +4,7 @@ The owner's question: *if we also got the live stream, or paid for data, which a
 
 ## 1. Is our map the whole archive? No: it is the archive minus a filter
 
-The positions behind the map are the Silver positions of AirLaneLog. Between the archive and Silver the code path drops or thins data in the steps below (`src/airlanelog/archive.py`, `traces.py`, `ingest.py`, `tracks.py`). Shares are measured from the ingest manifests of the product (every day on disk) and from Bronze against Silver for 29 December. The raw archive is never stored, so what the dropped aircraft did cannot be measured from disk.
+The positions behind the map are the Silver positions of AirLaneLog. Between the archive and Silver the code path drops or thins data in the steps below (`src/airlanelog/archive.py`, `traces.py`, `ingest.py`, `tracks.py`). Shares are measured from the ingest manifests of the product (every day on disk) and from Bronze against Silver for 29 December. The raw archive is never stored; the dropped aircraft were counted by a separate streaming run (section 1b).
 
 | Step | What it drops or thins | Share | How measured |
 | --- | --- | ---: | --- |
@@ -21,9 +21,56 @@ The positions behind the map are the Silver positions of AirLaneLog. Between the
 | 3. Leg stitching | Aircraft with positions on 29 Dec: 15,720 in Bronze, 15,664 in Silver. | 0.4% of aircraft | same |
 | 4. The analysis of this folder | Adds no filter on region or altitude. Positions without altitude (2,649) stay out of the bands; only flight-like gaps count as bridged (implied speed 300 to 1,150 km/h, at least 150 km). | tiny | `coverage_stats.json` |
 
-**Plain statement: the map is the archive minus the allowlist (about 71% of the aircraft records of a day are not counted), with the remaining positions thinned to about 59%.** The thinning costs under 1% of the occupied cells. The allowlist is the step that matters, and its effect by region is not measurable from disk: the counts per reason exist, the positions of the dropped aircraft do not. Two directions are clear: (a) at cruise, airliners dominate, so the footprint of the map at FL250 and up should be close to the network's own footprint wherever airliners fly; (b) low-level reception, general-aviation areas, helicopters, and traffic of operators or types that the lists do not know (relevant in regions with many small or unlisted operators) are under-counted, so the map is a **lower bound** of what the network hears and cannot show where the network hears only small aircraft.
+**Plain statement: the map is the archive minus the allowlist (about 71% of the aircraft records of a day are not counted), with the remaining positions thinned to about 59%.** The thinning costs under 1% of the occupied cells. The allowlist is the step that matters; its effect by region is measured in section 1b. the counts per reason existed, the positions of the dropped aircraft were counted by the step-8 run (section 1b). Two directions were expected, and 1b confirms them: (a) at cruise, airliners dominate, so the footprint of the map at FL250 and up should be close to the network's own footprint wherever airliners fly; (b) low-level reception, general-aviation areas, helicopters, and traffic of operators or types that the lists do not know (relevant in regions with many small or unlisted operators) are under-counted, so the commercial map is a **lower bound** at low level; at altitude the whole archive adds only a few percent of cells.
 
-**What a full answer needs:** one archive day streamed once, every trace counted per cell, band and admission class, with no identity stored. The script is prepared and tested on a synthetic three-trace tar, and has not been run on real data: `s8_archive_footprint.py`. It downloads a 3.4 GB day and decodes all traces (minutes of CPU, a few GB of memory), so it belongs after 23:00 Berlin time and needs the owner's approval. Until then no unfiltered map of the source can be drawn from what is on disk.
+**The full answer was measured afterwards, see section 1b.** The step-8 run streamed the whole archive of 29 December without storing it; the numbers of the unfiltered footprint follow.
+
+## 1b. The unfiltered footprint: the whole archive of 29 December 2026
+
+**Run.** `s8_archive_footprint.py` streamed release `v2026.12.29-planes-readsb-prod-0` (two parts, 3.42 GB) after 23:00 Berlin time, at the lowest CPU and disk priority, 2 threads. Runtime 402 s (6 min 42 s); 61,722 aircraft traces (the same count as the product's own manifest for the day) and 93,637,782 positions read; free disk 26.4 GB before and 26.4 GB after (nothing stored but 143,557 count rows); peak memory 0.28 GB. Day chosen: 29 December, the day of the Bronze against Silver comparison, with the product manifest and a normal weekday traffic level (25 December has 42% of the aircraft kept because of the holiday, and is not representative). Output: positions and aircraft per 55 km cell by altitude band, source kind (ADS-B, MLAT, TIS-B and ADS-R) and class. No per-aircraft row exists; military, privacy-flagged (PIA, LADD) and private aircraft count like any other aircraft and are never listed or looked up. The per-cell table stays outside the repository.
+
+**What the day holds.** 93,637,782 positions; commercial flights (the product's `kept` class) 40,312,481 = 43%. By class of the first failed admission test: kept 43%, category 30%, type 8%, designator 8%, callsign 6%, flags 5%, non_icao 0%. By source: adsb 96.3%, adsr 1.7%, mlat 1.5%, tisb 0.5%. By band: G 13%, H 26%, L 25%, M 36%, U 0% (G surface, L under 3,000 ft, M to FL250, H FL250 and up, U no altitude).
+
+**Cells heard, whole archive against commercial flights, same day** (a cell is heard when it holds at least one position; the last two columns compare shares of the cells with traffic evidence; *silver 5 d* is the earlier five-day commercial view).
+
+| Region | Airborne: whole / commercial | Cruise FL250+: whole / commercial | Low or surface: whole / commercial | Share heard: whole / commercial / silver 5 d | Cells heard only by non-commercial | Commercial share of positions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Europe | 3,401 / 3,267 | 3,362 / 3,229 | 1,091 / 414 | 64% / 61% / 65% | 134 | 43% |
+| North America | 6,618 / 6,390 | 6,594 / 6,378 | 1,667 / 606 | 52% / 50% / 54% | 228 | 42% |
+| South America | 2,457 / 2,227 | 2,427 / 2,203 | 124 / 49 | 36% / 33% / 44% | 230 | 44% |
+| Africa | 735 / 657 | 722 / 646 | 28 / 12 | 8% / 8% / 9% | 78 | 38% |
+| Middle East | 772 / 695 | 735 / 680 | 113 / 64 | 34% / 31% / 35% | 77 | 59% |
+| South Asia | 875 / 845 | 871 / 841 | 46 / 23 | 25% / 24% / 28% | 30 | 66% |
+| East Asia | 1,967 / 1,823 | 1,931 / 1,797 | 209 / 125 | 16% / 15% / 17% | 144 | 48% |
+| Oceania | 1,853 / 1,732 | 1,807 / 1,690 | 299 / 58 | 33% / 31% / 36% | 121 | 19% |
+| North Atlantic | 443 / 412 | 440 / 409 | 6 / 6 | 5% / 5% / 7% | 31 | 58% |
+| Pacific | 515 / 460 | 513 / 458 | 6 / 2 | 2% / 2% / 3% | 55 | 45% |
+| Other | 137 / 119 | 137 / 119 | 0 / 0 | 1% / 1% / 2% | 18 | 74% |
+
+**Reading.** At altitude the network's footprint is the airliners' footprint: 19,773 cells heard in the air against 18,627 (6% more), 19,539 against 18,450 at cruise. The footprint at low level is not: 3,589 cells with a position below 3,000 ft or on the ground against 1,359 for commercial flights the same day (2.6 times) and 1,858 over five days of Silver. The extra cells are general aviation, helicopters and other non-airline traffic around airfields, most of all in Oceania, Europe and North America. No region changes from not covered to covered.
+
+**Receiver areas and ranges from the whole archive.** With one day and the same surface rule (at least 100 ADS-B surface positions and 5 aircraft; the product rule also asks for 3 days) the whole archive shows **325 estimated areas** against 233 for commercial flights the same day (287 by the five-day commercial rule). Measured against the whole-archive areas, cruise range is p50 124 km and p95 338 km (commercial, five days: 130 and 361), mid level 59 and 194 km, low level 56 and 135 km (horizon 125 km): low-level traffic of the whole archive is not concentrated on airports, so its median is not below the cell size. The areas are still estimated, not receiver positions.
+
+**The twelve shadows in the unfiltered view.** *Dark* = share of the shadow's cells with no position above 3,000 ft. A shadow *disappears* if under a quarter of its cells stay dark, *shrinks* if the dark share falls by 10 points or more, else it is *unchanged*.
+
+| # | Area | Dark above 3,000 ft: whole / commercial | Cells heard at cruise: whole / commercial | Heard low or surface: whole / commercial | Cells heard only by non-commercial | Verdict |
+| ---: | --- | ---: | ---: | ---: | ---: | --- |
+| 1 | Syria, Iraq, SE Turkey | 62% / 65% | 38% / 34% | 2% / 2% | 19 | unchanged |
+| 2 | Central-eastern China | 79% / 81% | 20% / 18% | 0% / 0% | 8 | unchanged |
+| 3 | Arabian Sea, west India | 86% / 86% | 14% / 14% | 0% / 0% | 3 | unchanged |
+| 4 | South China Sea | 85% / 86% | 15% / 14% | 0% / 0% | 4 | unchanged |
+| 5 | Sumatra, Java Sea, Borneo | 83% / 84% | 17% / 15% | 0% / 0% | 8 | unchanged |
+| 6 | Kurils and NW Pacific | 96% / 97% | 4% / 3% | 0% / 0% | 3 | unchanged |
+| 7 | Mid-Atlantic tracks | 100% / 100% | 0% / 0% | 0% / 0% | 0 | unchanged |
+| 8 | Bay of Bengal, Myanmar | 80% / 83% | 20% / 17% | 0% / 0% | 11 | unchanged |
+| 9 | Bahamas to Bermuda | 87% / 89% | 13% / 11% | 0% / 0% | 6 | unchanged |
+| 10 | Newfoundland offshore | 69% / 70% | 31% / 30% | 0% / 0% | 6 | unchanged |
+| 11 | East China Sea, Ryukyu | 77% / 78% | 23% / 22% | 0% / 0% | 4 | unchanged |
+| 12 | West of Ireland | 89% / 91% | 11% / 9% | 0% / 0% | 9 | unchanged |
+
+**Result: 0 of 12 shadows disappear and 0 shrink.** The shadows are network holes, not artefacts of the commercial filter: where airliners vanish, small aircraft and helicopters are not heard either. Counting every aircraft adds a few percent of cells at the edges, nothing inside. The mid-Atlantic area stays 100% dark, as expected for open water beyond any land receiver.
+
+Limits of 1b: one day, not five; the receiver-area rule has no three-day test; a cell heard by one aircraft counts as heard; military, PIA and private aircraft are in the counts but cannot be separated here (the `flags` class covers military, interesting, PIA and LADD addresses that were not already rejected as non-ICAO), which is intended. The first failed test decides the class, so an address that is both flagged and lacking a category counts as `flags` only for the positions analysed.
 
 ## 2. Access levels of adsb.lol (public pages, read 2027-01-01)
 
@@ -105,11 +152,11 @@ Deserts are not among the twelve. Africa as a whole is almost dark in the archiv
 
 | Published by the sources | Measured here | Unknown or not verified |
 | --- | --- | --- |
-| Archive and live are the same unfiltered feed; both carry ADS-B, MLAT, TIS-B; archive tags the source per point; licence ODbL-1.0; access levels and prices of adsb.lol; about 14,000 connections and 9,800 aircraft at once; coverage "follows the receivers"; no satellite data mentioned. | What the map shows through commercial flights: density, shadows, estimated receiver areas, ranges; the share lost per step between archive and Silver; the share of each shadow within reach of land. | The footprint of the unfiltered archive (needs `s8`); receiver counts and positions of adsb.lol; how readsb thins trace files; whether live differs from the archive in any region; other networks' real coverage (claims only); prices of Aireon, Spire, FlightAware Firehose, OpenSky commercial licences, ADS-B Exchange commercial use. |
+| Archive and live are the same unfiltered feed; both carry ADS-B, MLAT, TIS-B; archive tags the source per point; licence ODbL-1.0; access levels and prices of adsb.lol; about 14,000 connections and 9,800 aircraft at once; coverage "follows the receivers"; no satellite data mentioned. | What the map shows through commercial flights: density, shadows, estimated receiver areas, ranges; the share lost per step between archive and Silver; the share of each shadow within reach of land. | Receiver counts and positions of adsb.lol; how readsb thins trace files; whether live differs from the archive in any region; other networks' real coverage (claims only); prices of Aireon, Spire, FlightAware Firehose, OpenSky commercial licences, ADS-B Exchange commercial use. |
 
 ## 8. Limits
 
-- The map is a lower bound of the network's footprint; its dropped aircraft are not recoverable from disk.
+- The commercial map is a lower bound of the network's footprint; the whole-archive map (1b) covers one day only.
 - "Within reach of land" is geometry (radio horizon to the nearest land cell of Natural Earth at 55 km), not a statement that a receiver exists or is allowed there.
 - Vendor claims about other networks are marketing statements, several are old or from search summaries; none was checked against data.
 - OpenSky's own page could not be read (404); RadarBox's (403). No account, payment or key was used; pages were read as text only.

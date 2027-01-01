@@ -209,7 +209,7 @@ def set_view(ax, extent):
     ax.set_autoscale_on(False)
 
 
-def base_map(ax, theme, crs, extent, wpx, hpx, *, grid_label=None, low_outline=False, lw=1.0, reach=False):
+def base_map(ax, theme, crs, extent, wpx, hpx, *, grid_label=None, low_outline=False, lw=1.0, reach=False, outline=None):
     T = THEMES[theme]
     set_view(ax, extent)
     ax.set_facecolor(T["ocean"])
@@ -229,6 +229,8 @@ def base_map(ax, theme, crs, extent, wpx, hpx, *, grid_label=None, low_outline=F
         cs.set_linewidth(0)
     ax.add_geometries(BORDERS, PC, facecolor="none", edgecolor=T["border"], linewidth=0.35 * lw, zorder=3)
     ax.add_geometries(COAST, PC, facecolor="none", edgecolor=T["coast"], linewidth=0.4 * lw, zorder=3)
+    if outline is not None:  # edge of the area heard by commercial flights only (comparison line)
+        ax.contour(xs, ys, (ok & outline[idx]).astype(float), levels=[0.5], colors=[T["ink2"]], linewidths=0.9 * lw, linestyles="-", zorder=4)
     if low_outline:
         m = ok & (PL[idx] >= 30)
         ax.contour(xs, ys, m.astype(float), levels=[0.5], colors=[T["ink"]], linewidths=0.8 * lw, linestyles="-", zorder=4)
@@ -454,7 +456,7 @@ def legend_panel(fig, theme, rect, fs=10.5):
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.axis("off")
-    step = 0.112
+    step = 0.104 if OUTLINE is not None else 0.112
     y = 0.955
     bold = lambda yy, s_: ax.text(0.21, yy, s_, fontproperties=FP("text", 700, fs), color=T["ink"], va="center", ha="left")
     avail = rect[2] * fig.get_size_inches()[0] * 0.79 - 0.05  # inches between the text start and the right margin
@@ -474,6 +476,11 @@ def legend_panel(fig, theme, rect, fs=10.5):
     bold(y + 0.028, "Shadow area (numbered)")
     sub(y - 0.03, "flights go in and come out, none heard inside")
     y -= step
+    if OUTLINE is not None:
+        ax.plot([0.0, 0.17], [y, y], color=T["ink2"], lw=1.6)
+        bold(y + 0.028, "Edge of the area airliners hear")
+        sub(y - 0.03, "commercial flights only, same day (comparison)")
+        y -= step
     ax.add_patch(Rectangle((0.0, y - 0.04), 0.17, 0.08, fill=False, ec=T["ink3"], hatch="....", lw=0.6))
     bold(y + 0.028, "Beyond any land receiver")
     sub(y - 0.03, f"open water over {HOR35:.0f} km from land (computed)")
@@ -698,6 +705,8 @@ def legend_row(fig, theme, W, H, m, y, fs, items=None):
     for (kind, lab), w in zip(items, widths, strict=True):
         if kind == "hatch":
             ax.add_patch(Rectangle((x, y - 0.08), 0.3, 0.16, fill=False, ec=T["hatch"], hatch="////", lw=0.8))
+        elif kind == "line":
+            ax.plot([x, x + 0.3], [y, y], color=T["ink2"], lw=1.6)
         elif kind == "dots":
             ax.add_patch(Rectangle((x, y - 0.08), 0.3, 0.16, fill=False, ec=T["ink3"], hatch="....", lw=0.6))
         else:
@@ -788,6 +797,137 @@ def render_source_crop(theme, W=6.0, H=6.0, dpi=200):
     return fig
 
 
+class use_archive:
+    """Swap the module-level view (positions, ranges, receiver areas) for the whole-archive one while a figure is built."""
+
+    names = ("PH", "PL", "VMAX", "RNG", "P95", "P50", "OUTLINE")
+
+    def __enter__(self):
+        g = globals()
+        self.old = {k: g[k] for k in self.names}
+        arc = np.load(WORK / "archive_arrays.npz")
+        g["PH"], g["PL"] = arc["PH"], arc["PL"] + arc["PG"] * 0
+        g["VMAX"] = float(np.quantile(g["PH"][g["PH"] > 0], 0.995))
+        g["RNG"] = json.loads((WORK / "receiver_areas_archive.json").read_text())
+        g["P95"], g["P50"] = g["RNG"]["range_by_band"]["H"]["p95_km"], g["RNG"]["range_by_band"]["H"]["p50_km"]
+        g["OUTLINE"] = (arc["KL"] + arc["KM"] + arc["KH"]) > 0
+        g["UNF"] = json.loads((HERE / "source_unfiltered_stats.json").read_text())
+        return self
+
+    def __exit__(self, *exc):
+        globals().update(self.old)
+
+
+OUTLINE = None
+UNF = None
+
+
+def render_archive_master(theme, dpi=300):
+    with use_archive():
+        return _render_archive_master(theme, dpi)
+
+
+def _render_archive_master(theme, dpi):
+    T = THEMES[theme]
+    W, H = 16.0, 16.5
+    MT = 2.1
+    fig = plt.figure(figsize=(W, H), dpi=dpi, facecolor=T["bg"])
+    u = UNF["totals"]
+    lf = UNF["low_level_footprint"]
+    n_areas = len(RNG["receiver_areas"])
+    f = lambda xin, yin_top, win, hin: [xin / W, 1 - (yin_top + hin) / H, win / W, hin / H]
+    put_logo_left(fig, theme, 0.5, 0.3, 0.55, dpi)
+    fig.text(0.5 / W, 1 - 1.08 / H, "Whole adsb.lol archive, 29 December 2026", fontproperties=FP("display", 700, 28), color=T["ink"], va="top")
+    sub_txt = (f"every trace of the day, nothing filtered   ·   {u['positions_all'] / 1e6:.1f} million positions from 61,722 aircraft   ·   equal-area grid, 55 km cells   ·   "
+               f"{n_areas} estimated receiver areas   ·   {N_SH} shadow areas of commercial flights, numbered")
+    fig.text(0.5 / W, 1 - 1.66 / H, "\n".join(wrap_to_width(fig, sub_txt, FP("text", 400, 13), W - 1.0)), fontproperties=FP("text", 400, 13), color=T["ink2"], va="top")
+    crs = world_crs()
+    ext = world_extent(crs)
+    map_w = 15.0
+    map_h = map_w * (ext[3] - ext[2]) / (ext[1] - ext[0])
+    ax = fig.add_axes(f(0.5, MT, map_w, map_h), projection=crs)
+    base_map(ax, theme, crs, ext, int(map_w * dpi), int(map_h * dpi), lw=1.0, reach=True, outline=OUTLINE)
+    draw_shadows(ax, theme, lw=1.0)
+    draw_receivers(ax, theme, crs, ext, rings="p95", ms=3.2, lw=1.0)
+    panels = [("Europe and the Mediterranean", laea(22, 46), (-2950e3, 2950e3, -2190e3, 2190e3)),
+              ("East and South-East Asia", laea(112, 30), (-3300e3, 3300e3, -2440e3, 2440e3))]
+    for _, c, e in panels:
+        box_outline(ax, theme, crs, c, e, lw=0.7)
+    texts, marks = label_shadows(ax, theme, crs, range(N_SH), fs=10.5, chip_size=9, offsets=LABEL_OFFSETS.get("world_archive", {}))
+    check_labels(fig, ax, crs, texts, marks, f"archive master {theme}")
+    scale_bar(ax, theme, crs, ext, 2000, x_frac=0.03, y_frac=0.05, fs=10)
+    set_view(ax, ext)
+    y_top = MT + map_h + 0.35
+    w_in = 5.2
+    for n, (name, c, e) in enumerate(panels):
+        h_in = w_in * (e[3] - e[2]) / (e[1] - e[0])
+        x_in = 0.5 + n * (w_in + 0.3)
+        fig.text(x_in / W, 1 - y_top / H, name, fontproperties=FP("display", 700, 14), color=T["ink"], va="top")
+        a2 = fig.add_axes(f(x_in, y_top + 0.42, w_in, h_in), projection=c)
+        base_map(a2, theme, c, e, int(w_in * dpi), int(h_in * dpi), low_outline=True, lw=1.3, outline=OUTLINE)
+        draw_shadows(a2, theme, lw=1.3)
+        draw_receivers(a2, theme, c, e, rings=None, examples=6, ms=4.8, lw=1.4)
+        label_shadows(a2, theme, c, range(N_SH), fs=9.5, chip_size=8.5, with_text=False)
+        scale_bar(a2, theme, c, e, 500, x_frac=0.04, y_frac=0.06, fs=10)
+        set_view(a2, e)
+    range_panel(fig, theme, f(2.05, MT + 4.25, 3.0, 1.5), fs=10)
+    x_leg = 0.5 + 2 * (w_in + 0.3)
+    legend_panel(fig, theme, f(x_leg, y_top + 0.42, W - 0.5 - x_leg, 4.55), fs=10.5)
+    r = UNF["regions"]
+    air_w = sum(v["cells_heard_airborne"]["whole_archive"] for v in r.values())
+    air_k = sum(v["cells_heard_airborne"]["commercial_same_day"] for v in r.values())
+    kept_share = u["positions_kept"] / u["positions_all"]
+    lines = [
+        (f"This map is the whole archive of 29 December 2026: all 61,722 traces, {u['positions_all'] / 1e6:.1f} million positions, no filter. Commercial flights, the view of the earlier map, are "
+         f"29% of the aircraft and {kept_share * 100:.0f}% of the positions; the grey line is the edge of the area they hear. The whole archive hears {air_w:,} cells in the air against {air_k:,} "
+         f"({(air_w / air_k - 1) * 100:.0f}% more) and {lf['cells_low_or_surface']['whole_archive']:,} cells at low level or on the ground against {lf['cells_low_or_surface']['commercial_same_day']:,} "
+         f"({lf['cells_low_or_surface']['whole_archive'] / lf['cells_low_or_surface']['commercial_same_day']:.1f} times). None of the twelve shadows disappears."),
+        ("Measured: the received positions of the day and the ranges. Estimated: the receiver areas (a 55 km cell with at least 100 ADS-B surface positions from 5 or more aircraft on this one day). "
+        "Shadows: the areas of the commercial view (at least 4,000 km of bridged gap in a cell, 25 to 29 December), drawn for comparison."),
+        "Military, privacy-flagged and private aircraft count towards the footprint like any other aircraft; none is listed or looked up. The day was streamed and counted; no raw data was stored.",
+        ("Positions: adsb.lol archive of 29 December 2026 (ODbL-1.0), counted by AirLaneLog.  Basemap: Natural Earth (public domain).  Projections: Robinson (world), Lambert azimuthal equal-area (insets).  "
+        "Produced by script docs/coverage/2027-01/."),
+    ]
+    y_f = y_top + 0.42 + 4.6 + 0.25
+    footer_text(fig, theme, 0.5 / W, 1 - y_f / H, lines, 9.6, W - 1.0)
+    return fig
+
+
+def render_archive_crop(theme, W=6.0, H=6.0, dpi=200):
+    with use_archive():
+        return _render_archive_crop(theme, W, H, dpi)
+
+
+def _render_archive_crop(theme, W, H, dpi):
+    T = THEMES[theme]
+    fig = plt.figure(figsize=(W, H), dpi=dpi, facecolor=T["bg"])
+    m = 0.3
+    crop_scaffold(fig, theme, W, H, dpi, "Where adsb.lol\ncannot hear aircraft", m, 0.78)
+    crs = world_crs()
+    ext = world_extent(crs)
+    w_in = W - 2 * m
+    h_in = w_in * (ext[3] - ext[2]) / (ext[1] - ext[0])
+    y_map = 1.72
+    ax = fig.add_axes([m / W, 1 - (y_map + h_in) / H, w_in / W, h_in / H], projection=crs)
+    base_map(ax, theme, crs, ext, int(w_in * dpi), int(h_in * dpi), lw=0.9, outline=OUTLINE)
+    draw_shadows(ax, theme, lw=1.0)
+    draw_receivers(ax, theme, crs, ext, rings=None, ms=2.8, lw=0.8)
+    texts, marks = label_shadows(ax, theme, crs, [0, 1, 2, 6], fs=11, chip_size=3.5, offsets=LABEL_OFFSETS.get("crop_world", {}), names=CROP_NAMES, chips=False)
+    set_view(ax, ext)
+    check_labels(fig, ax, crs, texts, marks, f"archive crop {theme}")
+    r = UNF["regions"]
+    lf = UNF["low_level_footprint"]["cells_low_or_surface"]
+    items = [(f"{r['Europe']['share_of_evidence_cells_heard']['whole_archive'] * 100:.0f}% / {r['Africa']['share_of_evidence_cells_heard']['whole_archive'] * 100:.0f}%",
+              "of cells heard, Europe", "against Africa"),
+             (f"{lf['whole_archive'] / lf['commercial_same_day']:.1f}x", "more cells heard at low", "level than by airliners"),
+             ("0 of 12", "shadows disappear when", "every aircraft counts")]
+    y_num = y_map + h_in + 0.3
+    big_numbers(fig, theme, W, H, m, y_num, items, 25, 11, fr=(0.33, 0.33, 0.34))
+    legend_row(fig, theme, W, H, m, y_num + 1.1, 11, items=(("hatch", "Shadow (seen, not heard)"), ("line", "Airliner edge"), ("marker", "Est. receiver area")))
+    credit_line(fig, theme, W, H, m, H - 0.17, text="Data: adsb.lol (ODbL-1.0), whole archive of 29 Dec 2026. Map: Natural Earth.")
+    return fig
+
+
 def render_asia(theme, dpi=200):
     """1200 x 1200 second image: Asia zoom, same header, numbers and credit style."""
     T = THEMES[theme]
@@ -849,7 +989,7 @@ def save(fig, stem, dpi, svg=False, margin=0.3):
 
 if __name__ == "__main__":
     themes = ["light", "dark"] if len(sys.argv) < 2 or sys.argv[1] == "both" else [sys.argv[1]]
-    kinds = ["master", "square", "portrait", "asia", "source"] if len(sys.argv) < 3 or sys.argv[2] == "all" else [sys.argv[2]]
+    kinds = ["master", "square", "portrait", "asia", "source", "archive"] if len(sys.argv) < 3 or sys.argv[2] == "all" else [sys.argv[2]]
     for th in themes:
         if "master" in kinds:
             save(render_master(th), f"airlanelog_coverage_master_{th}", 300, svg=True, margin=0.5)
@@ -857,6 +997,9 @@ if __name__ == "__main__":
             save(render_world_crop(th, 6.0, 6.0), f"airlanelog_coverage_1200x1200_{th}", 200)
         if "portrait" in kinds:
             save(render_world_crop(th, 5.4, 6.75), f"airlanelog_coverage_1080x1350_{th}", 200, margin=0.27)
+        if "archive" in kinds:
+            save(render_archive_master(th), f"airlanelog_archive_master_{th}", 300, svg=True, margin=0.5)
+            save(render_archive_crop(th), f"airlanelog_archive_1200x1200_{th}", 200)
         if "source" in kinds:
             save(render_source_crop(th), f"airlanelog_coverage_1200x1200_source_{th}", 200)
         if "asia" in kinds:
