@@ -3,13 +3,14 @@ version = "m3-5"
 # publication. The pound value is converted at 0.45359237 kg per lb and rounded to whole kilograms. The ACD lists one value per ICAO
 # designator; its dictionary names the aircraft manufacturer manual as the origin. Missing values remain NULL.
 #
-# Seat priors (seats, the second step of the seat rule, label TYPE_SEAT_PRIOR; applied from the first day prepared after 2027-01-01):
-# the manufacturer's own published typical seating for the standard cabin of the type, as its airport planning document, specification
-# sheet or brochure gives it: the typical two-class figure for mainline jets (Airbus, Boeing), the typical single-class figure for
-# regional jets and turboprops (Embraer, ATR), and the three-class total where the manufacturer publishes only that for the type
-# (747-400, 747-8). Never the maximum certified or exit-limit figure. Every value names its manufacturer document and the access date in
-# seat_source. A type without a manufacturer figure keeps seats NULL and stays on the BTS T-100 class and distance default.
-# The seat order is: (1) BTS T-100 seats observed for the type, (2) this prior, (3) the T-100 class and distance default.
+# Seat priors (seats, the second step of the seat rule, label TYPE_SEAT_PRIOR; applied from the first day prepared after 2027-01-01 is merged).
+# The seat order is: (1) BTS T-100 seats observed for the type, (2) this prior, (3) the T-100 class and distance default. Dedicated freighters take no prior.
+# RULE of step 2, stated once: the typical seating the manufacturer itself publishes for the standard passenger cabin of the type, on one class basis per
+# kind of aircraft: typical TWO-class for mainline jets (Airbus, Boeing; Boeing's "mixed class" of two cabins counts); typical THREE-class only where the
+# manufacturer publishes no typical two-class for the type (747-400, 747-8); typical SINGLE-class for regional jets and turboprops (Embraer, ATR), at the
+# nominal or standard-configuration pitch. Never a maximum certified, exit-limit, all-economy, high-density, baseline or spec-weight figure. A type whose
+# manufacturer publishes no typical figure (777-300: only a baseline of 451 seats) keeps seats NULL and stays on the T-100 class and distance default.
+# Every value names its manufacturer document and the access date in seat_source; a document that is no longer online names the archive copy and its SHA-256.
 
 [[types]]
 code = "A19N"
@@ -44,8 +45,8 @@ mtow_verified = false
 
 [[types]]
 code = "A318"
-seats = 132
-seat_source = "Airbus Aircraft Characteristics AC A318 (Jul 2026), 'Standard Seating Capacity 132 (Single-Class)', https://mediaassets.airbus.com/pm_38_916_916233-ndc78dwuma.pdf?fileName=aca31801-jul-2026.pdf, accessed 2027-01-01"
+seats = 107
+seat_source = "Airbus Aircraft Characteristics AC A318 (Jul 2026) figure 2-4-1-991-007-A01 'Interior Arrangements - Plan View, Typical Configuration - Two-Class': 'Passenger seats (107 total), first class 8 seats, economy class 99 seats' (the text of the same document gives Standard Seating Capacity 132 single-class, not taken), https://mediaassets.airbus.com/pm_38_916_916233-ndc78dwuma.pdf?fileName=aca31801-jul-2026.pdf, accessed 2027-01-01"
 mtow_kg = 68000
 mtow_source = "FAA ACD MTOW_lb 149914 lb"
 seat_verified = true
@@ -287,8 +288,8 @@ mtow_verified = false
 
 [[types]]
 code = "B748"
-seats = 515
-seat_source = "Boeing Airplane Characteristics for Airport Planning D6-58326-3 Rev E (Jan 2026) 2.1.2 Model 747-8, typical seating including upper deck: 48 business upper deck + 19 first, 96 business, 352 economy main deck = 515 (three-class), https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-8_Rev_E.pdf, accessed 2027-01-01"
+seats = 467
+seat_source = "Boeing Airplane Characteristics for Airport Planning D6-58326-3 Rev E (Jan 2026) 2.4.1 'Typical Interior Arrangements: Model 747-8, Three Class, 467 Passengers' (the General Characteristics row 2.1.2 splits the typical seating as 48 upper deck + 19 first, 96 business, 352 economy on the main deck; the stated total of the typical arrangement is taken), https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-8_Rev_E.pdf, accessed 2027-01-01"
 mtow_kg = 447696
 mtow_source = "FAA ACD MTOW_lb 987000 lb"
 seat_verified = true
@@ -336,11 +337,9 @@ mtow_verified = false
 
 [[types]]
 code = "B773"
-seats = 451
-seat_source = "Boeing Airplane Characteristics for Airport Planning D6-58329-1 Rev E (Dec 2024) 2.1.4 Model 777-300, two-class 451 (40 first + 411 economy), https://www.boeing.com/content/dam/boeing/v2/airports/acaps/777-200-200ER-300_Rev_E.pdf, accessed 2027-01-01"
 mtow_kg = 299371
 mtow_source = "FAA ACD MTOW_lb 660000 lb"
-seat_verified = true
+seat_verified = false
 mtow_verified = false
 
 [[types]]

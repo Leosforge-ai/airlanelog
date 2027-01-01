@@ -181,11 +181,12 @@ def test_registry_covers_all_types_and_flags_unverified():
     assert all(not e.mtow_verified for e in entries.values())
     # The FAA file has no seat column: the seat priors are the manufacturers' typical seating, each with its own document and access date.
     seated = {c: e for c, e in entries.items() if e.seats is not None}
-    assert set(seated) == {"A318", "A332", "AT75", "AT76", "B734", "B735", "B738", "B744", "B748", "B752", "B763", "B773", "B77L", "B77W", "E195", "E290"}
+    assert set(seated) == {"A318", "A332", "AT75", "AT76", "B734", "B735", "B738", "B744", "B748", "B752", "B763", "B77L", "B77W", "E195", "E290"}
     assert all(e.seat_verified and "accessed 2027-01-01" in e.seat_source and "https://" in e.seat_source for e in seated.values())
     assert all("openap" not in e.seat_source.lower() for e in entries.values())
     assert all(not e.seat_verified and not e.seat_source for c, e in entries.items() if c not in seated)  # SU95 has no manufacturer figure yet
     assert all(0 < e.seats < 600 for e in seated.values())
+    assert (seated["A318"].seats, seated["B748"].seats, seated["E195"].seats) == (107, 467, 116) and "B773" not in seated  # two-class A318, the stated 467 of the 747-8, single-class E195; the 777-300 has only a baseline figure
     assert sum(e.mtow_kg is not None for e in entries.values()) == 33
     assert all(e.mtow_source.startswith("FAA ACD") for e in entries.values() if e.mtow_kg is not None)
 
