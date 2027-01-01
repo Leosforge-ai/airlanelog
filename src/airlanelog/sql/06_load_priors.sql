@@ -12,7 +12,7 @@ SELECT l.leg_key, op.icao_airline_code AS operator_icao, a.doc8643_typecode AS t
        CASE WHEN oa.country_iso2 IS NULL OR da.country_iso2 IS NULL OR l.gcd_km IS NULL THEN NULL
             WHEN oa.country_iso2 = da.country_iso2 THEN 'DOMESTIC'
             WHEN l.gcd_km < __DESNZ_BOUNDARY_KM__ THEN 'SHORT' ELSE 'LONG' END AS haul,
-       coalesce(a.seats_installed, ty.seat_prior) AS openap_seats
+       coalesce(a.seats_installed, ty.seat_prior) AS type_seats
 FROM silver_star.dim_run_manifest m
 JOIN silver_star.fact_flight_leg l ON l.leg_build_run_id = m.leg_build_run_id
 JOIN silver_star.dim_aircraft_scd2 a ON a.aircraft_version_sk = l.aircraft_version_sk
@@ -39,7 +39,7 @@ UNION ALL BY NAME SELECT 'FREIGHTER_KG' AS measure, 'REVIEWED_TYPE' AS grain, do
        freighter_cargo_kg AS value, 1.0 AS n_departures, source_ref AS source_code, 0 AS rank, is_observed
        FROM silver_star.dim_allocation_load_prior WHERE freighter_cargo_kg IS NOT NULL;
 
--- Seats of a body class and distance band are only a last resort, behind OpenAP's own seat figure for the type.
+-- Seats of a body class and distance band are only a last resort, behind the seat prior of the type registry (if one is set).
 CREATE TEMP TABLE lp_seat_class AS
 SELECT g.leg_key, p.value AS class_seats, p.n_departures AS class_seats_n,
        strftime(p.ref_period_start, '%Y-%m') || '..' || strftime(p.ref_period_end, '%Y-%m') AS class_seats_period, p.source_code AS class_seats_source
@@ -109,10 +109,10 @@ WITH pivoted AS (
     FROM lp_leg g LEFT JOIN lp_best b USING (leg_key) GROUP BY g.leg_key
 )
 SELECT p.leg_key, $run AS calc_run_id, p.pax_lf, p.pax_lf_grain, p.pax_lf_source, p.pax_lf_period, p.pax_lf_n,
-       coalesce(p.t100_seats, g.openap_seats, sc.class_seats) AS seats,
-       CASE WHEN p.t100_seats IS NOT NULL THEN p.seats_grain WHEN g.openap_seats IS NOT NULL THEN 'OPENAP_MAX'
+       coalesce(p.t100_seats, g.type_seats, sc.class_seats) AS seats,
+       CASE WHEN p.t100_seats IS NOT NULL THEN p.seats_grain WHEN g.type_seats IS NOT NULL THEN 'TYPE_SEAT_PRIOR'
             WHEN sc.class_seats IS NOT NULL THEN 'CLASS_DISTANCE_DEFAULT' END AS seats_grain,
-       CASE WHEN p.t100_seats IS NOT NULL THEN p.seats_source WHEN g.openap_seats IS NOT NULL THEN 'OPENAP_PAX_MAX'
+       CASE WHEN p.t100_seats IS NOT NULL THEN p.seats_source WHEN g.type_seats IS NOT NULL THEN 'TYPE_SEAT_PRIOR'
             ELSE sc.class_seats_source END AS seats_source,
        IF(p.t100_seats IS NOT NULL, p.seats_period, sc.class_seats_period) AS seats_period,
        coalesce(p.seats_n, sc.class_seats_n) AS seats_n,
@@ -122,9 +122,9 @@ SELECT p.leg_key, $run AS calc_run_id, p.pax_lf, p.pax_lf_grain, p.pax_lf_source
        coalesce(p.pax_lf_grain IN ('CLASS_DISTANCE_DEFAULT', 'DESNZ_HAUL'), FALSE)
          OR coalesce(p.belly_grain = 'CLASS_DISTANCE_DEFAULT', FALSE)
          OR coalesce(p.freighter_grain IN ('CLASS_DISTANCE_DEFAULT', 'TYPE_ALL_CARRIERS'), FALSE)
-         OR (p.t100_seats IS NULL AND g.openap_seats IS NULL AND sc.class_seats IS NOT NULL) AS is_default_load,
+         OR (p.t100_seats IS NULL AND g.type_seats IS NULL AND sc.class_seats IS NOT NULL) AS is_default_load,
        CASE WHEN p.t100_seats IS NOT NULL AND p.seats_grain = 'TYPE_ALL_CARRIERS' AND NOT g.touches_us THEN 'BTS_T100:TYPE_ALL_CARRIERS_NON_US'
-            WHEN p.t100_seats IS NOT NULL THEN 'BTS_T100:' || p.seats_grain WHEN g.openap_seats IS NOT NULL THEN 'OPENAP_MAX'
+            WHEN p.t100_seats IS NOT NULL THEN 'BTS_T100:' || p.seats_grain WHEN g.type_seats IS NOT NULL THEN 'TYPE_SEAT_PRIOR'
             WHEN sc.class_seats IS NOT NULL THEN 'BTS_T100:CLASS_DISTANCE_DEFAULT' END AS seat_basis,
        CASE WHEN g.is_freighter THEN p.freighter_grain ELSE p.pax_lf_grain END AS load_grain,
        array_to_string(list_sort(list_distinct(list_filter(

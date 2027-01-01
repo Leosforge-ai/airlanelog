@@ -1,9 +1,27 @@
+AirLaneLog
+Code licence: PolyForm Noncommercial 1.0.0 (see LICENSE).
+Live site: https://airlanelog.leosforge.xyz
+Contact: contact@leosforge.xyz
+
+This repository holds code, small reviewed lists (src/airlanelog/seeds/),
+synthetic or tiny excerpt test fixtures and the source of the public site.
+It holds no raw ADS-B data, no Parquet or DuckDB files and no copy of any
+third-party document. Third-party data and dependencies keep their own
+licences, listed here and in docs/DATA_SOURCES.md.
+
+Data
+----
+
 Published per-leg data derived from adsb.lol is licensed under ODbL-1.0
 (https://opendatacommons.org/licenses/odbl/1-0/), separately from the
-PolyForm Noncommercial 1.0.0 licence for AirLaneLog code.
+PolyForm Noncommercial 1.0.0 licence for AirLaneLog code. Credit:
+"Flight tracks derived from adsb.lol, licensed under ODbL-1.0."
 
 Airline designators are derived from OpenFlights (airlines.dat),
 licensed under ODbL-1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+The lists in src/airlanelog/seeds/designators.toml, designator_exclusions.toml
+and passenger_operators.toml are selections from that file and stay under
+ODbL-1.0.
 
 Airport reference data is from OurAirports (airports.csv), which is in
 the public domain.
@@ -12,5 +30,39 @@ Conversion factors are derived from the UK Government GHG Conversion
 Factors for Company Reporting 2026 (DESNZ/DEFRA), licensed under the Open
 Government Licence v3.0
 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+Contains public sector information licensed under the Open Government
+Licence v3.0.
 
-Third-party dependencies and data retain their own licences.
+Aircraft type designators, operator codes and lookups come from public US
+government publications (FAA JO 7360.1 and JO 7340.2, BTS T-100 lookup
+tables), which are not subject to copyright in the United States.
+
+Maximum take-off mass priors for 33 aircraft types are from the FAA
+Aircraft Characteristics Database (US government publication, file modified
+2025-01-03), converted from pounds to kilograms. They are marked unverified
+in the seed. No seat counts ship.
+
+OpenAP (LGPL-3.0, data folder GPL-3.0) is a dependency for fuel flow,
+installed from PyPI and imported only in the isolated fuel worker; no OpenAP
+file or value is included in this repository. Credit: OpenAP, TU Delft.
+
+Not included
+------------
+
+The GLEC Framework (Smart Freight Centre), ISO 14083 and the ICAO CORSIA
+documents are publisher copyright and are not part of this repository.
+They are cited by document, version and page only. AirLaneLog is not
+endorsed by any of these bodies.
+
+Fonts
+-----
+
+The site serves Atkinson Hyperlegible Next (Braille Institute of America)
+and Host Grotesk (The Host Grotesk Project Authors) under the SIL Open
+Font License 1.1. The licence texts are in site/public/fonts/.
+
+Dependencies
+------------
+
+Python and npm dependencies (see uv.lock and site/package-lock.json)
+retain their own licences.

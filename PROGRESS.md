@@ -40,7 +40,7 @@ M3 replaces the provisional seeds and adds the reference loaders. Retrieved
   selected passenger operators, nine documented cargo operators and 56
   explicit exclusions. OpenAP coverage is independent of admission.
 - Type-level priors live in `dim_aircraft_type` with both verification
-  flags false. H-02 must review the numeric OpenAP extraction.
+  flags false. The MTOW priors are from the FAA Aircraft Characteristics Database (no seat priors ship since 2027-01; the earlier OpenAP extraction was removed).
 - DESNZ 2026 supplies one per-kg FUEL row with verified combustion CO2
   and separate WTT, plus four no-RF freight TKM totals with unavailable
   RF basis. GWP basis stays NULL pending verification.
@@ -417,11 +417,11 @@ Preview: `make site-preview SITE_DATA_DIR=data/candidate-2026-12-18`, then http:
 ### First upload of the site, behind the access wall (2026-12-24)
 
 The site of the published run 7c4b0f59 (18 December, private Gold) is live on Cloudflare Pages, project `airlanelog`, with the real Impressum values (checked on the built page: name with the accent, c/o, street, city). Before production a preview branch `wall-check` was deployed and every address answered 302 to `little-sea-c448.cloudflareaccess.com` for the page, `/impressum`, `/data/index.json` and an asset; production (`main`) was then deployed and `0e008000.airlanelog.pages.dev` and `airlanelog.pages.dev` answered the same. `airlanelog.leosforge.xyz` does not resolve yet. `scripts/site_deploy.sh` and `scripts/site_wall_check.sh` (`make site-deploy-preview`, `make site-deploy`, `make site-wall-check HOSTS=...`) repeat this and fail when an address serves content. Nothing was uploaded to R2.
-What Cloudflare must provide is in `docs/OWNER_CHECKLIST.md` and the owner file `/tmp/airlanelog_cloudflare_needs.md` (not in git).
+What Cloudflare must provide is in `docs/OWNER_CHECKLIST.md` and in the owner's local notes (not in git).
 
 ### Days 20 to 22 December published locally, and the outlier rule (2026-12-24)
 
-Batch 19 to 23 December (`/tmp/airlanelog_batch_19_23.md`): 20 December (run 3d5f4be2), 21 December (fecf459b) and 22 December (e95eb92d) were approved by the owner (`owner-2026-12-24-item-129-batch-20-22`) at code revision 51f2c5e and are published locally in `data/candidate-2026-12-18` (Gold 28,889, 28,190 and 28,371 legs; static and audit bundles written; no identifier column in Gold; 18 December unchanged). Nothing was uploaded. 19 December (5c7788e3) failed gate 8 on one leg at 2,547 g/pkm (limit 2,500); 23 December cannot run until the 24 December archive exists.
+Batch 19 to 23 December: 20 December (run 3d5f4be2), 21 December (fecf459b) and 22 December (e95eb92d) were approved by the owner (`owner-2026-12-24-item-129-batch-20-22`) at code revision 51f2c5e and are published locally in `data/candidate-2026-12-18` (Gold 28,889, 28,190 and 28,371 legs; static and audit bundles written; no identifier column in Gold; 18 December unchanged). Nothing was uploaded. 19 December (5c7788e3) failed gate 8 on one leg at 2,547 g/pkm (limit 2,500); 23 December cannot run until the 24 December archive exists.
 
 Owner decision of 2026-12-24 on the rule (branch `feat/gate8-outlier-withhold`, not merged): the hard limits and the band are unchanged. A leg above a limit is withheld whole (`withheld_reason = INTENSITY_OVER_LIMIT` in Silver, left out of `v_publishable`, so out of every Gold view, static file and total), counted in the disclosure block and the audit bundle (`withheld`), and gate 8 is BLOCKING only when the withheld legs exceed 0.1 percent (`max_withheld_share_pct`) of the legs that would otherwise publish, overall or in any open region that has at least 3 withheld legs (`min_withheld_legs_region`, review fix: without it one leg in a region under 1,000 legs blocked the day) (`control.withheld_summary`). A leg counts as over a limit under either allocation method shown in Gold (review fix: an outlier of the ICAO comparison rows alone would otherwise have stopped the export after approval). `verify_gold` refuses a Gold view that contains a withheld leg. Tests: one leg in 30,000 passes, 1 in 1,000 passes and 2 in 1,000 blocks, one or two legs in a small open region pass and three block, an outlier under the comparison allocation only is withheld, a closed region is not counted, a withheld leg is absent from Gold and counted, a leaked row is caught. Merged after review; 19 December rerun afterwards.
 

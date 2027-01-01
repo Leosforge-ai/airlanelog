@@ -77,6 +77,7 @@ def priors_only(monkeypatch):
     def wrapped(db):
         n = real(db)
         db.execute("INSERT INTO silver_star.dim_allocation_load_prior VALUES ('A320', 0.8, 0, NULL, 'SYNTHETIC-PRIOR', FALSE) ON CONFLICT DO NOTHING")
+        db.execute("UPDATE silver_star.dim_aircraft_type SET seat_prior=180 WHERE doc8643_typecode='A320'")  # synthetic: the registry ships no seat prior
         return n
 
     monkeypatch.setattr("airlanelog.pipeline.load.load_aircraft_types", wrapped)

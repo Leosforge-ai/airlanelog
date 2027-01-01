@@ -1,5 +1,11 @@
 # AirLaneLog
 
+**Licence:** [PolyForm Noncommercial 1.0.0](LICENSE) (SPDX `PolyForm-Noncommercial-1.0.0`) · **Data credits:** [NOTICE](NOTICE) · **Security:** [SECURITY.md](SECURITY.md) · **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md)
+
+**Live site:** https://airlanelog.leosforge.xyz · [Contact](https://airlanelog.leosforge.xyz/contact)
+
+A portfolio project: open ADS-B data in, estimates of fuel and CO2e per flight out, with every filled-in value flagged. The numbers are estimates with stated uncertainty, not measurements, and not for operational, safety or reporting use. Best effort, self-hosted, no uptime guarantee.
+
 AirLaneLog aims to estimate fuel and emissions for commercial aviation from
 ADS-B tracks, with separate passenger, belly freight and freighter outputs.
 The pipeline (`airlanelog run --day D`) ingests a day with a commercial admission filter, rebuilds legs and fuel with OpenAP,
@@ -132,6 +138,8 @@ Approval and selection for Gold are separate steps. See
 
 ```text
 README.md, PROGRESS.md        Overview, milestones and measured results
+SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md   Reporting, contribution and conduct notes
+.github/workflows, .gitleaks.toml            Secret scan on every push and pull request
 AGENTS.md, ROSTER.md          Engineering and privacy rules, roles and review
 LICENSE, NOTICE               PolyForm Noncommercial 1.0.0, separate ODbL-1.0 data notice
 .env.example, .gitignore      Empty future R2 settings, files kept out of Git
@@ -180,3 +188,24 @@ Gold uses a stable aircraft key for aggregation and omits registration and
 
 Published per-leg data derived from adsb.lol is under ODbL-1.0. See
 [NOTICE](NOTICE) and [source credits](docs/DATA_SOURCES.md).
+
+## Data sources and licences
+
+| Source | Used for | Licence |
+| --- | --- | --- |
+| [adsb.lol](https://github.com/adsblol/globe_history_2026) | Flight tracks (streamed, never stored raw) | ODbL-1.0; published per-leg data stays ODbL-1.0 |
+| [OpenFlights](https://openflights.org/data.php) | Airline designators | ODbL-1.0 |
+| [OurAirports](https://ourairports.com/data/) | Airports | Public domain |
+| [DESNZ / DEFRA conversion factors](https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting) | Comparison factors | OGL-UK-3.0 |
+| [OpenAP](https://github.com/junzis/openap) | Fuel flow model (dependency, nothing bundled) | LGPL-3.0, data GPL-3.0 |
+| FAA JO 7360.1 / JO 7340.2, FAA Aircraft Characteristics Database, BTS T-100 | Type and operator codes, MTOW priors, seats and loads | US government publications |
+
+The GLEC Framework and ISO 14083 are cited only; no text or table from them is in this repository. Full register: [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). Notices: [NOTICE](NOTICE).
+
+## How it is built with AI agents
+
+Implementation is done by AI coding agents under written rules ([AGENTS.md](AGENTS.md), [ROSTER.md](ROSTER.md)); [PROGRESS.md](PROGRESS.md) records each milestone and how it was verified. A separate reviewer checks every pull request, tests are the gate, and licences, privacy rules and every release stay with the maintainer. Commits made with an assistant carry a `Co-Authored-By` trailer. Calculations are deterministic SQL and Python, never done by a language model.
+
+## Licence
+
+Code: PolyForm Noncommercial 1.0.0. You can read, run and learn from it and use it for noncommercial purposes; commercial use needs written permission (contact@leosforge.xyz). Data derived from adsb.lol and OpenFlights is ODbL-1.0 and stays so; see [NOTICE](NOTICE).

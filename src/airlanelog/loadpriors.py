@@ -559,8 +559,8 @@ def measure_seat_bias(db: duckdb.DuckDBPyConnection) -> dict:
     weight = np.array([d for _, _, d, _ in rows])
     return {
         "types": len(rows),
-        "openap_over_reported_median_pct": round(float(np.median(rel)), 2),
-        "openap_over_reported_weighted_mean_pct": round(float(np.average(rel, weights=weight)), 2),
+        "seat_prior_over_reported_median_pct": round(float(np.median(rel)), 2),
+        "seat_prior_over_reported_weighted_mean_pct": round(float(np.average(rel, weights=weight)), 2),
         "abs_p68_pct": round(float(np.percentile(np.abs(rel), 68)), 2),
         "abs_p90_pct": round(float(np.percentile(np.abs(rel), 90)), 2),
     }

@@ -599,7 +599,7 @@ export const SAMPLE: SampleData =
       "seat_basis": {
        "BTS_T100:CARRIER_ROUTE_TYPE": 94.9,
        "BTS_T100:CARRIER_TYPE": 4.2,
-       "OPENAP_MAX": 0.8
+       "TYPE_SEAT_PRIOR": 0.8
       }
      },
      "types": [

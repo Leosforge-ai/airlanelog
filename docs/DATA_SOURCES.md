@@ -215,19 +215,24 @@ row remains in `dim_aircraft_scd2`. OpenAP matching belongs to M4 after
 admission. ICAO Doc 8643 and configuration-specific seat counts remain
 unverified.
 
-**H-02 review before distribution.** The registry contains 33 pairs of
-numeric seat and MTOW priors transcribed from OpenAP 2.6.2 model files in
-the GPL-3.0 data folder. Both flags are false. These values do not establish
-installed seats or the mass of an actual aircraft. Review the existing
-numeric extraction and attribution obligations before reuse or publication.
-No upstream model file is bundled.
+**Type registry (since 2027-01).** `seeds/aircraft_registry.toml` holds 33 MTOW
+priors from the FAA Aircraft Characteristics Database (US government
+publication, `ACD_Data` sheet, column `MTOW_lb`, file modified 2025-01-03),
+converted at 0.45359237 kg per lb and rounded to whole kilograms. The ACD
+lists one value per ICAO designator and names the manufacturer manual as its
+origin. It has no seat column, so the registry carries no seat counts: legs
+without a T-100 seat figure use the T-100 class and distance default. The
+MTOW prior does not enter the emissions calculation. Earlier versions of the
+registry (until 2026-12) held seat and MTOW values transcribed from OpenAP
+2.6.2 data; nothing from OpenAP is in the registry now, and runs published
+before then carry the seat basis `OPENAP_MAX`.
 
 ## Inputs and references
 
 | Source | Used for | Licence | Required credit (provisional) | Retrieval | Status |
 | --- | --- | --- | --- | --- | --- |
 | [adsb.lol globe_history](https://github.com/adsblol/globe_history_2026) | Primary commercial tracks | [ODbL-1.0](https://opendatacommons.org/licenses/odbl/1-0/) | Flight tracks derived from adsb.lol, licensed under ODbL-1.0. | Stream the specified split tar release over HTTPS or read existing local parts in order. Never store raw days. | M1 reader, terms unverified |
-| [OpenAP 2.6.2](https://pypi.org/project/openap/2.6.2/) | Fuel flow | Code LGPL-3.0, data folder GPL-3.0 | OpenAP 2.6.2. Preserve upstream copyright and licence notices. | Install from PyPI via uv. Import only in the isolated fuel worker. Do not vendor model files. See the H-02 note on existing numeric priors. | Locked, terms unverified |
+| [OpenAP 2.6.2](https://pypi.org/project/openap/2.6.2/) | Fuel flow (dependency, not bundled) | Code LGPL-3.0, data folder GPL-3.0 | OpenAP 2.6.2. Preserve upstream copyright and licence notices. | Install from PyPI via uv. Import only in the isolated fuel worker. Do not vendor model files. See the H-02 note on existing numeric priors. | Locked, terms unverified |
 | [DESNZ / DEFRA conversion factors](https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting) | Isolated fallback and comparison | OGL-UK-3.0 | Contains public sector information licensed under the Open Government Licence v3.0. | 2026 flat-format XLSX downloaded and parsed; see [M3 sources](#desnz--defra-2026-conversion-factors). | M3 parser, terms unverified |
 | [GLEC Framework](https://www.smartfreightcentre.org/) | Methodology reference | Publisher copyright, cite only | Smart Freight Centre, GLEC Framework v3.3, relevant section. | Loader hash-checks the owner's PDF and accepts reviewed rows only, all forced unverified. Never republish tables. Commercial use needs written SFC permission. | Reference, unverified |
 | ISO 14083 | Boundaries and factor constants | Copyrighted standard | DIN EN ISO 14083:2024-06, applicable clause. | Consult authorised copy at a DIN Normen-Infopoint. | Reference, unverified |
@@ -245,6 +250,7 @@ values unknown and block calculations that require missing inputs.
 | --- | --- | --- | --- | --- | --- |
 | ICAO Doc 8643, Aircraft Type Designators | Validate `doc8643_typecode` | ICAO terms pending | ICAO, Doc 8643, edition. | Consult official type designator directory. | Unverified |
 | Project commercial type list | Pre-Bronze type allowlist | Project rules, upstream rights pending | AirLaneLog, list version and supporting sources. | Manually review Doc 8643 types against manufacturer aircraft specifications and documented airline fleet use. Record evidence per inclusion. | M3 selection, owner review pending |
+| [FAA Aircraft Characteristics Database](https://www.faa.gov/airports/engineering/aircraft_char_database) | `mtow_kg` priors of the type registry | US government publication | FAA, Aircraft Characteristics Database. | File `aircraft_data.xlsx` (modified 2025-01-03) read as data, kept out of git. | Used, unverified |
 | Manufacturer aircraft specifications | Check commercial type and `mtow_kg` by variant | Manufacturer terms pending | Manufacturer, model, document revision and page. | Consult official planning manuals and compare with OpenAP aircraft parameters in the fuel module. | Unverified |
 | Airline fleet publications and seat maps | Validate commercial use, `seats_installed` and cabin mix | Airline terms pending | Airline, aircraft configuration, publication date. | Consult operator fleet pages and configuration charts. Require a verified configuration match for installed seats. | Unverified |
 | IATA RP 1726 and RP 1678 | Passenger and freight allocation references | IATA copyright, access terms pending | IATA, recommended practice number and edition. | Consult authorised editions and check applicable sections. | Unverified |

@@ -99,12 +99,12 @@ It has to run at least once a day, because a point can exceed its limit by the t
 
 ```text
 # cron (crontab -e), every day at 03:17 local time
-17 3 * * * cd /home/leo/lharaujo/airlanelog && make purge-execute DATA_DIR=data >> data/purge.log 2>&1
+17 3 * * * cd /path/to/airlanelog && make purge-execute DATA_DIR=data >> data/purge.log 2>&1
 
 # systemd user timer: ~/.config/systemd/user/airlanelog-purge.service
 [Service]
 Type=oneshot
-WorkingDirectory=/home/leo/lharaujo/airlanelog
+WorkingDirectory=/path/to/airlanelog
 ExecStart=/usr/bin/make purge-execute DATA_DIR=data
 # ~/.config/systemd/user/airlanelog-purge.timer
 [Timer]
