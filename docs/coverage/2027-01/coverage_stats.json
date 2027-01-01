@@ -1,0 +1,2497 @@
+{
+ "product": "AirLaneLog",
+ "period": {
+  "from_utc": "2026-12-25T00:00:00Z",
+  "to_utc": "2026-12-30T17:31:52Z",
+  "note": "Silver positions of 25 to 29 December (five full UTC days) plus the tail of 30 December that belongs to legs that departed on 29 December. Gold legs: departure dates 25 to 29 December."
+ },
+ "source": "adsb.lol globe_history_2026 archive (trace files), after the Pre-Bronze allowlist (commercial traffic only), cleaned and thinned by the AirLaneLog Silver step (cruise one point per 30 s, climb, descent and ground one per 5 s).",
+ "grid": {
+  "type": "equal-area latitude bands",
+  "lat_band_deg": 0.5,
+  "cell_size_km": 55.6,
+  "cells_total": 165016
+ },
+ "bands": {
+  "surface": "is_on_ground",
+  "low": "airborne, barometric altitude < 3000 ft",
+  "mid": "3000 ft to FL250",
+  "cruise": "FL250 and up (>= 25000 ft)"
+ },
+ "receiver_field": "none. The archive carries no receiver id, no receiver count and no receiver position per position; the rssi column of Silver is empty for all 115,396,290 positions.",
+ "receiver_areas": {
+  "method": "a 55 km cell with at least 100 surface ADS-B positions on at least 3 days from at least 5 aircraft; neighbouring cells within 1.6 cell widths merged; one area per merged group, drawn at the cell centre of its busiest cell",
+  "count": 287,
+  "per_region": {
+   "Europe": 93,
+   "North America": 124,
+   "South America": 9,
+   "Africa": 3,
+   "Middle East": 14,
+   "South Asia": 4,
+   "East Asia": 20,
+   "Oceania": 17,
+   "North Atlantic": 2,
+   "Pacific": 1,
+   "Other": 0
+  },
+  "label": "ESTIMATED"
+ },
+ "ranges_measured_km": {
+  "L": {
+   "p50_km": 0.0,
+   "p95_km": 117.1330130882581,
+   "positions": 10226620,
+   "positions_anchored": 9587956,
+   "share_beyond_cap": 0.06245113243671907,
+   "cap_km": 168.43816040775323,
+   "horizon_km": 124.76900770944683
+  },
+  "M": {
+   "p50_km": 59.023868156830105,
+   "p95_km": 197.42580249992875,
+   "positions": 45809937,
+   "positions_anchored": 43948405,
+   "share_beyond_cap": 0.040635986903889434,
+   "cap_km": 486.23908626610853,
+   "horizon_km": 278.99198272351845
+  },
+  "H": {
+   "p50_km": 130.07146322260226,
+   "p95_km": 360.8191644340295,
+   "positions": 48558786,
+   "positions_anchored": 46864657,
+   "share_beyond_cap": 0.034888207460540714,
+   "cap_km": 652.3581901250418,
+   "horizon_km": 426.1672930387784
+  }
+ },
+ "theoretical_horizon_km": {
+  "L_3000ft": 124.76900770944683,
+  "M_FL150": 278.99198272351845,
+  "H_FL350": 426.1672930387784,
+  "formula": "1.23 x sqrt(height in ft) nautical miles, receiver at ground level"
+ },
+ "definitions": {
+  "range": "Distance from the centre of a 55 km cell with received positions to the nearest estimated receiver area, weighted by the positions in the cell; positions farther than 1.35 times the theoretical horizon of the band's top altitude are counted as unanchored and left out. This is the distance to the nearest ESTIMATED area, a lower bound for the range of any one receiver.",
+  "bridged_km": "great-circle length of every gap inside a track (more than 300 s between airborne samples), kept only where the implied speed is 300 to 1,150 km/h and the gap is at least 150 km",
+  "shadow_cell": "a cell with at least 4,000 bridged km in the window, where bridged km are at least 60% of all track km (received plus bridged)",
+  "shadow_area": "connected group of shadow cells of at least 120,000 km2; groups over 2.4 million km2 are cut into pieces of about 1.6 million km2 (k-means)",
+  "mostly_received": "received track km at least equal to bridged km"
+ },
+ "regions": {
+  "Europe": {
+   "cells_with_traffic_evidence": 5386,
+   "area_with_traffic_evidence_km2": 16648000,
+   "share_cells_with_any_position": 0.653,
+   "share_cells_mostly_received": 0.561,
+   "share_cells_shadow_dominated": 0.431,
+   "positions_airborne": 24657549,
+   "positions_surface": 1929422,
+   "positions_cruise_fl250_up": 12969250,
+   "positions_low_below_3000ft": 2225854,
+   "bridged_km": 5923554,
+   "received_km": 69755623,
+   "bridged_share_of_track_km": 0.078,
+   "legs_departing_here": 46458,
+   "legs_with_gap_share": 0.253,
+   "legs_gapfilled_share": 0.249,
+   "legs_unknown_airport_share": 0.133,
+   "legs_inferred_airport_share": 0.084,
+   "gap_km_share_of_distance": 0.236,
+   "gold_legs_in_published_tables": 32207,
+   "gold_not_comparable_share": 0.16,
+   "receiver_areas": 93,
+   "legs_with_bridged_gap_through": 12651,
+   "legs_with_bridged_gap_through_share_of_all_legs": 0.047,
+   "range_cruise": {
+    "p50_km": 113.0635380543284,
+    "p95_km": 294.29919760286816,
+    "positions": 13022404
+   },
+   "range_mid": {
+    "p50_km": 60.926508915023,
+    "p95_km": 225.21389136086677,
+    "positions": 9403560
+   },
+   "range_low": {
+    "p50_km": 0.0,
+    "p95_km": 100.056439512016,
+    "positions": 2083605
+   }
+  },
+  "North America": {
+   "cells_with_traffic_evidence": 12765,
+   "area_with_traffic_evidence_km2": 39458000,
+   "share_cells_with_any_position": 0.54,
+   "share_cells_mostly_received": 0.448,
+   "share_cells_shadow_dominated": 0.551,
+   "positions_airborne": 56357899,
+   "positions_surface": 7460038,
+   "positions_cruise_fl250_up": 25295502,
+   "positions_low_below_3000ft": 5815392,
+   "bridged_km": 20521757,
+   "received_km": 167492310,
+   "bridged_share_of_track_km": 0.109,
+   "legs_departing_here": 117733,
+   "legs_with_gap_share": 0.204,
+   "legs_gapfilled_share": 0.202,
+   "legs_unknown_airport_share": 0.085,
+   "legs_inferred_airport_share": 0.045,
+   "gap_km_share_of_distance": 0.16,
+   "gold_legs_in_published_tables": 98531,
+   "gold_not_comparable_share": 0.074,
+   "receiver_areas": 124,
+   "legs_with_bridged_gap_through": 23686,
+   "legs_with_bridged_gap_through_share_of_all_legs": 0.088,
+   "range_cruise": {
+    "p50_km": 126.57377975639614,
+    "p95_km": 317.6142531973283,
+    "positions": 25196204
+   },
+   "range_mid": {
+    "p50_km": 56.82445968932379,
+    "p95_km": 182.20949241393208,
+    "positions": 25059104
+   },
+   "range_low": {
+    "p50_km": 0.0,
+    "p95_km": 134.74816278519046,
+    "positions": 5520455
+   }
+  },
+  "South America": {
+   "cells_with_traffic_evidence": 6845,
+   "area_with_traffic_evidence_km2": 21158000,
+   "share_cells_with_any_position": 0.441,
+   "share_cells_mostly_received": 0.292,
+   "share_cells_shadow_dominated": 0.707,
+   "positions_airborne": 2765881,
+   "positions_surface": 65925,
+   "positions_cruise_fl250_up": 1225980,
+   "positions_low_below_3000ft": 148020,
+   "bridged_km": 8366888,
+   "received_km": 7953061,
+   "bridged_share_of_track_km": 0.513,
+   "legs_departing_here": 11371,
+   "legs_with_gap_share": 0.577,
+   "legs_gapfilled_share": 0.579,
+   "legs_unknown_airport_share": 0.34,
+   "legs_inferred_airport_share": 0.283,
+   "gap_km_share_of_distance": 0.343,
+   "gold_legs_in_published_tables": 24,
+   "gold_not_comparable_share": 0.167,
+   "receiver_areas": 9,
+   "legs_with_bridged_gap_through": 6824,
+   "legs_with_bridged_gap_through_share_of_all_legs": 0.025,
+   "range_cruise": {
+    "p50_km": 247.8873763866597,
+    "p95_km": 607.0133916463011,
+    "positions": 950410
+   },
+   "range_mid": {
+    "p50_km": 74.23045740661854,
+    "p95_km": 358.06039529462754,
+    "positions": 1058765
+   },
+   "range_low": {
+    "p50_km": 0.0,
+    "p95_km": 111.69094549203578,
+    "positions": 86646
+   }
+  },
+  "Africa": {
+   "cells_with_traffic_evidence": 8719,
+   "area_with_traffic_evidence_km2": 26950000,
+   "share_cells_with_any_position": 0.091,
+   "share_cells_mostly_received": 0.062,
+   "share_cells_shadow_dominated": 0.937,
+   "positions_airborne": 898583,
+   "positions_surface": 17077,
+   "positions_cruise_fl250_up": 571767,
+   "positions_low_below_3000ft": 35909,
+   "bridged_km": 4260454,
+   "received_km": 3144621,
+   "bridged_share_of_track_km": 0.575,
+   "legs_departing_here": 4679,
+   "legs_with_gap_share": 0.441,
+   "legs_gapfilled_share": 0.442,
+   "legs_unknown_airport_share": 0.467,
+   "legs_inferred_airport_share": 0.301,
+   "gap_km_share_of_distance": 0.268,
+   "gold_legs_in_published_tables": 34,
+   "gold_not_comparable_share": 0.735,
+   "receiver_areas": 3,
+   "legs_with_bridged_gap_through": 3308,
+   "legs_with_bridged_gap_through_share_of_all_legs": 0.012,
+   "range_cruise": {
+    "p50_km": 241.30180580963383,
+    "p95_km": 467.33627525838585,
+    "positions": 378960
+   },
+   "range_mid": {
+    "p50_km": 68.91430635051867,
+    "p95_km": 278.08822465535536,
+    "positions": 267357
+   },
+   "range_low": {
+    "p50_km": 0.0,
+    "p95_km": 59.5783103538864,
+    "positions": 26899
+   }
+  },
+  "Middle East": {
+   "cells_with_traffic_evidence": 2239,
+   "area_with_traffic_evidence_km2": 6921000,
+   "share_cells_with_any_position": 0.347,
+   "share_cells_mostly_received": 0.177,
+   "share_cells_shadow_dominated": 0.823,
+   "positions_airborne": 4639808,
+   "positions_surface": 144267,
+   "positions_cruise_fl250_up": 1976220,
+   "positions_low_below_3000ft": 487444,
+   "bridged_km": 13084085,
+   "received_km": 13032805,
+   "bridged_share_of_track_km": 0.501,
+   "legs_departing_here": 17231,
+   "legs_with_gap_share": 0.613,
+   "legs_gapfilled_share": 0.613,
+   "legs_unknown_airport_share": 0.448,
+   "legs_inferred_airport_share": 0.148,
+   "gap_km_share_of_distance": 0.333,
+   "gold_legs_in_published_tables": 1024,
+   "gold_not_comparable_share": 0.179,
+   "receiver_areas": 14,
+   "legs_with_bridged_gap_through": 13792,
+   "legs_with_bridged_gap_through_share_of_all_legs": 0.051,
+   "range_cruise": {
+    "p50_km": 166.7699185001484,
+    "p95_km": 418.4336388079695,
+    "positions": 2201478
+   },
+   "range_mid": {
+    "p50_km": 58.73900320088503,
+    "p95_km": 177.52248324680485,
+    "positions": 2187755
+   },
+   "range_low": {
+    "p50_km": 0.0,
+    "p95_km": 67.23547664565419,
+    "positions": 486896
+   }
+  },
+  "South Asia": {
+   "cells_with_traffic_evidence": 3553,
+   "area_with_traffic_evidence_km2": 10982000,
+   "share_cells_with_any_position": 0.275,
+   "share_cells_mostly_received": 0.173,
+   "share_cells_shadow_dominated": 0.827,
+   "positions_airborne": 2424173,
+   "positions_surface": 75028,
+   "positions_cruise_fl250_up": 1438928,
+   "positions_low_below_3000ft": 93692,
+   "bridged_km": 13308734,
+   "received_km": 8070387,
+   "bridged_share_of_track_km": 0.623,
+   "legs_departing_here": 10884,
+   "legs_with_gap_share": 0.462,
+   "legs_gapfilled_share": 0.46,
+   "legs_unknown_airport_share": 0.557,
+   "legs_inferred_airport_share": 0.222,
+   "gap_km_share_of_distance": 0.325,
+   "gold_legs_in_published_tables": 0,
+   "gold_not_comparable_share": null,
+   "receiver_areas": 4,
+   "legs_with_bridged_gap_through": 9356,
+   "legs_with_bridged_gap_through_share_of_all_legs": 0.035,
+   "range_cruise": {
+    "p50_km": 302.42989047983696,
+    "p95_km": 611.67979231749,
+    "positions": 1227670
+   },
+   "range_mid": {
+    "p50_km": 68.62289393119069,
+    "p95_km": 463.1356960797994,
+    "positions": 745059
+   },
+   "range_low": {
+    "p50_km": 0.0,
+    "p95_km": 57.69525976165052,
+    "positions": 57573
+   }
+  },
+  "East Asia": {
+   "cells_with_traffic_evidence": 12406,
+   "area_with_traffic_evidence_km2": 38347000,
+   "share_cells_with_any_position": 0.171,
+   "share_cells_mostly_received": 0.096,
+   "share_cells_shadow_dominated": 0.904,
+   "positions_airborne": 10645993,
+   "positions_surface": 755742,
+   "positions_cruise_fl250_up": 4015688,
+   "positions_low_below_3000ft": 1148058,
+   "bridged_km": 41734284,
+   "received_km": 27504785,
+   "bridged_share_of_track_km": 0.603,
+   "legs_departing_here": 56723,
+   "legs_with_gap_share": 0.549,
+   "legs_gapfilled_share": 0.549,
+   "legs_unknown_airport_share": 0.593,
+   "legs_inferred_airport_share": 0.179,
+   "gap_km_share_of_distance": 0.382,
+   "gold_legs_in_published_tables": 277,
+   "gold_not_comparable_share": 0.137,
+   "receiver_areas": 20,
+   "legs_with_bridged_gap_through": 30622,
+   "legs_with_bridged_gap_through_share_of_all_legs": 0.113,
+   "range_cruise": {
+    "p50_km": 165.61146792411984,
+    "p95_km": 330.72317203613585,
+    "positions": 3054005
+   },
+   "range_mid": {
+    "p50_km": 60.95264994589164,
+    "p95_km": 167.22305375005192,
+    "positions": 4338772
+   },
+   "range_low": {
+    "p50_km": 55.56572920161114,
+    "p95_km": 63.72395438455297,
+    "positions": 1057361
+   }
+  },
+  "Oceania": {
+   "cells_with_traffic_evidence": 5725,
+   "area_with_traffic_evidence_km2": 17696000,
+   "share_cells_with_any_position": 0.359,
+   "share_cells_mostly_received": 0.292,
+   "share_cells_shadow_dominated": 0.708,
+   "positions_airborne": 1785713,
+   "positions_surface": 320610,
+   "positions_cruise_fl250_up": 707479,
+   "positions_low_below_3000ft": 249830,
+   "bridged_km": 4775742,
+   "received_km": 4213580,
+   "bridged_share_of_track_km": 0.531,
+   "legs_departing_here": 3859,
+   "legs_with_gap_share": 0.492,
+   "legs_gapfilled_share": 0.498,
+   "legs_unknown_airport_share": 0.136,
+   "legs_inferred_airport_share": 0.096,
+   "gap_km_share_of_distance": 0.407,
+   "gold_legs_in_published_tables": 881,
+   "gold_not_comparable_share": 0.342,
+   "receiver_areas": 17,
+   "legs_with_bridged_gap_through": 2725,
+   "legs_with_bridged_gap_through_share_of_all_legs": 0.01,
+   "range_cruise": {
+    "p50_km": 228.68961770375515,
+    "p95_km": 503.1296554195927,
+    "positions": 692017
+   },
+   "range_mid": {
+    "p50_km": 58.344507696853164,
+    "p95_km": 166.88904466828265,
+    "positions": 827373
+   },
+   "range_low": {
+    "p50_km": 0.0,
+    "p95_km": 63.00840540921784,
+    "positions": 247860
+   }
+  },
+  "North Atlantic": {
+   "cells_with_traffic_evidence": 8846,
+   "area_with_traffic_evidence_km2": 27342000,
+   "share_cells_with_any_position": 0.067,
+   "share_cells_mostly_received": 0.026,
+   "share_cells_shadow_dominated": 0.974,
+   "positions_airborne": 241151,
+   "positions_surface": 9154,
+   "positions_cruise_fl250_up": 218209,
+   "positions_low_below_3000ft": 8061,
+   "bridged_km": 22174061,
+   "received_km": 1347067,
+   "bridged_share_of_track_km": 0.943,
+   "legs_departing_here": 602,
+   "legs_with_gap_share": 0.487,
+   "legs_gapfilled_share": 0.498,
+   "legs_unknown_airport_share": 0.565,
+   "legs_inferred_airport_share": 0.105,
+   "gap_km_share_of_distance": 0.298,
+   "gold_legs_in_published_tables": 347,
+   "gold_not_comparable_share": 0.075,
+   "receiver_areas": 2,
+   "legs_with_bridged_gap_through": 11842,
+   "legs_with_bridged_gap_through_share_of_all_legs": 0.044,
+   "range_cruise": {
+    "p50_km": 275.3490225259239,
+    "p95_km": 575.0526769414985,
+    "positions": 128990
+   },
+   "range_mid": {
+    "p50_km": 61.01171051091558,
+    "p95_km": 199.4520827460391,
+    "positions": 18963
+   },
+   "range_low": {
+    "p50_km": 0.0,
+    "p95_km": 55.576595529364255,
+    "positions": 6296
+   }
+  },
+  "Pacific": {
+   "cells_with_traffic_evidence": 24613,
+   "area_with_traffic_evidence_km2": 76077000,
+   "share_cells_with_any_position": 0.03,
+   "share_cells_mostly_received": 0.012,
+   "share_cells_shadow_dominated": 0.988,
+   "positions_airborne": 139036,
+   "positions_surface": 21035,
+   "positions_cruise_fl250_up": 100206,
+   "positions_low_below_3000ft": 14360,
+   "bridged_km": 24122579,
+   "received_km": 640360,
+   "bridged_share_of_track_km": 0.974,
+   "legs_departing_here": 858,
+   "legs_with_gap_share": 0.246,
+   "legs_gapfilled_share": 0.248,
+   "legs_unknown_airport_share": 0.576,
+   "legs_inferred_airport_share": 0.122,
+   "gap_km_share_of_distance": 0.322,
+   "gold_legs_in_published_tables": 480,
+   "gold_not_comparable_share": 0.079,
+   "receiver_areas": 1,
+   "legs_with_bridged_gap_through": 14129,
+   "legs_with_bridged_gap_through_share_of_all_legs": 0.052,
+   "range_cruise": {
+    "p50_km": 130.44163642396907,
+    "p95_km": 285.4708530577306,
+    "positions": 12519
+   },
+   "range_mid": {
+    "p50_km": 55.57614383733682,
+    "p95_km": 85.80023906063613,
+    "positions": 41697
+   },
+   "range_low": {
+    "p50_km": 0.0,
+    "p95_km": 56.4238936642848,
+    "positions": 14365
+   }
+  },
+  "Other": {
+   "cells_with_traffic_evidence": 9872,
+   "area_with_traffic_evidence_km2": 30515000,
+   "share_cells_with_any_position": 0.019,
+   "share_cells_mostly_received": 0.006,
+   "share_cells_shadow_dominated": 0.994,
+   "positions_airborne": 39557,
+   "positions_surface": 0,
+   "positions_cruise_fl250_up": 39557,
+   "positions_low_below_3000ft": 0,
+   "bridged_km": 6254143,
+   "received_km": 248330,
+   "bridged_share_of_track_km": 0.962,
+   "legs_departing_here": 214,
+   "legs_with_gap_share": 0.621,
+   "legs_gapfilled_share": 0.626,
+   "legs_unknown_airport_share": 0.893,
+   "legs_inferred_airport_share": 0.056,
+   "gap_km_share_of_distance": 0.335,
+   "gold_legs_in_published_tables": 7,
+   "gold_not_comparable_share": 0.714,
+   "receiver_areas": 0,
+   "legs_with_bridged_gap_through": 5730,
+   "legs_with_bridged_gap_through_share_of_all_legs": 0.021,
+   "range_cruise": null,
+   "range_mid": null,
+   "range_low": null
+  }
+ },
+ "shadow_areas": [
+  {
+   "rank": 1,
+   "name": "Syria, Iraq, SE Turkey",
+   "centre_lat": 36.7,
+   "centre_lon": 41.5,
+   "area_km2": 1657000,
+   "cells": 536,
+   "bridged_km": 9498858,
+   "received_km": 466064,
+   "bridged_share_of_track_km": 0.953,
+   "legs_bridged_through": 8033,
+   "legs_bridged_share_of_all_legs": 0.0297,
+   "legs_gapfilled_by_product": 8033,
+   "legs_unknown_airport": 2195,
+   "legs_unknown_airport_share": 0.273,
+   "legs_inferred_airport": 797,
+   "legs_gap_km_mean": 3278.0,
+   "legs_gap_share_of_distance": 0.372,
+   "gold_legs_bridged_through": 26,
+   "gold_legs_gapfilled": 26,
+   "gold_legs_not_comparable": 4,
+   "gold_legs_with_unknown_airport": 6,
+   "gold_legs_partial_track": 8,
+   "gold_legs_ocean_gap": 1,
+   "tracks_first_seen_in_air_inside": 1006,
+   "tracks_last_seen_in_air_inside": 1415,
+   "tracks_first_seen_in_air_within_one_cell": 2224,
+   "tracks_last_seen_in_air_within_one_cell": 2499,
+   "route_chord_legs_max_cell": 52,
+   "region_majority": "Middle East",
+   "would_close": {
+    "measured_p95": {
+     "site_cell_lat": 30.2,
+     "site_cell_lon": 44.9,
+     "site_region": "Middle East",
+     "shadow_bridged_km_share_in_range": 0.24
+    },
+    "theoretical_fl350": {
+     "site_cell_lat": 30.8,
+     "site_cell_lon": 43.6,
+     "site_region": "Middle East",
+     "shadow_bridged_km_share_in_range": 0.299
+    }
+   },
+   "greedy_receiver_sites_at_measured_p95": [
+    {
+     "lat": 30.2,
+     "lon": 44.9,
+     "region": "Middle East",
+     "added_share": 0.24,
+     "cumulative_share": 0.24
+    },
+    {
+     "lat": 41.2,
+     "lon": 35.3,
+     "region": "Middle East",
+     "added_share": 0.225,
+     "cumulative_share": 0.465
+    },
+    {
+     "lat": 40.8,
+     "lon": 46.9,
+     "region": "Middle East",
+     "added_share": 0.164,
+     "cumulative_share": 0.629
+    },
+    {
+     "lat": 36.8,
+     "lon": 40.6,
+     "region": "Middle East",
+     "added_share": 0.115,
+     "cumulative_share": 0.744
+    },
+    {
+     "lat": 44.2,
+     "lon": 28.3,
+     "region": "Europe",
+     "added_share": 0.076,
+     "cumulative_share": 0.82
+    },
+    {
+     "lat": 31.2,
+     "lon": 40.0,
+     "region": "Middle East",
+     "added_share": 0.064,
+     "cumulative_share": 0.884
+    },
+    {
+     "lat": 25.2,
+     "lon": 49.2,
+     "region": "Middle East",
+     "added_share": 0.056,
+     "cumulative_share": 0.94
+    },
+    {
+     "lat": 42.2,
+     "lon": 41.9,
+     "region": "Middle East",
+     "added_share": 0.025,
+     "cumulative_share": 0.965
+    },
+    {
+     "lat": 34.2,
+     "lon": 46.0,
+     "region": "Middle East",
+     "added_share": 0.022,
+     "cumulative_share": 0.987
+    },
+    {
+     "lat": 38.2,
+     "lon": 48.4,
+     "region": "Middle East",
+     "added_share": 0.006,
+     "cumulative_share": 0.994
+    }
+   ]
+  },
+  {
+   "rank": 2,
+   "name": "Central-eastern China",
+   "centre_lat": 29.2,
+   "centre_lon": 113.1,
+   "area_km2": 1499000,
+   "cells": 485,
+   "bridged_km": 8832909,
+   "received_km": 329054,
+   "bridged_share_of_track_km": 0.964,
+   "legs_bridged_through": 14613,
+   "legs_bridged_share_of_all_legs": 0.054,
+   "legs_gapfilled_by_product": 14613,
+   "legs_unknown_airport": 9250,
+   "legs_unknown_airport_share": 0.633,
+   "legs_inferred_airport": 2859,
+   "legs_gap_km_mean": 1647.0,
+   "legs_gap_share_of_distance": 0.41,
+   "gold_legs_bridged_through": 0,
+   "gold_legs_gapfilled": 0,
+   "gold_legs_not_comparable": 0,
+   "gold_legs_with_unknown_airport": 0,
+   "gold_legs_partial_track": 0,
+   "gold_legs_ocean_gap": 0,
+   "tracks_first_seen_in_air_inside": 1574,
+   "tracks_last_seen_in_air_inside": 2123,
+   "tracks_first_seen_in_air_within_one_cell": 11045,
+   "tracks_last_seen_in_air_within_one_cell": 9838,
+   "route_chord_legs_max_cell": 4,
+   "region_majority": "East Asia",
+   "would_close": {
+    "measured_p95": {
+     "site_cell_lat": 35.2,
+     "site_cell_lon": 114.2,
+     "site_region": "East Asia",
+     "shadow_bridged_km_share_in_range": 0.294
+    },
+    "theoretical_fl350": {
+     "site_cell_lat": 34.8,
+     "site_cell_lon": 114.0,
+     "site_region": "East Asia",
+     "shadow_bridged_km_share_in_range": 0.365
+    }
+   },
+   "greedy_receiver_sites_at_measured_p95": [
+    {
+     "lat": 35.2,
+     "lon": 114.2,
+     "region": "East Asia",
+     "added_share": 0.294,
+     "cumulative_share": 0.294
+    },
+    {
+     "lat": 25.2,
+     "lon": 115.6,
+     "region": "East Asia",
+     "added_share": 0.277,
+     "cumulative_share": 0.571
+    },
+    {
+     "lat": 23.8,
+     "lon": 109.8,
+     "region": "East Asia",
+     "added_share": 0.138,
+     "cumulative_share": 0.709
+    },
+    {
+     "lat": 30.8,
+     "lon": 115.7,
+     "region": "East Asia",
+     "added_share": 0.13,
+     "cumulative_share": 0.84
+    },
+    {
+     "lat": 28.8,
+     "lon": 109.0,
+     "region": "East Asia",
+     "added_share": 0.054,
+     "cumulative_share": 0.894
+    },
+    {
+     "lat": 25.2,
+     "lon": 102.9,
+     "region": "East Asia",
+     "added_share": 0.036,
+     "cumulative_share": 0.93
+    },
+    {
+     "lat": 36.2,
+     "lon": 110.9,
+     "region": "East Asia",
+     "added_share": 0.029,
+     "cumulative_share": 0.959
+    },
+    {
+     "lat": 32.8,
+     "lon": 115.5,
+     "region": "East Asia",
+     "added_share": 0.012,
+     "cumulative_share": 0.971
+    },
+    {
+     "lat": 23.2,
+     "lon": 115.0,
+     "region": "East Asia",
+     "added_share": 0.009,
+     "cumulative_share": 0.98
+    },
+    {
+     "lat": 27.2,
+     "lon": 103.8,
+     "region": "East Asia",
+     "added_share": 0.007,
+     "cumulative_share": 0.987
+    }
+   ]
+  },
+  {
+   "rank": 3,
+   "name": "Arabian Sea, west India",
+   "centre_lat": 22.0,
+   "centre_lon": 70.9,
+   "area_km2": 2337000,
+   "cells": 756,
+   "bridged_km": 8695509,
+   "received_km": 211745,
+   "bridged_share_of_track_km": 0.976,
+   "legs_bridged_through": 6889,
+   "legs_bridged_share_of_all_legs": 0.0255,
+   "legs_gapfilled_by_product": 6889,
+   "legs_unknown_airport": 2066,
+   "legs_unknown_airport_share": 0.3,
+   "legs_inferred_airport": 1225,
+   "legs_gap_km_mean": 3226.0,
+   "legs_gap_share_of_distance": 0.408,
+   "gold_legs_bridged_through": 0,
+   "gold_legs_gapfilled": 0,
+   "gold_legs_not_comparable": 0,
+   "gold_legs_with_unknown_airport": 0,
+   "gold_legs_partial_track": 0,
+   "gold_legs_ocean_gap": 0,
+   "tracks_first_seen_in_air_inside": 1197,
+   "tracks_last_seen_in_air_inside": 1089,
+   "tracks_first_seen_in_air_within_one_cell": 4111,
+   "tracks_last_seen_in_air_within_one_cell": 3989,
+   "route_chord_legs_max_cell": 0,
+   "region_majority": "South Asia",
+   "would_close": {
+    "measured_p95": {
+     "site_cell_lat": 22.2,
+     "site_cell_lon": 79.2,
+     "site_region": "South Asia",
+     "shadow_bridged_km_share_in_range": 0.139
+    },
+    "theoretical_fl350": {
+     "site_cell_lat": 21.2,
+     "site_cell_lon": 70.3,
+     "site_region": "South Asia",
+     "shadow_bridged_km_share_in_range": 0.187
+    }
+   },
+   "greedy_receiver_sites_at_measured_p95": [
+    {
+     "lat": 22.2,
+     "lon": 79.2,
+     "region": "South Asia",
+     "added_share": 0.139,
+     "cumulative_share": 0.139
+    },
+    {
+     "lat": 21.8,
+     "lon": 70.0,
+     "region": "South Asia",
+     "added_share": 0.137,
+     "cumulative_share": 0.277
+    },
+    {
+     "lat": 22.2,
+     "lon": 59.7,
+     "region": "Middle East",
+     "added_share": 0.136,
+     "cumulative_share": 0.413
+    },
+    {
+     "lat": 16.2,
+     "lon": 73.5,
+     "region": "South Asia",
+     "added_share": 0.121,
+     "cumulative_share": 0.534
+    },
+    {
+     "lat": 28.2,
+     "lon": 76.4,
+     "region": "South Asia",
+     "added_share": 0.086,
+     "cumulative_share": 0.62
+    },
+    {
+     "lat": 25.2,
+     "lon": 64.7,
+     "region": "South Asia",
+     "added_share": 0.076,
+     "cumulative_share": 0.696
+    },
+    {
+     "lat": 31.2,
+     "lon": 71.6,
+     "region": "South Asia",
+     "added_share": 0.046,
+     "cumulative_share": 0.742
+    },
+    {
+     "lat": 22.2,
+     "lon": 74.9,
+     "region": "South Asia",
+     "added_share": 0.045,
+     "cumulative_share": 0.787
+    },
+    {
+     "lat": 20.8,
+     "lon": 81.8,
+     "region": "South Asia",
+     "added_share": 0.031,
+     "cumulative_share": 0.818
+    },
+    {
+     "lat": 13.8,
+     "lon": 75.2,
+     "region": "South Asia",
+     "added_share": 0.017,
+     "cumulative_share": 0.835
+    }
+   ]
+  },
+  {
+   "rank": 4,
+   "name": "South China Sea",
+   "centre_lat": 16.0,
+   "centre_lon": 113.4,
+   "area_km2": 1975000,
+   "cells": 639,
+   "bridged_km": 8319381,
+   "received_km": 166908,
+   "bridged_share_of_track_km": 0.98,
+   "legs_bridged_through": 8212,
+   "legs_bridged_share_of_all_legs": 0.0303,
+   "legs_gapfilled_by_product": 8212,
+   "legs_unknown_airport": 2155,
+   "legs_unknown_airport_share": 0.262,
+   "legs_inferred_airport": 1473,
+   "legs_gap_km_mean": 2755.0,
+   "legs_gap_share_of_distance": 0.422,
+   "gold_legs_bridged_through": 0,
+   "gold_legs_gapfilled": 0,
+   "gold_legs_not_comparable": 0,
+   "gold_legs_with_unknown_airport": 0,
+   "gold_legs_partial_track": 0,
+   "gold_legs_ocean_gap": 0,
+   "tracks_first_seen_in_air_inside": 583,
+   "tracks_last_seen_in_air_inside": 665,
+   "tracks_first_seen_in_air_within_one_cell": 1963,
+   "tracks_last_seen_in_air_within_one_cell": 2034,
+   "route_chord_legs_max_cell": 2,
+   "region_majority": "East Asia",
+   "would_close": {
+    "measured_p95": {
+     "site_cell_lat": 15.2,
+     "site_cell_lon": 108.3,
+     "site_region": "East Asia",
+     "shadow_bridged_km_share_in_range": 0.231
+    },
+    "theoretical_fl350": {
+     "site_cell_lat": 15.8,
+     "site_cell_lon": 108.1,
+     "site_region": "East Asia",
+     "shadow_bridged_km_share_in_range": 0.303
+    }
+   },
+   "greedy_receiver_sites_at_measured_p95": [
+    {
+     "lat": 15.2,
+     "lon": 108.3,
+     "region": "East Asia",
+     "added_share": 0.231,
+     "cumulative_share": 0.231
+    },
+    {
+     "lat": 19.8,
+     "lon": 110.7,
+     "region": "East Asia",
+     "added_share": 0.153,
+     "cumulative_share": 0.384
+    },
+    {
+     "lat": 16.2,
+     "lon": 119.8,
+     "region": "East Asia",
+     "added_share": 0.117,
+     "cumulative_share": 0.501
+    },
+    {
+     "lat": 23.2,
+     "lon": 115.6,
+     "region": "East Asia",
+     "added_share": 0.092,
+     "cumulative_share": 0.592
+    },
+    {
+     "lat": 11.8,
+     "lon": 120.0,
+     "region": "East Asia",
+     "added_share": 0.058,
+     "cumulative_share": 0.65
+    },
+    {
+     "lat": 12.2,
+     "lon": 109.2,
+     "region": "East Asia",
+     "added_share": 0.057,
+     "cumulative_share": 0.707
+    },
+    {
+     "lat": 16.8,
+     "lon": 105.5,
+     "region": "East Asia",
+     "added_share": 0.046,
+     "cumulative_share": 0.753
+    },
+    {
+     "lat": 8.8,
+     "lon": 117.6,
+     "region": "East Asia",
+     "added_share": 0.027,
+     "cumulative_share": 0.78
+    },
+    {
+     "lat": 17.8,
+     "lon": 120.4,
+     "region": "East Asia",
+     "added_share": 0.025,
+     "cumulative_share": 0.805
+    },
+    {
+     "lat": 7.8,
+     "lon": 124.2,
+     "region": "East Asia",
+     "added_share": 0.022,
+     "cumulative_share": 0.827
+    }
+   ]
+  },
+  {
+   "rank": 5,
+   "name": "Sumatra, Java Sea, Borneo",
+   "centre_lat": 3.2,
+   "centre_lon": 106.5,
+   "area_km2": 1555000,
+   "cells": 503,
+   "bridged_km": 5178800,
+   "received_km": 139462,
+   "bridged_share_of_track_km": 0.974,
+   "legs_bridged_through": 6856,
+   "legs_bridged_share_of_all_legs": 0.0253,
+   "legs_gapfilled_by_product": 6856,
+   "legs_unknown_airport": 1830,
+   "legs_unknown_airport_share": 0.267,
+   "legs_inferred_airport": 1112,
+   "legs_gap_km_mean": 2957.0,
+   "legs_gap_share_of_distance": 0.424,
+   "gold_legs_bridged_through": 1,
+   "gold_legs_gapfilled": 1,
+   "gold_legs_not_comparable": 1,
+   "gold_legs_with_unknown_airport": 0,
+   "gold_legs_partial_track": 0,
+   "gold_legs_ocean_gap": 0,
+   "tracks_first_seen_in_air_inside": 487,
+   "tracks_last_seen_in_air_inside": 518,
+   "tracks_first_seen_in_air_within_one_cell": 1477,
+   "tracks_last_seen_in_air_within_one_cell": 1465,
+   "route_chord_legs_max_cell": 7,
+   "region_majority": "East Asia",
+   "would_close": {
+    "measured_p95": {
+     "site_cell_lat": 5.2,
+     "site_cell_lon": 102.9,
+     "site_region": "East Asia",
+     "shadow_bridged_km_share_in_range": 0.263
+    },
+    "theoretical_fl350": {
+     "site_cell_lat": 5.2,
+     "site_cell_lon": 102.9,
+     "site_region": "East Asia",
+     "shadow_bridged_km_share_in_range": 0.35
+    }
+   },
+   "greedy_receiver_sites_at_measured_p95": [
+    {
+     "lat": 5.2,
+     "lon": 102.9,
+     "region": "East Asia",
+     "added_share": 0.263,
+     "cumulative_share": 0.263
+    },
+    {
+     "lat": -2.2,
+     "lon": 106.1,
+     "region": "East Asia",
+     "added_share": 0.171,
+     "cumulative_share": 0.434
+    },
+    {
+     "lat": 9.2,
+     "lon": 105.8,
+     "region": "East Asia",
+     "added_share": 0.171,
+     "cumulative_share": 0.605
+    },
+    {
+     "lat": 2.8,
+     "lon": 104.1,
+     "region": "East Asia",
+     "added_share": 0.063,
+     "cumulative_share": 0.668
+    },
+    {
+     "lat": 6.8,
+     "lon": 100.2,
+     "region": "East Asia",
+     "added_share": 0.058,
+     "cumulative_share": 0.726
+    },
+    {
+     "lat": 2.8,
+     "lon": 111.7,
+     "region": "East Asia",
+     "added_share": 0.054,
+     "cumulative_share": 0.78
+    },
+    {
+     "lat": -3.2,
+     "lon": 112.2,
+     "region": "East Asia",
+     "added_share": 0.044,
+     "cumulative_share": 0.824
+    },
+    {
+     "lat": -8.8,
+     "lon": 114.5,
+     "region": "East Asia",
+     "added_share": 0.026,
+     "cumulative_share": 0.85
+    },
+    {
+     "lat": 1.8,
+     "lon": 109.8,
+     "region": "East Asia",
+     "added_share": 0.021,
+     "cumulative_share": 0.871
+    },
+    {
+     "lat": 4.2,
+     "lon": 114.1,
+     "region": "East Asia",
+     "added_share": 0.02,
+     "cumulative_share": 0.891
+    }
+   ]
+  },
+  {
+   "rank": 6,
+   "name": "Kurils and NW Pacific",
+   "centre_lat": 44.6,
+   "centre_lon": 153.1,
+   "area_km2": 1651000,
+   "cells": 534,
+   "bridged_km": 4668312,
+   "received_km": 25166,
+   "bridged_share_of_track_km": 0.995,
+   "legs_bridged_through": 2279,
+   "legs_bridged_share_of_all_legs": 0.0084,
+   "legs_gapfilled_by_product": 2279,
+   "legs_unknown_airport": 340,
+   "legs_unknown_airport_share": 0.149,
+   "legs_inferred_airport": 54,
+   "legs_gap_km_mean": 7003.0,
+   "legs_gap_share_of_distance": 0.408,
+   "gold_legs_bridged_through": 0,
+   "gold_legs_gapfilled": 0,
+   "gold_legs_not_comparable": 0,
+   "gold_legs_with_unknown_airport": 0,
+   "gold_legs_partial_track": 0,
+   "gold_legs_ocean_gap": 0,
+   "tracks_first_seen_in_air_inside": 49,
+   "tracks_last_seen_in_air_inside": 4,
+   "tracks_first_seen_in_air_within_one_cell": 75,
+   "tracks_last_seen_in_air_within_one_cell": 15,
+   "route_chord_legs_max_cell": 1,
+   "region_majority": "Pacific",
+   "would_close": {
+    "measured_p95": {
+     "site_cell_lat": 45.2,
+     "site_cell_lon": 148.4,
+     "site_region": "East Asia",
+     "shadow_bridged_km_share_in_range": 0.182
+    },
+    "theoretical_fl350": {
+     "site_cell_lat": 45.2,
+     "site_cell_lon": 148.4,
+     "site_region": "East Asia",
+     "shadow_bridged_km_share_in_range": 0.241
+    }
+   },
+   "greedy_receiver_sites_at_measured_p95": [
+    {
+     "lat": 45.2,
+     "lon": 148.4,
+     "region": "East Asia",
+     "added_share": 0.182,
+     "cumulative_share": 0.182
+    },
+    {
+     "lat": 50.2,
+     "lon": 155.3,
+     "region": "East Asia",
+     "added_share": 0.156,
+     "cumulative_share": 0.337
+    },
+    {
+     "lat": 39.8,
+     "lon": 142.0,
+     "region": "East Asia",
+     "added_share": 0.118,
+     "cumulative_share": 0.455
+    },
+    {
+     "lat": 53.2,
+     "lon": 159.5,
+     "region": "East Asia",
+     "added_share": 0.062,
+     "cumulative_share": 0.517
+    },
+    {
+     "lat": 43.2,
+     "lon": 145.3,
+     "region": "East Asia",
+     "added_share": 0.051,
+     "cumulative_share": 0.568
+    },
+    {
+     "lat": 51.2,
+     "lon": 157.3,
+     "region": "East Asia",
+     "added_share": 0.011,
+     "cumulative_share": 0.579
+    },
+    {
+     "lat": 52.2,
+     "lon": 158.4,
+     "region": "East Asia",
+     "added_share": 0.002,
+     "cumulative_share": 0.581
+    },
+    {
+     "lat": 51.8,
+     "lon": 157.8,
+     "region": "East Asia",
+     "added_share": 0.002,
+     "cumulative_share": 0.583
+    }
+   ]
+  },
+  {
+   "rank": 7,
+   "name": "Mid-Atlantic tracks",
+   "centre_lat": 50.7,
+   "centre_lon": -36.9,
+   "area_km2": 1836000,
+   "cells": 594,
+   "bridged_km": 4594010,
+   "received_km": 0,
+   "bridged_share_of_track_km": 1.0,
+   "legs_bridged_through": 4008,
+   "legs_bridged_share_of_all_legs": 0.0148,
+   "legs_gapfilled_by_product": 4008,
+   "legs_unknown_airport": 247,
+   "legs_unknown_airport_share": 0.062,
+   "legs_inferred_airport": 123,
+   "legs_gap_km_mean": 4149.0,
+   "legs_gap_share_of_distance": 0.361,
+   "gold_legs_bridged_through": 2805,
+   "gold_legs_gapfilled": 2805,
+   "gold_legs_not_comparable": 1039,
+   "gold_legs_with_unknown_airport": 121,
+   "gold_legs_partial_track": 184,
+   "gold_legs_ocean_gap": 2805,
+   "tracks_first_seen_in_air_inside": 0,
+   "tracks_last_seen_in_air_inside": 0,
+   "tracks_first_seen_in_air_within_one_cell": 0,
+   "tracks_last_seen_in_air_within_one_cell": 0,
+   "route_chord_legs_max_cell": 436,
+   "region_majority": "North Atlantic",
+   "would_close": {
+    "measured_p95": {
+     "site_cell_lat": -89.8,
+     "site_cell_lon": -120.0,
+     "site_region": "Other",
+     "shadow_bridged_km_share_in_range": 0.0
+    },
+    "theoretical_fl350": {
+     "site_cell_lat": -89.8,
+     "site_cell_lon": -120.0,
+     "site_region": "Other",
+     "shadow_bridged_km_share_in_range": 0.0
+    }
+   },
+   "greedy_receiver_sites_at_measured_p95": []
+  },
+  {
+   "rank": 8,
+   "name": "Bay of Bengal, Myanmar",
+   "centre_lat": 14.5,
+   "centre_lon": 93.2,
+   "area_km2": 1406000,
+   "cells": 455,
+   "bridged_km": 4498411,
+   "received_km": 116920,
+   "bridged_share_of_track_km": 0.975,
+   "legs_bridged_through": 5714,
+   "legs_bridged_share_of_all_legs": 0.0211,
+   "legs_gapfilled_by_product": 5714,
+   "legs_unknown_airport": 1753,
+   "legs_unknown_airport_share": 0.307,
+   "legs_inferred_airport": 818,
+   "legs_gap_km_mean": 3400.0,
+   "legs_gap_share_of_distance": 0.405,
+   "gold_legs_bridged_through": 0,
+   "gold_legs_gapfilled": 0,
+   "gold_legs_not_comparable": 0,
+   "gold_legs_with_unknown_airport": 0,
+   "gold_legs_partial_track": 0,
+   "gold_legs_ocean_gap": 0,
+   "tracks_first_seen_in_air_inside": 171,
+   "tracks_last_seen_in_air_inside": 372,
+   "tracks_first_seen_in_air_within_one_cell": 821,
+   "tracks_last_seen_in_air_within_one_cell": 1140,
+   "route_chord_legs_max_cell": 0,
+   "region_majority": "East Asia",
+   "would_close": {
+    "measured_p95": {
+     "site_cell_lat": 16.2,
+     "site_cell_lon": 94.3,
+     "site_region": "East Asia",
+     "shadow_bridged_km_share_in_range": 0.187
+    },
+    "theoretical_fl350": {
+     "site_cell_lat": 16.2,
+     "site_cell_lon": 94.3,
+     "site_region": "East Asia",
+     "shadow_bridged_km_share_in_range": 0.241
+    }
+   },
+   "greedy_receiver_sites_at_measured_p95": [
+    {
+     "lat": 16.2,
+     "lon": 94.3,
+     "region": "East Asia",
+     "added_share": 0.187,
+     "cumulative_share": 0.187
+    },
+    {
+     "lat": 22.2,
+     "lon": 92.2,
+     "region": "South Asia",
+     "added_share": 0.17,
+     "cumulative_share": 0.356
+    },
+    {
+     "lat": 8.2,
+     "lon": 98.5,
+     "region": "East Asia",
+     "added_share": 0.118,
+     "cumulative_share": 0.475
+    },
+    {
+     "lat": 12.2,
+     "lon": 92.8,
+     "region": "South Asia",
+     "added_share": 0.077,
+     "cumulative_share": 0.552
+    },
+    {
+     "lat": 21.8,
+     "lon": 96.9,
+     "region": "East Asia",
+     "added_share": 0.067,
+     "cumulative_share": 0.619
+    },
+    {
+     "lat": 5.2,
+     "lon": 95.4,
+     "region": "East Asia",
+     "added_share": 0.064,
+     "cumulative_share": 0.682
+    },
+    {
+     "lat": 12.8,
+     "lon": 102.3,
+     "region": "East Asia",
+     "added_share": 0.031,
+     "cumulative_share": 0.714
+    },
+    {
+     "lat": 12.8,
+     "lon": 98.7,
+     "region": "East Asia",
+     "added_share": 0.021,
+     "cumulative_share": 0.735
+    },
+    {
+     "lat": 13.2,
+     "lon": 93.0,
+     "region": "South Asia",
+     "added_share": 0.007,
+     "cumulative_share": 0.743
+    },
+    {
+     "lat": 18.8,
+     "lon": 93.7,
+     "region": "East Asia",
+     "added_share": 0.006,
+     "cumulative_share": 0.748
+    }
+   ]
+  },
+  {
+   "rank": 9,
+   "name": "Bahamas to Bermuda",
+   "centre_lat": 26.1,
+   "centre_lon": -71.0,
+   "area_km2": 1354000,
+   "cells": 438,
+   "bridged_km": 4189401,
+   "received_km": 84355,
+   "bridged_share_of_track_km": 0.98,
+   "legs_bridged_through": 4075,
+   "legs_bridged_share_of_all_legs": 0.0151,
+   "legs_gapfilled_by_product": 4075,
+   "legs_unknown_airport": 896,
+   "legs_unknown_airport_share": 0.22,
+   "legs_inferred_airport": 396,
+   "legs_gap_km_mean": 2579.0,
+   "legs_gap_share_of_distance": 0.391,
+   "gold_legs_bridged_through": 3173,
+   "gold_legs_gapfilled": 3173,
+   "gold_legs_not_comparable": 387,
+   "gold_legs_with_unknown_airport": 742,
+   "gold_legs_partial_track": 1036,
+   "gold_legs_ocean_gap": 520,
+   "tracks_first_seen_in_air_inside": 222,
+   "tracks_last_seen_in_air_inside": 321,
+   "tracks_first_seen_in_air_within_one_cell": 1028,
+   "tracks_last_seen_in_air_within_one_cell": 963,
+   "route_chord_legs_max_cell": 576,
+   "region_majority": "North Atlantic",
+   "would_close": {
+    "measured_p95": {
+     "site_cell_lat": 19.8,
+     "site_cell_lon": -70.9,
+     "site_region": "North America",
+     "shadow_bridged_km_share_in_range": 0.221
+    },
+    "theoretical_fl350": {
+     "site_cell_lat": 19.8,
+     "site_cell_lon": -70.9,
+     "site_region": "North America",
+     "shadow_bridged_km_share_in_range": 0.28
+    }
+   },
+   "greedy_receiver_sites_at_measured_p95": [
+    {
+     "lat": 19.8,
+     "lon": -70.9,
+     "region": "North America",
+     "added_share": 0.221,
+     "cumulative_share": 0.221
+    },
+    {
+     "lat": 24.8,
+     "lon": -76.2,
+     "region": "North America",
+     "added_share": 0.214,
+     "cumulative_share": 0.434
+    },
+    {
+     "lat": 18.2,
+     "lon": -67.1,
+     "region": "North America",
+     "added_share": 0.035,
+     "cumulative_share": 0.47
+    },
+    {
+     "lat": 19.8,
+     "lon": -73.0,
+     "region": "North America",
+     "added_share": 0.017,
+     "cumulative_share": 0.487
+    },
+    {
+     "lat": 34.2,
+     "lon": -78.1,
+     "region": "North America",
+     "added_share": 0.016,
+     "cumulative_share": 0.502
+    },
+    {
+     "lat": 35.2,
+     "lon": -75.6,
+     "region": "North America",
+     "added_share": 0.01,
+     "cumulative_share": 0.513
+    },
+    {
+     "lat": 26.2,
+     "lon": -77.2,
+     "region": "North America",
+     "added_share": 0.005,
+     "cumulative_share": 0.518
+    },
+    {
+     "lat": 19.2,
+     "lon": -69.6,
+     "region": "North America",
+     "added_share": 0.003,
+     "cumulative_share": 0.521
+    },
+    {
+     "lat": 41.8,
+     "lon": -71.1,
+     "region": "North America",
+     "added_share": 0.002,
+     "cumulative_share": 0.523
+    },
+    {
+     "lat": 18.2,
+     "lon": -66.1,
+     "region": "North America",
+     "added_share": 0.001,
+     "cumulative_share": 0.525
+    }
+   ]
+  },
+  {
+   "rank": 10,
+   "name": "Newfoundland offshore",
+   "centre_lat": 48.0,
+   "centre_lon": -55.2,
+   "area_km2": 1422000,
+   "cells": 460,
+   "bridged_km": 4054745,
+   "received_km": 189294,
+   "bridged_share_of_track_km": 0.955,
+   "legs_bridged_through": 3847,
+   "legs_bridged_share_of_all_legs": 0.0142,
+   "legs_gapfilled_by_product": 3847,
+   "legs_unknown_airport": 251,
+   "legs_unknown_airport_share": 0.065,
+   "legs_inferred_airport": 97,
+   "legs_gap_km_mean": 3910.0,
+   "legs_gap_share_of_distance": 0.354,
+   "gold_legs_bridged_through": 2622,
+   "gold_legs_gapfilled": 2622,
+   "gold_legs_not_comparable": 892,
+   "gold_legs_with_unknown_airport": 106,
+   "gold_legs_partial_track": 135,
+   "gold_legs_ocean_gap": 2596,
+   "tracks_first_seen_in_air_inside": 53,
+   "tracks_last_seen_in_air_inside": 31,
+   "tracks_first_seen_in_air_within_one_cell": 74,
+   "tracks_last_seen_in_air_within_one_cell": 60,
+   "route_chord_legs_max_cell": 576,
+   "region_majority": "North America",
+   "would_close": {
+    "measured_p95": {
+     "site_cell_lat": 49.2,
+     "site_cell_lon": -57.8,
+     "site_region": "North America",
+     "shadow_bridged_km_share_in_range": 0.282
+    },
+    "theoretical_fl350": {
+     "site_cell_lat": 48.8,
+     "site_cell_lon": -57.6,
+     "site_region": "North America",
+     "shadow_bridged_km_share_in_range": 0.36
+    }
+   },
+   "greedy_receiver_sites_at_measured_p95": [
+    {
+     "lat": 49.2,
+     "lon": -57.8,
+     "region": "North America",
+     "added_share": 0.282,
+     "cumulative_share": 0.282
+    },
+    {
+     "lat": 47.2,
+     "lon": -53.0,
+     "region": "North America",
+     "added_share": 0.156,
+     "cumulative_share": 0.437
+    },
+    {
+     "lat": 45.8,
+     "lon": -60.6,
+     "region": "North America",
+     "added_share": 0.117,
+     "cumulative_share": 0.555
+    },
+    {
+     "lat": 53.2,
+     "lon": -56.0,
+     "region": "North America",
+     "added_share": 0.082,
+     "cumulative_share": 0.636
+    },
+    {
+     "lat": 43.8,
+     "lon": -65.4,
+     "region": "North America",
+     "added_share": 0.055,
+     "cumulative_share": 0.691
+    },
+    {
+     "lat": 49.2,
+     "lon": -54.0,
+     "region": "North America",
+     "added_share": 0.022,
+     "cumulative_share": 0.713
+    },
+    {
+     "lat": 48.8,
+     "lon": -64.4,
+     "region": "North America",
+     "added_share": 0.02,
+     "cumulative_share": 0.733
+    },
+    {
+     "lat": 46.8,
+     "lon": -53.3,
+     "region": "North America",
+     "added_share": 0.019,
+     "cumulative_share": 0.753
+    },
+    {
+     "lat": 45.2,
+     "lon": -61.8,
+     "region": "North America",
+     "added_share": 0.006,
+     "cumulative_share": 0.758
+    }
+   ]
+  },
+  {
+   "rank": 11,
+   "name": "East China Sea, Ryukyu",
+   "centre_lat": 28.3,
+   "centre_lon": 126.6,
+   "area_km2": 912000,
+   "cells": 295,
+   "bridged_km": 3954631,
+   "received_km": 120938,
+   "bridged_share_of_track_km": 0.97,
+   "legs_bridged_through": 5097,
+   "legs_bridged_share_of_all_legs": 0.0188,
+   "legs_gapfilled_by_product": 5097,
+   "legs_unknown_airport": 1056,
+   "legs_unknown_airport_share": 0.207,
+   "legs_inferred_airport": 433,
+   "legs_gap_km_mean": 2838.0,
+   "legs_gap_share_of_distance": 0.397,
+   "gold_legs_bridged_through": 0,
+   "gold_legs_gapfilled": 0,
+   "gold_legs_not_comparable": 0,
+   "gold_legs_with_unknown_airport": 0,
+   "gold_legs_partial_track": 0,
+   "gold_legs_ocean_gap": 0,
+   "tracks_first_seen_in_air_inside": 287,
+   "tracks_last_seen_in_air_inside": 370,
+   "tracks_first_seen_in_air_within_one_cell": 1599,
+   "tracks_last_seen_in_air_within_one_cell": 2598,
+   "route_chord_legs_max_cell": 6,
+   "region_majority": "East Asia",
+   "would_close": {
+    "measured_p95": {
+     "site_cell_lat": 28.2,
+     "site_cell_lon": 129.2,
+     "site_region": "East Asia",
+     "shadow_bridged_km_share_in_range": 0.318
+    },
+    "theoretical_fl350": {
+     "site_cell_lat": 28.2,
+     "site_cell_lon": 129.2,
+     "site_region": "East Asia",
+     "shadow_bridged_km_share_in_range": 0.412
+    }
+   },
+   "greedy_receiver_sites_at_measured_p95": [
+    {
+     "lat": 28.2,
+     "lon": 129.2,
+     "region": "East Asia",
+     "added_share": 0.318,
+     "cumulative_share": 0.318
+    },
+    {
+     "lat": 29.8,
+     "lon": 122.1,
+     "region": "East Asia",
+     "added_share": 0.276,
+     "cumulative_share": 0.594
+    },
+    {
+     "lat": 33.2,
+     "lon": 126.5,
+     "region": "East Asia",
+     "added_share": 0.091,
+     "cumulative_share": 0.685
+    },
+    {
+     "lat": 26.8,
+     "lon": 128.2,
+     "region": "East Asia",
+     "added_share": 0.069,
+     "cumulative_share": 0.755
+    },
+    {
+     "lat": 24.2,
+     "lon": 121.6,
+     "region": "East Asia",
+     "added_share": 0.057,
+     "cumulative_share": 0.811
+    },
+    {
+     "lat": 31.8,
+     "lon": 131.5,
+     "region": "East Asia",
+     "added_share": 0.043,
+     "cumulative_share": 0.854
+    },
+    {
+     "lat": 18.2,
+     "lon": 121.8,
+     "region": "East Asia",
+     "added_share": 0.024,
+     "cumulative_share": 0.878
+    },
+    {
+     "lat": 28.8,
+     "lon": 121.5,
+     "region": "East Asia",
+     "added_share": 0.022,
+     "cumulative_share": 0.9
+    },
+    {
+     "lat": 33.8,
+     "lon": 135.8,
+     "region": "East Asia",
+     "added_share": 0.007,
+     "cumulative_share": 0.907
+    },
+    {
+     "lat": 30.2,
+     "lon": 130.5,
+     "region": "East Asia",
+     "added_share": 0.004,
+     "cumulative_share": 0.911
+    }
+   ]
+  },
+  {
+   "rank": 12,
+   "name": "West of Ireland",
+   "centre_lat": 54.6,
+   "centre_lon": -20.2,
+   "area_km2": 1382000,
+   "cells": 447,
+   "bridged_km": 3726056,
+   "received_km": 61238,
+   "bridged_share_of_track_km": 0.984,
+   "legs_bridged_through": 5118,
+   "legs_bridged_share_of_all_legs": 0.0189,
+   "legs_gapfilled_by_product": 5118,
+   "legs_unknown_airport": 320,
+   "legs_unknown_airport_share": 0.063,
+   "legs_inferred_airport": 177,
+   "legs_gap_km_mean": 3988.0,
+   "legs_gap_share_of_distance": 0.355,
+   "gold_legs_bridged_through": 3574,
+   "gold_legs_gapfilled": 3574,
+   "gold_legs_not_comparable": 1236,
+   "gold_legs_with_unknown_airport": 139,
+   "gold_legs_partial_track": 237,
+   "gold_legs_ocean_gap": 3278,
+   "tracks_first_seen_in_air_inside": 67,
+   "tracks_last_seen_in_air_inside": 6,
+   "tracks_first_seen_in_air_within_one_cell": 100,
+   "tracks_last_seen_in_air_within_one_cell": 30,
+   "route_chord_legs_max_cell": 542,
+   "region_majority": "North Atlantic",
+   "would_close": {
+    "measured_p95": {
+     "site_cell_lat": 64.8,
+     "site_cell_lon": -14.1,
+     "site_region": "Europe",
+     "shadow_bridged_km_share_in_range": 0.075
+    },
+    "theoretical_fl350": {
+     "site_cell_lat": 64.8,
+     "site_cell_lon": -14.1,
+     "site_region": "Europe",
+     "shadow_bridged_km_share_in_range": 0.09
+    }
+   },
+   "greedy_receiver_sites_at_measured_p95": [
+    {
+     "lat": 64.8,
+     "lon": -14.1,
+     "region": "Europe",
+     "added_share": 0.075,
+     "cumulative_share": 0.075
+    },
+    {
+     "lat": 51.8,
+     "lon": -9.3,
+     "region": "Europe",
+     "added_share": 0.026,
+     "cumulative_share": 0.101
+    },
+    {
+     "lat": 54.2,
+     "lon": -9.4,
+     "region": "Europe",
+     "added_share": 0.016,
+     "cumulative_share": 0.117
+    },
+    {
+     "lat": 62.2,
+     "lon": -6.4,
+     "region": "Europe",
+     "added_share": 0.015,
+     "cumulative_share": 0.131
+    },
+    {
+     "lat": 64.2,
+     "lon": -16.1,
+     "region": "Europe",
+     "added_share": 0.008,
+     "cumulative_share": 0.139
+    },
+    {
+     "lat": 60.8,
+     "lon": 5.6,
+     "region": "Europe",
+     "added_share": 0.003,
+     "cumulative_share": 0.141
+    },
+    {
+     "lat": 58.2,
+     "lon": -6.6,
+     "region": "Europe",
+     "added_share": 0.001,
+     "cumulative_share": 0.143
+    },
+    {
+     "lat": 63.8,
+     "lon": -19.8,
+     "region": "Europe",
+     "added_share": 0.001,
+     "cumulative_share": 0.144
+    }
+   ]
+  }
+ ],
+ "airports_scheduled_service_without_low_reception": [
+  {
+   "icao": "VIDP",
+   "iata": "DEL",
+   "name": "Indira Gandhi International Airport",
+   "country": "IN",
+   "lat": 28.56,
+   "lon": 77.1,
+   "route_callsigns": 6659,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZSPD",
+   "iata": "PVG",
+   "name": "Shanghai Pudong International Airport",
+   "country": "CN",
+   "lat": 31.14,
+   "lon": 121.81,
+   "route_callsigns": 5154,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "LGIR",
+   "iata": "HER",
+   "name": "Heraklion International Nikos Kazantzakis Airport",
+   "country": "GR",
+   "lat": 35.34,
+   "lon": 25.18,
+   "route_callsigns": 3937,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZGGG",
+   "iata": "CAN",
+   "name": "Guangzhou Baiyun International Airport",
+   "country": "CN",
+   "lat": 23.39,
+   "lon": 113.3,
+   "route_callsigns": 3676,
+   "low_and_surface_positions_within_80km": 15
+  },
+  {
+   "icao": "LGRP",
+   "iata": "RHO",
+   "name": "Rhodes International Airport \"Diagoras\"",
+   "country": "GR",
+   "lat": 36.41,
+   "lon": 28.09,
+   "route_callsigns": 3518,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "HEGN",
+   "iata": "HRG",
+   "name": "Hurghada International Airport",
+   "country": "EG",
+   "lat": 27.18,
+   "lon": 33.8,
+   "route_callsigns": 3514,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZBAA",
+   "iata": "PEK",
+   "name": "Beijing Capital International Airport",
+   "country": "CN",
+   "lat": 40.08,
+   "lon": 116.6,
+   "route_callsigns": 2892,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "LTBJ",
+   "iata": "ADB",
+   "name": "Adnan Menderes International Airport",
+   "country": "TR",
+   "lat": 38.29,
+   "lon": 27.16,
+   "route_callsigns": 2881,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "GMMX",
+   "iata": "RAK",
+   "name": "Marrakesh Menara Airport",
+   "country": "MA",
+   "lat": 31.6,
+   "lon": -8.04,
+   "route_callsigns": 2804,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "LYBE",
+   "iata": "BEG",
+   "name": "Belgrade Nikola Tesla Airport",
+   "country": "RS",
+   "lat": 44.82,
+   "lon": 20.31,
+   "route_callsigns": 2777,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "SKBO",
+   "iata": "BOG",
+   "name": "El Dorado International Airport",
+   "country": "CO",
+   "lat": 4.7,
+   "lon": -74.15,
+   "route_callsigns": 2752,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZUTF",
+   "iata": "TFU",
+   "name": "Chengdu Tianfu International Airport",
+   "country": "CN",
+   "lat": 30.31,
+   "lon": 104.44,
+   "route_callsigns": 2559,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZUCK",
+   "iata": "CKG",
+   "name": "Chongqing Jiangbei International Airport",
+   "country": "CN",
+   "lat": 29.71,
+   "lon": 106.65,
+   "route_callsigns": 2537,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "OEJN",
+   "iata": "JED",
+   "name": "King Abdulaziz International Airport",
+   "country": "SA",
+   "lat": 21.68,
+   "lon": 39.16,
+   "route_callsigns": 2503,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZSHC",
+   "iata": "HGH",
+   "name": "Hangzhou Xiaoshan International Airport",
+   "country": "CN",
+   "lat": 30.24,
+   "lon": 120.43,
+   "route_callsigns": 2353,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "LTAC",
+   "iata": "ESB",
+   "name": "Esenbo\u011fa International Airport",
+   "country": "TR",
+   "lat": 40.13,
+   "lon": 33.0,
+   "route_callsigns": 2237,
+   "low_and_surface_positions_within_80km": 23
+  },
+  {
+   "icao": "ZPPP",
+   "iata": "KMG",
+   "name": "Kunming Changshui International Airport",
+   "country": "CN",
+   "lat": 25.11,
+   "lon": 102.94,
+   "route_callsigns": 2112,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "HESH",
+   "iata": "SSH",
+   "name": "Sharm El Sheikh International Airport",
+   "country": "EG",
+   "lat": 27.98,
+   "lon": 34.39,
+   "route_callsigns": 2069,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "HECA",
+   "iata": "CAI",
+   "name": "Cairo International Airport",
+   "country": "EG",
+   "lat": 30.11,
+   "lon": 31.4,
+   "route_callsigns": 2062,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "LTBS",
+   "iata": "DLM",
+   "name": "Dalaman International Airport",
+   "country": "TR",
+   "lat": 36.71,
+   "lon": 28.79,
+   "route_callsigns": 2050,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "OERK",
+   "iata": "RUH",
+   "name": "King Khalid International Airport",
+   "country": "SA",
+   "lat": 24.96,
+   "lon": 46.7,
+   "route_callsigns": 1851,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "LGSA",
+   "iata": "CHQ",
+   "name": "Chania International Airport",
+   "country": "GR",
+   "lat": 35.53,
+   "lon": 24.15,
+   "route_callsigns": 1786,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "LGKO",
+   "iata": "KGS",
+   "name": "Kos International Airport \"Ippokratis\"",
+   "country": "GR",
+   "lat": 36.79,
+   "lon": 27.09,
+   "route_callsigns": 1755,
+   "low_and_surface_positions_within_80km": 3
+  },
+  {
+   "icao": "GMMN",
+   "iata": "CMN",
+   "name": "Mohammed V International Airport",
+   "country": "MA",
+   "lat": 33.37,
+   "lon": -7.59,
+   "route_callsigns": 1744,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "VECC",
+   "iata": "CCU",
+   "name": "Netaji Subhash Chandra Bose International Airport",
+   "country": "IN",
+   "lat": 22.65,
+   "lon": 88.45,
+   "route_callsigns": 1725,
+   "low_and_surface_positions_within_80km": 2
+  },
+  {
+   "icao": "LTFE",
+   "iata": "BJV",
+   "name": "Milas Bodrum International Airport",
+   "country": "TR",
+   "lat": 37.25,
+   "lon": 27.66,
+   "route_callsigns": 1685,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZSNJ",
+   "iata": "NKG",
+   "name": "Nanjing Lukou International Airport",
+   "country": "CN",
+   "lat": 31.74,
+   "lon": 118.87,
+   "route_callsigns": 1597,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZUUU",
+   "iata": "CTU",
+   "name": "Chengdu Shuangliu International Airport",
+   "country": "CN",
+   "lat": 30.56,
+   "lon": 103.95,
+   "route_callsigns": 1592,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZHCC",
+   "iata": "CGO",
+   "name": "Zhengzhou Xinzheng International Airport",
+   "country": "CN",
+   "lat": 34.53,
+   "lon": 113.85,
+   "route_callsigns": 1585,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZJHK",
+   "iata": "HAK",
+   "name": "Haikou Meilan International Airport",
+   "country": "CN",
+   "lat": 19.93,
+   "lon": 110.46,
+   "route_callsigns": 1559,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "MMGL",
+   "iata": "GDL",
+   "name": "Guadalajara International Airport",
+   "country": "MX",
+   "lat": 20.52,
+   "lon": -103.31,
+   "route_callsigns": 1487,
+   "low_and_surface_positions_within_80km": 1
+  },
+  {
+   "icao": "RKPC",
+   "iata": "CJU",
+   "name": "Jeju International Airport",
+   "country": "KR",
+   "lat": 33.51,
+   "lon": 126.49,
+   "route_callsigns": 1409,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZSSS",
+   "iata": "SHA",
+   "name": "Shanghai Hongqiao International Airport",
+   "country": "CN",
+   "lat": 31.2,
+   "lon": 121.33,
+   "route_callsigns": 1403,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZSQD",
+   "iata": "TAO",
+   "name": "Qingdao Jiaodong International Airport",
+   "country": "CN",
+   "lat": 36.36,
+   "lon": 120.09,
+   "route_callsigns": 1402,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "LDDU",
+   "iata": "DBV",
+   "name": "Dubrovnik Ru\u0111er Bo\u0161kovi\u0107 Airport",
+   "country": "HR",
+   "lat": 42.56,
+   "lon": 18.27,
+   "route_callsigns": 1361,
+   "low_and_surface_positions_within_80km": 2
+  },
+  {
+   "icao": "UBBB",
+   "iata": "GYD",
+   "name": "Heydar Aliyev International Airport",
+   "country": "AZ",
+   "lat": 40.47,
+   "lon": 50.05,
+   "route_callsigns": 1341,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZGHA",
+   "iata": "CSX",
+   "name": "Changsha Huanghua International Airport",
+   "country": "CN",
+   "lat": 28.19,
+   "lon": 113.22,
+   "route_callsigns": 1340,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZYHB",
+   "iata": "HRB",
+   "name": "Harbin Taiping International Airport",
+   "country": "CN",
+   "lat": 45.62,
+   "lon": 126.25,
+   "route_callsigns": 1302,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZWWW",
+   "iata": "URC",
+   "name": "\u00dcr\u00fcmqi Tianshan International Airport",
+   "country": "CN",
+   "lat": 43.91,
+   "lon": 87.48,
+   "route_callsigns": 1298,
+   "low_and_surface_positions_within_80km": 0
+  },
+  {
+   "icao": "ZHHH",
+   "iata": "WUH",
+   "name": "Wuhan Tianhe International Airport",
+   "country": "CN",
+   "lat": 30.77,
+   "lon": 114.21,
+   "route_callsigns": 1289,
+   "low_and_surface_positions_within_80km": 0
+  }
+ ],
+ "receiver_area_check": {
+  "areas": 287,
+  "within_60km_of_scheduled_airport_share": 1.0,
+  "median_km_to_scheduled_airport": 21.4
+ },
+ "region_receiver_needs": {
+  "South America": {
+   "shadow_dominated_cells": 4854,
+   "area_km2": 15003000,
+   "receivers_for_50pct_of_bridged_km": 12,
+   "receivers_for_80pct": 28,
+   "share_with_60_receivers": 0.982,
+   "radius_km": 361,
+   "note": "land cells only, each receiver covering the measured cruise p95 range; bridged km as weight"
+  },
+  "Africa": {
+   "shadow_dominated_cells": 8178,
+   "area_km2": 25278000,
+   "receivers_for_50pct_of_bridged_km": 17,
+   "receivers_for_80pct": 41,
+   "share_with_60_receivers": 0.906,
+   "radius_km": 361,
+   "note": "land cells only, each receiver covering the measured cruise p95 range; bridged km as weight"
+  }
+ },
+ "airports_checked": 1146,
+ "airports_without_low_reception_count": 562,
+ "totals": {
+  "positions": 115396290,
+  "legs": 270612,
+  "legs_with_gap": 93680,
+  "legs_with_gap_share": 0.346,
+  "gaps_over_300s": 172170,
+  "gaps_flight_like_used": 119717,
+  "bridged_km_total": 164526285,
+  "received_km_total": 303402936,
+  "legs_gapfilled_by_product": 93284,
+  "legs_gapfilled_share": 0.345,
+  "legs_unknown_airport_share": 0.263,
+  "legs_inferred_airport_share": 0.109,
+  "gold_legs_25_29_dec": 133812,
+  "gold_gapfilled_share": 0.361,
+  "gold_ocean_gap_legs": 4174,
+  "gold_partial_track_share": 0.141,
+  "gold_unknown_airport_share": 0.094
+ },
+ "product_regions_unknown_airport_pct_by_day": {
+  "2026-12-25": {
+   "AF": {
+    "legs": 310,
+    "unknown_airport_pct": 58.7,
+    "open": false
+   },
+   "AS": {
+    "legs": 15118,
+    "unknown_airport_pct": 59.9,
+    "open": false
+   },
+   "EU": {
+    "legs": 4592,
+    "unknown_airport_pct": 12.6,
+    "open": true
+   },
+   "EU_NA": {
+    "legs": 944,
+    "unknown_airport_pct": 6.1,
+    "open": true
+   },
+   "INTERREGIONAL": {
+    "legs": 5079,
+    "unknown_airport_pct": 25.0,
+    "open": false
+   },
+   "NA": {
+    "legs": 18954,
+    "unknown_airport_pct": 8.0,
+    "open": true
+   },
+   "OC": {
+    "legs": 647,
+    "unknown_airport_pct": 15.9,
+    "open": false
+   },
+   "SA": {
+    "legs": 1616,
+    "unknown_airport_pct": 37.7,
+    "open": false
+   },
+   "GLOBAL": {
+    "legs": 47260,
+    "unknown_airport_pct": 28.3,
+    "open": null
+   }
+  },
+  "2026-12-26": {
+   "AF": {
+    "legs": 296,
+    "unknown_airport_pct": 56.8,
+    "open": false
+   },
+   "AS": {
+    "legs": 14455,
+    "unknown_airport_pct": 60.4,
+    "open": false
+   },
+   "EU": {
+    "legs": 7683,
+    "unknown_airport_pct": 11.6,
+    "open": true
+   },
+   "EU_NA": {
+    "legs": 1015,
+    "unknown_airport_pct": 6.8,
+    "open": true
+   },
+   "INTERREGIONAL": {
+    "legs": 5870,
+    "unknown_airport_pct": 27.9,
+    "open": false
+   },
+   "NA": {
+    "legs": 20159,
+    "unknown_airport_pct": 10.6,
+    "open": true
+   },
+   "OC": {
+    "legs": 683,
+    "unknown_airport_pct": 15.5,
+    "open": false
+   },
+   "SA": {
+    "legs": 1924,
+    "unknown_airport_pct": 40.5,
+    "open": false
+   },
+   "GLOBAL": {
+    "legs": 52085,
+    "unknown_airport_pct": 27.9,
+    "open": null
+   }
+  },
+  "2026-12-27": {
+   "AF": {
+    "legs": 274,
+    "unknown_airport_pct": 54.4,
+    "open": false
+   },
+   "AS": {
+    "legs": 14970,
+    "unknown_airport_pct": 60.7,
+    "open": false
+   },
+   "EU": {
+    "legs": 8525,
+    "unknown_airport_pct": 11.3,
+    "open": true
+   },
+   "EU_NA": {
+    "legs": 1048,
+    "unknown_airport_pct": 8.2,
+    "open": true
+   },
+   "INTERREGIONAL": {
+    "legs": 5707,
+    "unknown_airport_pct": 26.1,
+    "open": false
+   },
+   "NA": {
+    "legs": 23225,
+    "unknown_airport_pct": 9.0,
+    "open": true
+   },
+   "OC": {
+    "legs": 750,
+    "unknown_airport_pct": 14.1,
+    "open": true
+   },
+   "SA": {
+    "legs": 1890,
+    "unknown_airport_pct": 37.8,
+    "open": false
+   },
+   "GLOBAL": {
+    "legs": 56389,
+    "unknown_airport_pct": 26.0,
+    "open": null
+   }
+  },
+  "2026-12-28": {
+   "AF": {
+    "legs": 230,
+    "unknown_airport_pct": 57.0,
+    "open": false
+   },
+   "AS": {
+    "legs": 14315,
+    "unknown_airport_pct": 60.7,
+    "open": false
+   },
+   "EU": {
+    "legs": 8789,
+    "unknown_airport_pct": 10.7,
+    "open": true
+   },
+   "EU_NA": {
+    "legs": 997,
+    "unknown_airport_pct": 6.7,
+    "open": true
+   },
+   "INTERREGIONAL": {
+    "legs": 5323,
+    "unknown_airport_pct": 27.0,
+    "open": false
+   },
+   "NA": {
+    "legs": 22676,
+    "unknown_airport_pct": 8.2,
+    "open": true
+   },
+   "OC": {
+    "legs": 787,
+    "unknown_airport_pct": 14.5,
+    "open": true
+   },
+   "SA": {
+    "legs": 2084,
+    "unknown_airport_pct": 35.7,
+    "open": false
+   },
+   "GLOBAL": {
+    "legs": 55201,
+    "unknown_airport_pct": 25.3,
+    "open": null
+   }
+  },
+  "2026-12-29": {
+   "AF": {
+    "legs": 236,
+    "unknown_airport_pct": 56.4,
+    "open": false
+   },
+   "AS": {
+    "legs": 14380,
+    "unknown_airport_pct": 60.5,
+    "open": false
+   },
+   "EU": {
+    "legs": 7502,
+    "unknown_airport_pct": 10.3,
+    "open": true
+   },
+   "EU_NA": {
+    "legs": 1033,
+    "unknown_airport_pct": 7.0,
+    "open": true
+   },
+   "INTERREGIONAL": {
+    "legs": 5284,
+    "unknown_airport_pct": 27.1,
+    "open": false
+   },
+   "NA": {
+    "legs": 23934,
+    "unknown_airport_pct": 7.9,
+    "open": true
+   },
+   "OC": {
+    "legs": 816,
+    "unknown_airport_pct": 16.2,
+    "open": false
+   },
+   "SA": {
+    "legs": 2082,
+    "unknown_airport_pct": 36.6,
+    "open": false
+   },
+   "GLOBAL": {
+    "legs": 55267,
+    "unknown_airport_pct": 25.1,
+    "open": null
+   }
+  }
+ }
+}

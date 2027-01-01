@@ -1,0 +1,1189 @@
+{
+ "allowlist_window_25_29_dec": {
+  "aircraft_in_archive": 270562,
+  "aircraft_kept": 77609,
+  "kept_share": 0.2868,
+  "dropped_share_by_reason": {
+   "category": 0.3838,
+   "type": 0.0883,
+   "non_icao": 0.0768,
+   "designator": 0.071,
+   "flags": 0.0601,
+   "callsign": 0.0331
+  }
+ },
+ "allowlist_per_day": [
+  {
+   "day": "2026-12-17",
+   "aircraft_in_archive": 72913,
+   "aircraft_kept": 16027,
+   "kept_share": 0.2198,
+   "dropped_share_by_reason": {
+    "category": 0.408,
+    "non_icao": 0.1148,
+    "flags": 0.0943,
+    "type": 0.0774,
+    "designator": 0.0592,
+    "callsign": 0.0264
+   },
+   "kept_points": 40380492,
+   "hours_present": 24
+  },
+  {
+   "day": "2026-12-18",
+   "aircraft_in_archive": 63689,
+   "aircraft_kept": 11761,
+   "kept_share": 0.1847,
+   "dropped_share_by_reason": {
+    "category": 0.4509,
+    "non_icao": 0.113,
+    "flags": 0.0934,
+    "type": 0.0766,
+    "designator": 0.0561,
+    "callsign": 0.0254
+   },
+   "kept_points": 25370283,
+   "hours_present": 24
+  },
+  {
+   "day": "2026-12-19",
+   "aircraft_in_archive": 66272,
+   "aircraft_kept": 15850,
+   "kept_share": 0.2392,
+   "dropped_share_by_reason": {
+    "category": 0.426,
+    "non_icao": 0.1055,
+    "type": 0.0772,
+    "flags": 0.0624,
+    "designator": 0.0615,
+    "callsign": 0.0282
+   },
+   "kept_points": 41115820,
+   "hours_present": 24
+  },
+  {
+   "day": "2026-12-20",
+   "aircraft_in_archive": 62388,
+   "aircraft_kept": 15950,
+   "kept_share": 0.2557,
+   "dropped_share_by_reason": {
+    "category": 0.4197,
+    "non_icao": 0.0921,
+    "type": 0.0787,
+    "designator": 0.064,
+    "flags": 0.0587,
+    "callsign": 0.031
+   },
+   "kept_points": 42444297,
+   "hours_present": 24
+  },
+  {
+   "day": "2026-12-21",
+   "aircraft_in_archive": 61736,
+   "aircraft_kept": 15831,
+   "kept_share": 0.2564,
+   "dropped_share_by_reason": {
+    "category": 0.4054,
+    "non_icao": 0.0892,
+    "type": 0.0799,
+    "flags": 0.0713,
+    "designator": 0.0664,
+    "callsign": 0.0314
+   },
+   "kept_points": 41027123,
+   "hours_present": 24
+  },
+  {
+   "day": "2026-12-22",
+   "aircraft_in_archive": 63905,
+   "aircraft_kept": 15859,
+   "kept_share": 0.2482,
+   "dropped_share_by_reason": {
+    "category": 0.4123,
+    "non_icao": 0.093,
+    "type": 0.0788,
+    "flags": 0.0712,
+    "designator": 0.0648,
+    "callsign": 0.0318
+   },
+   "kept_points": 41745046,
+   "hours_present": 24
+  },
+  {
+   "day": "2026-12-23",
+   "aircraft_in_archive": 55246,
+   "aircraft_kept": 15982,
+   "kept_share": 0.2893,
+   "dropped_share_by_reason": {
+    "category": 0.3586,
+    "type": 0.0886,
+    "non_icao": 0.0851,
+    "designator": 0.0756,
+    "flags": 0.0669,
+    "callsign": 0.0359,
+    "oversize": 0.0
+   },
+   "kept_points": 42513549,
+   "hours_present": 24
+  },
+  {
+   "day": "2026-12-24",
+   "aircraft_in_archive": 44153,
+   "aircraft_kept": 15743,
+   "kept_share": 0.3566,
+   "dropped_share_by_reason": {
+    "category": 0.325,
+    "designator": 0.091,
+    "type": 0.0865,
+    "non_icao": 0.0554,
+    "flags": 0.0456,
+    "callsign": 0.0401
+   },
+   "kept_points": 40381975,
+   "hours_present": 24
+  },
+  {
+   "day": "2026-12-25",
+   "aircraft_in_archive": 35267,
+   "aircraft_kept": 14877,
+   "kept_share": 0.4218,
+   "dropped_share_by_reason": {
+    "category": 0.2752,
+    "designator": 0.1007,
+    "type": 0.0963,
+    "callsign": 0.043,
+    "flags": 0.0386,
+    "non_icao": 0.0244
+   },
+   "kept_points": 33519205,
+   "hours_present": 24
+  },
+  {
+   "day": "2026-12-26",
+   "aircraft_in_archive": 54960,
+   "aircraft_kept": 15654,
+   "kept_share": 0.2848,
+   "dropped_share_by_reason": {
+    "category": 0.3827,
+    "type": 0.0938,
+    "non_icao": 0.0769,
+    "designator": 0.0686,
+    "flags": 0.0594,
+    "callsign": 0.0338
+   },
+   "kept_points": 36917630,
+   "hours_present": 24
+  },
+  {
+   "day": "2026-12-27",
+   "aircraft_in_archive": 59516,
+   "aircraft_kept": 15802,
+   "kept_share": 0.2655,
+   "dropped_share_by_reason": {
+    "category": 0.4058,
+    "type": 0.0913,
+    "non_icao": 0.0775,
+    "designator": 0.0662,
+    "flags": 0.0609,
+    "callsign": 0.0328
+   },
+   "kept_points": 41299508,
+   "hours_present": 24
+  },
+  {
+   "day": "2026-12-28",
+   "aircraft_in_archive": 59097,
+   "aircraft_kept": 15556,
+   "kept_share": 0.2632,
+   "dropped_share_by_reason": {
+    "category": 0.4016,
+    "type": 0.0856,
+    "non_icao": 0.0849,
+    "designator": 0.0669,
+    "flags": 0.066,
+    "callsign": 0.0318
+   },
+   "kept_points": 40089019,
+   "hours_present": 24
+  },
+  {
+   "day": "2026-12-29",
+   "aircraft_in_archive": 61722,
+   "aircraft_kept": 15720,
+   "kept_share": 0.2547,
+   "dropped_share_by_reason": {
+    "category": 0.4088,
+    "non_icao": 0.0984,
+    "type": 0.0788,
+    "flags": 0.0664,
+    "designator": 0.0645,
+    "callsign": 0.0285
+   },
+   "kept_points": 40312481,
+   "hours_present": 24
+  },
+  {
+   "day": "2026-12-30",
+   "aircraft_in_archive": 61968,
+   "aircraft_kept": 15298,
+   "kept_share": 0.2469,
+   "dropped_share_by_reason": {
+    "category": 0.4348,
+    "non_icao": 0.0845,
+    "type": 0.0783,
+    "flags": 0.064,
+    "designator": 0.0637,
+    "callsign": 0.0278
+   },
+   "kept_points": 38989762,
+   "hours_present": 24
+  }
+ ],
+ "thinning_29_dec": {
+  "points_by_band_and_source": {
+   "G": {
+    "bronze": 5486134,
+    "silver": 2348462,
+    "silver_share": 0.428
+   },
+   "H": {
+    "bronze": 14990499,
+    "silver": 10014647,
+    "silver_share": 0.668
+   },
+   "L": {
+    "bronze": 5893341,
+    "silver": 2054742,
+    "silver_share": 0.349
+   },
+   "M": {
+    "bronze": 13940848,
+    "silver": 9540383,
+    "silver_share": 0.684
+   },
+   "U": {
+    "bronze": 1659,
+    "silver": 604,
+    "silver_share": 0.364
+   },
+   "src_tisb": {
+    "bronze": 38800,
+    "silver": 15331,
+    "silver_share": 0.395
+   },
+   "src_adsr": {
+    "bronze": 2010,
+    "silver": 1209,
+    "silver_share": 0.601
+   },
+   "src_adsb": {
+    "bronze": 40057353,
+    "silver": 23850323,
+    "silver_share": 0.595
+   },
+   "src_mlat": {
+    "bronze": 214318,
+    "silver": 91975,
+    "silver_share": 0.429
+   }
+  },
+  "cells": {
+   "airborne": {
+    "cells_in_bronze": 18627,
+    "cells_in_silver": 18532,
+    "cells_only_in_bronze": 95,
+    "share_lost": 0.0051
+   },
+   "cruise_fl250": {
+    "cells_in_bronze": 18450,
+    "cells_in_silver": 18361,
+    "cells_only_in_bronze": 89,
+    "share_lost": 0.0048
+   },
+   "low_3000ft": {
+    "cells_in_bronze": 1295,
+    "cells_in_silver": 1281,
+    "cells_only_in_bronze": 14,
+    "share_lost": 0.0108
+   }
+  },
+  "aircraft_bronze": 15720,
+  "aircraft_silver": 15664
+ },
+ "shadow_reach_from_land": [
+  {
+   "rank": 1,
+   "name": "Syria, Iraq, SE Turkey",
+   "bridged_km_within_measured_p95_of_land": 1.0,
+   "bridged_km_within_fl350_horizon_of_land": 1.0,
+   "bridged_km_beyond_any_land_receiver": 0.0,
+   "median_km_to_land": 0.0
+  },
+  {
+   "rank": 2,
+   "name": "Central-eastern China",
+   "bridged_km_within_measured_p95_of_land": 1.0,
+   "bridged_km_within_fl350_horizon_of_land": 1.0,
+   "bridged_km_beyond_any_land_receiver": 0.0,
+   "median_km_to_land": 0.0
+  },
+  {
+   "rank": 3,
+   "name": "Arabian Sea, west India",
+   "bridged_km_within_measured_p95_of_land": 0.86,
+   "bridged_km_within_fl350_horizon_of_land": 0.905,
+   "bridged_km_beyond_any_land_receiver": 0.095,
+   "median_km_to_land": 0.0
+  },
+  {
+   "rank": 4,
+   "name": "South China Sea",
+   "bridged_km_within_measured_p95_of_land": 0.875,
+   "bridged_km_within_fl350_horizon_of_land": 0.929,
+   "bridged_km_beyond_any_land_receiver": 0.071,
+   "median_km_to_land": 154.0
+  },
+  {
+   "rank": 5,
+   "name": "Sumatra, Java Sea, Borneo",
+   "bridged_km_within_measured_p95_of_land": 0.93,
+   "bridged_km_within_fl350_horizon_of_land": 0.98,
+   "bridged_km_beyond_any_land_receiver": 0.02,
+   "median_km_to_land": 124.0
+  },
+  {
+   "rank": 6,
+   "name": "Kurils and NW Pacific",
+   "bridged_km_within_measured_p95_of_land": 0.583,
+   "bridged_km_within_fl350_horizon_of_land": 0.693,
+   "bridged_km_beyond_any_land_receiver": 0.307,
+   "median_km_to_land": 396.0
+  },
+  {
+   "rank": 7,
+   "name": "Mid-Atlantic tracks",
+   "bridged_km_within_measured_p95_of_land": 0.0,
+   "bridged_km_within_fl350_horizon_of_land": 0.0,
+   "bridged_km_beyond_any_land_receiver": 1.0,
+   "median_km_to_land": 896.0
+  },
+  {
+   "rank": 8,
+   "name": "Bay of Bengal, Myanmar",
+   "bridged_km_within_measured_p95_of_land": 0.759,
+   "bridged_km_within_fl350_horizon_of_land": 0.807,
+   "bridged_km_beyond_any_land_receiver": 0.193,
+   "median_km_to_land": 164.0
+  },
+  {
+   "rank": 9,
+   "name": "Bahamas to Bermuda",
+   "bridged_km_within_measured_p95_of_land": 0.525,
+   "bridged_km_within_fl350_horizon_of_land": 0.607,
+   "bridged_km_beyond_any_land_receiver": 0.393,
+   "median_km_to_land": 435.0
+  },
+  {
+   "rank": 10,
+   "name": "Newfoundland offshore",
+   "bridged_km_within_measured_p95_of_land": 0.758,
+   "bridged_km_within_fl350_horizon_of_land": 0.849,
+   "bridged_km_beyond_any_land_receiver": 0.151,
+   "median_km_to_land": 231.0
+  },
+  {
+   "rank": 11,
+   "name": "East China Sea, Ryukyu",
+   "bridged_km_within_measured_p95_of_land": 0.911,
+   "bridged_km_within_fl350_horizon_of_land": 0.963,
+   "bridged_km_beyond_any_land_receiver": 0.037,
+   "median_km_to_land": 249.0
+  },
+  {
+   "rank": 12,
+   "name": "West of Ireland",
+   "bridged_km_within_measured_p95_of_land": 0.144,
+   "bridged_km_within_fl350_horizon_of_land": 0.204,
+   "bridged_km_beyond_any_land_receiver": 0.796,
+   "median_km_to_land": 671.0
+  }
+ ],
+ "shadows_total": {
+  "bridged_km_beyond_any_land_receiver": 0.196
+ },
+ "horizon_fl350_km": 426,
+ "measured_p95_km": 361,
+ "traffic_evidence_cells_beyond_land_reach_by_region": {
+  "Europe": 0.0,
+  "North America": 0.0,
+  "South America": 0.0,
+  "Africa": 0.0,
+  "Middle East": 0.0,
+  "South Asia": 0.0,
+  "East Asia": 0.0,
+  "Oceania": 0.0,
+  "North Atlantic": 0.858,
+  "Pacific": 0.884,
+  "Other": 0.862
+ },
+ "unfiltered_footprint": {
+  "day": "2026-12-29",
+  "run": {
+   "seconds": 402,
+   "traces": 61722,
+   "positions": 93637782,
+   "count_rows": 143557,
+   "free_disk_gb_before": 26.4,
+   "free_disk_gb_after": 26.4,
+   "peak_memory_gb": 0.28,
+   "source": "adsb.lol release v2026.12.29-planes-readsb-prod-0 (two parts, 3.42 GB), streamed, nothing stored"
+  },
+  "totals": {
+   "positions_all": 93637782,
+   "positions_kept": 40312481,
+   "cells_with_any_position": 19779,
+   "positions_by_class": {
+    "kept": 40312481,
+    "category": 28258909,
+    "type": 7338754,
+    "designator": 7308442,
+    "callsign": 5616720,
+    "flags": 4635253,
+    "non_icao": 167223
+   },
+   "positions_by_source": {
+    "adsb": 90205524,
+    "adsr": 1627724,
+    "mlat": 1358229,
+    "tisb": 446305
+   },
+   "positions_by_band": {
+    "H": 24560785,
+    "G": 12507916,
+    "M": 33531172,
+    "L": 22995580,
+    "U": 42329
+   }
+  },
+  "regions": {
+   "Europe": {
+    "cells_with_traffic_evidence_whole": 5359,
+    "cells_heard_airborne": {
+     "whole_archive": 3401,
+     "commercial_same_day": 3267,
+     "commercial_silver_5_days": 3516
+    },
+    "cells_heard_cruise_fl250": {
+     "whole_archive": 3362,
+     "commercial_same_day": 3229
+    },
+    "cells_heard_low_or_surface": {
+     "whole_archive": 1091,
+     "commercial_same_day": 414
+    },
+    "share_of_evidence_cells_heard": {
+     "whole_archive": 0.635,
+     "commercial_same_day": 0.61,
+     "commercial_silver_5_days": 0.653
+    },
+    "positions_airborne": {
+     "whole_archive": 17474242,
+     "commercial_same_day": 7574655
+    },
+    "commercial_share_of_airborne_positions": 0.433,
+    "mlat_share_of_airborne_positions": 0.0527,
+    "cells_heard_only_by_non_commercial": 134
+   },
+   "North America": {
+    "cells_with_traffic_evidence_whole": 12716,
+    "cells_heard_airborne": {
+     "whole_archive": 6618,
+     "commercial_same_day": 6390,
+     "commercial_silver_5_days": 6894
+    },
+    "cells_heard_cruise_fl250": {
+     "whole_archive": 6594,
+     "commercial_same_day": 6378
+    },
+    "cells_heard_low_or_surface": {
+     "whole_archive": 1667,
+     "commercial_same_day": 606
+    },
+    "share_of_evidence_cells_heard": {
+     "whole_archive": 0.52,
+     "commercial_same_day": 0.503,
+     "commercial_silver_5_days": 0.54
+    },
+    "positions_airborne": {
+     "whole_archive": 46985705,
+     "commercial_same_day": 19781324
+    },
+    "commercial_share_of_airborne_positions": 0.421,
+    "mlat_share_of_airborne_positions": 0.0036,
+    "cells_heard_only_by_non_commercial": 228
+   },
+   "South America": {
+    "cells_with_traffic_evidence_whole": 6792,
+    "cells_heard_airborne": {
+     "whole_archive": 2457,
+     "commercial_same_day": 2227,
+     "commercial_silver_5_days": 3020
+    },
+    "cells_heard_cruise_fl250": {
+     "whole_archive": 2427,
+     "commercial_same_day": 2203
+    },
+    "cells_heard_low_or_surface": {
+     "whole_archive": 124,
+     "commercial_same_day": 49
+    },
+    "share_of_evidence_cells_heard": {
+     "whole_archive": 0.362,
+     "commercial_same_day": 0.328,
+     "commercial_silver_5_days": 0.441
+    },
+    "positions_airborne": {
+     "whole_archive": 1864160,
+     "commercial_same_day": 827081
+    },
+    "commercial_share_of_airborne_positions": 0.444,
+    "mlat_share_of_airborne_positions": 0.0031,
+    "cells_heard_only_by_non_commercial": 230
+   },
+   "Africa": {
+    "cells_with_traffic_evidence_whole": 8731,
+    "cells_heard_airborne": {
+     "whole_archive": 735,
+     "commercial_same_day": 657,
+     "commercial_silver_5_days": 795
+    },
+    "cells_heard_cruise_fl250": {
+     "whole_archive": 722,
+     "commercial_same_day": 646
+    },
+    "cells_heard_low_or_surface": {
+     "whole_archive": 28,
+     "commercial_same_day": 12
+    },
+    "share_of_evidence_cells_heard": {
+     "whole_archive": 0.084,
+     "commercial_same_day": 0.075,
+     "commercial_silver_5_days": 0.091
+    },
+    "positions_airborne": {
+     "whole_archive": 697084,
+     "commercial_same_day": 265515
+    },
+    "commercial_share_of_airborne_positions": 0.381,
+    "mlat_share_of_airborne_positions": 0.0045,
+    "cells_heard_only_by_non_commercial": 78
+   },
+   "Middle East": {
+    "cells_with_traffic_evidence_whole": 2247,
+    "cells_heard_airborne": {
+     "whole_archive": 772,
+     "commercial_same_day": 695,
+     "commercial_silver_5_days": 777
+    },
+    "cells_heard_cruise_fl250": {
+     "whole_archive": 735,
+     "commercial_same_day": 680
+    },
+    "cells_heard_low_or_surface": {
+     "whole_archive": 113,
+     "commercial_same_day": 64
+    },
+    "share_of_evidence_cells_heard": {
+     "whole_archive": 0.344,
+     "commercial_same_day": 0.309,
+     "commercial_silver_5_days": 0.347
+    },
+    "positions_airborne": {
+     "whole_archive": 2585753,
+     "commercial_same_day": 1522962
+    },
+    "commercial_share_of_airborne_positions": 0.589,
+    "mlat_share_of_airborne_positions": 0.0062,
+    "cells_heard_only_by_non_commercial": 77
+   },
+   "South Asia": {
+    "cells_with_traffic_evidence_whole": 3556,
+    "cells_heard_airborne": {
+     "whole_archive": 875,
+     "commercial_same_day": 845,
+     "commercial_silver_5_days": 978
+    },
+    "cells_heard_cruise_fl250": {
+     "whole_archive": 871,
+     "commercial_same_day": 841
+    },
+    "cells_heard_low_or_surface": {
+     "whole_archive": 46,
+     "commercial_same_day": 23
+    },
+    "share_of_evidence_cells_heard": {
+     "whole_archive": 0.246,
+     "commercial_same_day": 0.238,
+     "commercial_silver_5_days": 0.275
+    },
+    "positions_airborne": {
+     "whole_archive": 1137197,
+     "commercial_same_day": 749966
+    },
+    "commercial_share_of_airborne_positions": 0.659,
+    "mlat_share_of_airborne_positions": 0.0009,
+    "cells_heard_only_by_non_commercial": 30
+   },
+   "East Asia": {
+    "cells_with_traffic_evidence_whole": 12408,
+    "cells_heard_airborne": {
+     "whole_archive": 1967,
+     "commercial_same_day": 1823,
+     "commercial_silver_5_days": 2118
+    },
+    "cells_heard_cruise_fl250": {
+     "whole_archive": 1931,
+     "commercial_same_day": 1797
+    },
+    "cells_heard_low_or_surface": {
+     "whole_archive": 209,
+     "commercial_same_day": 125
+    },
+    "share_of_evidence_cells_heard": {
+     "whole_archive": 0.159,
+     "commercial_same_day": 0.147,
+     "commercial_silver_5_days": 0.171
+    },
+    "positions_airborne": {
+     "whole_archive": 6927084,
+     "commercial_same_day": 3360680
+    },
+    "commercial_share_of_airborne_positions": 0.485,
+    "mlat_share_of_airborne_positions": 0.0202,
+    "cells_heard_only_by_non_commercial": 144
+   },
+   "Oceania": {
+    "cells_with_traffic_evidence_whole": 5641,
+    "cells_heard_airborne": {
+     "whole_archive": 1853,
+     "commercial_same_day": 1732,
+     "commercial_silver_5_days": 2053
+    },
+    "cells_heard_cruise_fl250": {
+     "whole_archive": 1807,
+     "commercial_same_day": 1690
+    },
+    "cells_heard_low_or_surface": {
+     "whole_archive": 299,
+     "commercial_same_day": 58
+    },
+    "share_of_evidence_cells_heard": {
+     "whole_archive": 0.328,
+     "commercial_same_day": 0.307,
+     "commercial_silver_5_days": 0.359
+    },
+    "positions_airborne": {
+     "whole_archive": 3165665,
+     "commercial_same_day": 588362
+    },
+    "commercial_share_of_airborne_positions": 0.186,
+    "mlat_share_of_airborne_positions": 0.0105,
+    "cells_heard_only_by_non_commercial": 121
+   },
+   "North Atlantic": {
+    "cells_with_traffic_evidence_whole": 8845,
+    "cells_heard_airborne": {
+     "whole_archive": 443,
+     "commercial_same_day": 412,
+     "commercial_silver_5_days": 591
+    },
+    "cells_heard_cruise_fl250": {
+     "whole_archive": 440,
+     "commercial_same_day": 409
+    },
+    "cells_heard_low_or_surface": {
+     "whole_archive": 6,
+     "commercial_same_day": 6
+    },
+    "share_of_evidence_cells_heard": {
+     "whole_archive": 0.05,
+     "commercial_same_day": 0.047,
+     "commercial_silver_5_days": 0.067
+    },
+    "positions_airborne": {
+     "whole_archive": 138902,
+     "commercial_same_day": 80728
+    },
+    "commercial_share_of_airborne_positions": 0.581,
+    "mlat_share_of_airborne_positions": 0.0,
+    "cells_heard_only_by_non_commercial": 31
+   },
+   "Pacific": {
+    "cells_with_traffic_evidence_whole": 24579,
+    "cells_heard_airborne": {
+     "whole_archive": 515,
+     "commercial_same_day": 460,
+     "commercial_silver_5_days": 740
+    },
+    "cells_heard_cruise_fl250": {
+     "whole_archive": 513,
+     "commercial_same_day": 458
+    },
+    "cells_heard_low_or_surface": {
+     "whole_archive": 6,
+     "commercial_same_day": 2
+    },
+    "share_of_evidence_cells_heard": {
+     "whole_archive": 0.021,
+     "commercial_same_day": 0.019,
+     "commercial_silver_5_days": 0.03
+    },
+    "positions_airborne": {
+     "whole_archive": 132514,
+     "commercial_same_day": 59043
+    },
+    "commercial_share_of_airborne_positions": 0.446,
+    "mlat_share_of_airborne_positions": 0.0,
+    "cells_heard_only_by_non_commercial": 55
+   },
+   "Other": {
+    "cells_with_traffic_evidence_whole": 9879,
+    "cells_heard_airborne": {
+     "whole_archive": 137,
+     "commercial_same_day": 119,
+     "commercial_silver_5_days": 189
+    },
+    "cells_heard_cruise_fl250": {
+     "whole_archive": 137,
+     "commercial_same_day": 119
+    },
+    "cells_heard_low_or_surface": {
+     "whole_archive": 0,
+     "commercial_same_day": 0
+    },
+    "share_of_evidence_cells_heard": {
+     "whole_archive": 0.014,
+     "commercial_same_day": 0.012,
+     "commercial_silver_5_days": 0.019
+    },
+    "positions_airborne": {
+     "whole_archive": 21560,
+     "commercial_same_day": 16031
+    },
+    "commercial_share_of_airborne_positions": 0.744,
+    "mlat_share_of_airborne_positions": 0.0007,
+    "cells_heard_only_by_non_commercial": 18
+   }
+  },
+  "shadows": [
+   {
+    "rank": 1,
+    "name": "Syria, Iraq, SE Turkey",
+    "cells": 536,
+    "cells_heard_above_3000ft": {
+     "whole_archive": 0.384,
+     "commercial_same_day": 0.349
+    },
+    "cells_heard_at_cruise_fl250": {
+     "whole_archive": 0.379,
+     "commercial_same_day": 0.345
+    },
+    "cells_with_10_or_more_positions_above_3000ft_whole_archive": 0.282,
+    "cells_heard_low_or_surface": {
+     "whole_archive": 0.024,
+     "commercial_same_day": 0.017
+    },
+    "cells_heard_only_by_non_commercial": 19,
+    "bridged_km_share_in_cells_heard_above_3000ft_whole_archive": 0.359,
+    "dark_share_of_cells_above_3000ft": {
+     "whole_archive": 0.616,
+     "commercial_same_day": 0.651
+    },
+    "verdict": "unchanged"
+   },
+   {
+    "rank": 2,
+    "name": "Central-eastern China",
+    "cells": 485,
+    "cells_heard_above_3000ft": {
+     "whole_archive": 0.208,
+     "commercial_same_day": 0.192
+    },
+    "cells_heard_at_cruise_fl250": {
+     "whole_archive": 0.198,
+     "commercial_same_day": 0.184
+    },
+    "cells_with_10_or_more_positions_above_3000ft_whole_archive": 0.163,
+    "cells_heard_low_or_surface": {
+     "whole_archive": 0.002,
+     "commercial_same_day": 0.002
+    },
+    "cells_heard_only_by_non_commercial": 8,
+    "bridged_km_share_in_cells_heard_above_3000ft_whole_archive": 0.267,
+    "dark_share_of_cells_above_3000ft": {
+     "whole_archive": 0.792,
+     "commercial_same_day": 0.808
+    },
+    "verdict": "unchanged"
+   },
+   {
+    "rank": 3,
+    "name": "Arabian Sea, west India",
+    "cells": 756,
+    "cells_heard_above_3000ft": {
+     "whole_archive": 0.143,
+     "commercial_same_day": 0.139
+    },
+    "cells_heard_at_cruise_fl250": {
+     "whole_archive": 0.143,
+     "commercial_same_day": 0.139
+    },
+    "cells_with_10_or_more_positions_above_3000ft_whole_archive": 0.112,
+    "cells_heard_low_or_surface": {
+     "whole_archive": 0.0,
+     "commercial_same_day": 0.0
+    },
+    "cells_heard_only_by_non_commercial": 3,
+    "bridged_km_share_in_cells_heard_above_3000ft_whole_archive": 0.129,
+    "dark_share_of_cells_above_3000ft": {
+     "whole_archive": 0.857,
+     "commercial_same_day": 0.861
+    },
+    "verdict": "unchanged"
+   },
+   {
+    "rank": 4,
+    "name": "South China Sea",
+    "cells": 639,
+    "cells_heard_above_3000ft": {
+     "whole_archive": 0.147,
+     "commercial_same_day": 0.141
+    },
+    "cells_heard_at_cruise_fl250": {
+     "whole_archive": 0.146,
+     "commercial_same_day": 0.139
+    },
+    "cells_with_10_or_more_positions_above_3000ft_whole_archive": 0.11,
+    "cells_heard_low_or_surface": {
+     "whole_archive": 0.0,
+     "commercial_same_day": 0.0
+    },
+    "cells_heard_only_by_non_commercial": 4,
+    "bridged_km_share_in_cells_heard_above_3000ft_whole_archive": 0.14,
+    "dark_share_of_cells_above_3000ft": {
+     "whole_archive": 0.853,
+     "commercial_same_day": 0.859
+    },
+    "verdict": "unchanged"
+   },
+   {
+    "rank": 5,
+    "name": "Sumatra, Java Sea, Borneo",
+    "cells": 503,
+    "cells_heard_above_3000ft": {
+     "whole_archive": 0.171,
+     "commercial_same_day": 0.155
+    },
+    "cells_heard_at_cruise_fl250": {
+     "whole_archive": 0.169,
+     "commercial_same_day": 0.151
+    },
+    "cells_with_10_or_more_positions_above_3000ft_whole_archive": 0.127,
+    "cells_heard_low_or_surface": {
+     "whole_archive": 0.0,
+     "commercial_same_day": 0.0
+    },
+    "cells_heard_only_by_non_commercial": 8,
+    "bridged_km_share_in_cells_heard_above_3000ft_whole_archive": 0.154,
+    "dark_share_of_cells_above_3000ft": {
+     "whole_archive": 0.829,
+     "commercial_same_day": 0.845
+    },
+    "verdict": "unchanged"
+   },
+   {
+    "rank": 6,
+    "name": "Kurils and NW Pacific",
+    "cells": 534,
+    "cells_heard_above_3000ft": {
+     "whole_archive": 0.036,
+     "commercial_same_day": 0.03
+    },
+    "cells_heard_at_cruise_fl250": {
+     "whole_archive": 0.036,
+     "commercial_same_day": 0.03
+    },
+    "cells_with_10_or_more_positions_above_3000ft_whole_archive": 0.028,
+    "cells_heard_low_or_surface": {
+     "whole_archive": 0.0,
+     "commercial_same_day": 0.0
+    },
+    "cells_heard_only_by_non_commercial": 3,
+    "bridged_km_share_in_cells_heard_above_3000ft_whole_archive": 0.037,
+    "dark_share_of_cells_above_3000ft": {
+     "whole_archive": 0.964,
+     "commercial_same_day": 0.97
+    },
+    "verdict": "unchanged"
+   },
+   {
+    "rank": 7,
+    "name": "Mid-Atlantic tracks",
+    "cells": 594,
+    "cells_heard_above_3000ft": {
+     "whole_archive": 0.0,
+     "commercial_same_day": 0.0
+    },
+    "cells_heard_at_cruise_fl250": {
+     "whole_archive": 0.0,
+     "commercial_same_day": 0.0
+    },
+    "cells_with_10_or_more_positions_above_3000ft_whole_archive": 0.0,
+    "cells_heard_low_or_surface": {
+     "whole_archive": 0.0,
+     "commercial_same_day": 0.0
+    },
+    "cells_heard_only_by_non_commercial": 0,
+    "bridged_km_share_in_cells_heard_above_3000ft_whole_archive": 0.0,
+    "dark_share_of_cells_above_3000ft": {
+     "whole_archive": 1.0,
+     "commercial_same_day": 1.0
+    },
+    "verdict": "unchanged"
+   },
+   {
+    "rank": 8,
+    "name": "Bay of Bengal, Myanmar",
+    "cells": 455,
+    "cells_heard_above_3000ft": {
+     "whole_archive": 0.196,
+     "commercial_same_day": 0.171
+    },
+    "cells_heard_at_cruise_fl250": {
+     "whole_archive": 0.196,
+     "commercial_same_day": 0.171
+    },
+    "cells_with_10_or_more_positions_above_3000ft_whole_archive": 0.138,
+    "cells_heard_low_or_surface": {
+     "whole_archive": 0.002,
+     "commercial_same_day": 0.002
+    },
+    "cells_heard_only_by_non_commercial": 11,
+    "bridged_km_share_in_cells_heard_above_3000ft_whole_archive": 0.167,
+    "dark_share_of_cells_above_3000ft": {
+     "whole_archive": 0.804,
+     "commercial_same_day": 0.829
+    },
+    "verdict": "unchanged"
+   },
+   {
+    "rank": 9,
+    "name": "Bahamas to Bermuda",
+    "cells": 438,
+    "cells_heard_above_3000ft": {
+     "whole_archive": 0.126,
+     "commercial_same_day": 0.112
+    },
+    "cells_heard_at_cruise_fl250": {
+     "whole_archive": 0.126,
+     "commercial_same_day": 0.112
+    },
+    "cells_with_10_or_more_positions_above_3000ft_whole_archive": 0.1,
+    "cells_heard_low_or_surface": {
+     "whole_archive": 0.0,
+     "commercial_same_day": 0.0
+    },
+    "cells_heard_only_by_non_commercial": 6,
+    "bridged_km_share_in_cells_heard_above_3000ft_whole_archive": 0.129,
+    "dark_share_of_cells_above_3000ft": {
+     "whole_archive": 0.874,
+     "commercial_same_day": 0.888
+    },
+    "verdict": "unchanged"
+   },
+   {
+    "rank": 10,
+    "name": "Newfoundland offshore",
+    "cells": 460,
+    "cells_heard_above_3000ft": {
+     "whole_archive": 0.309,
+     "commercial_same_day": 0.296
+    },
+    "cells_heard_at_cruise_fl250": {
+     "whole_archive": 0.309,
+     "commercial_same_day": 0.296
+    },
+    "cells_with_10_or_more_positions_above_3000ft_whole_archive": 0.235,
+    "cells_heard_low_or_surface": {
+     "whole_archive": 0.0,
+     "commercial_same_day": 0.0
+    },
+    "cells_heard_only_by_non_commercial": 6,
+    "bridged_km_share_in_cells_heard_above_3000ft_whole_archive": 0.232,
+    "dark_share_of_cells_above_3000ft": {
+     "whole_archive": 0.691,
+     "commercial_same_day": 0.704
+    },
+    "verdict": "unchanged"
+   },
+   {
+    "rank": 11,
+    "name": "East China Sea, Ryukyu",
+    "cells": 295,
+    "cells_heard_above_3000ft": {
+     "whole_archive": 0.234,
+     "commercial_same_day": 0.22
+    },
+    "cells_heard_at_cruise_fl250": {
+     "whole_archive": 0.234,
+     "commercial_same_day": 0.22
+    },
+    "cells_with_10_or_more_positions_above_3000ft_whole_archive": 0.193,
+    "cells_heard_low_or_surface": {
+     "whole_archive": 0.0,
+     "commercial_same_day": 0.0
+    },
+    "cells_heard_only_by_non_commercial": 4,
+    "bridged_km_share_in_cells_heard_above_3000ft_whole_archive": 0.233,
+    "dark_share_of_cells_above_3000ft": {
+     "whole_archive": 0.766,
+     "commercial_same_day": 0.78
+    },
+    "verdict": "unchanged"
+   },
+   {
+    "rank": 12,
+    "name": "West of Ireland",
+    "cells": 447,
+    "cells_heard_above_3000ft": {
+     "whole_archive": 0.112,
+     "commercial_same_day": 0.092
+    },
+    "cells_heard_at_cruise_fl250": {
+     "whole_archive": 0.112,
+     "commercial_same_day": 0.092
+    },
+    "cells_with_10_or_more_positions_above_3000ft_whole_archive": 0.085,
+    "cells_heard_low_or_surface": {
+     "whole_archive": 0.0,
+     "commercial_same_day": 0.0
+    },
+    "cells_heard_only_by_non_commercial": 9,
+    "bridged_km_share_in_cells_heard_above_3000ft_whole_archive": 0.085,
+    "dark_share_of_cells_above_3000ft": {
+     "whole_archive": 0.888,
+     "commercial_same_day": 0.908
+    },
+    "verdict": "unchanged"
+   }
+  ],
+  "receiver_areas": {
+   "whole_archive": 325,
+   "commercial_same_day": 233,
+   "product_rule_5_days_silver": 287,
+   "per_region_whole_archive": {
+    "Europe": 99,
+    "North America": 140,
+    "South America": 12,
+    "Africa": 3,
+    "Middle East": 13,
+    "South Asia": 5,
+    "East Asia": 21,
+    "Oceania": 29,
+    "North Atlantic": 2,
+    "Pacific": 1,
+    "Other": 0
+   },
+   "per_region_commercial_same_day": {
+    "Europe": 78,
+    "North America": 101,
+    "South America": 6,
+    "Africa": 1,
+    "Middle East": 12,
+    "South Asia": 3,
+    "East Asia": 16,
+    "Oceania": 13,
+    "North Atlantic": 2,
+    "Pacific": 1,
+    "Other": 0
+   }
+  },
+  "ranges_measured_whole_archive_km": {
+   "L": {
+    "p50_km": 55.575841238665,
+    "p95_km": 135.22138612331523,
+    "positions": 22995580,
+    "positions_anchored": 21476228,
+    "share_beyond_cap": 0.06607147982351391,
+    "cap_km": 168.43816040775323,
+    "horizon_km": 124.76900770944683
+   },
+   "M": {
+    "p50_km": 59.230852957785785,
+    "p95_km": 193.8653328627298,
+    "positions": 33531172,
+    "positions_anchored": 32642930,
+    "share_beyond_cap": 0.02649003738968623,
+    "cap_km": 486.23908626610853,
+    "horizon_km": 278.99198272351845
+   },
+   "H": {
+    "p50_km": 124.12320015470003,
+    "p95_km": 337.74177321967665,
+    "positions": 24560785,
+    "positions_anchored": 23792556,
+    "share_beyond_cap": 0.031278682664255236,
+    "cap_km": 652.3581901250418,
+    "horizon_km": 426.1672930387784
+   }
+  },
+  "ranges_measured_commercial_silver_km": {
+   "L": {
+    "p50_km": 0.0,
+    "p95_km": 117.1330130882581,
+    "positions": 10226620,
+    "positions_anchored": 9587956,
+    "share_beyond_cap": 0.06245113243671907,
+    "cap_km": 168.43816040775323,
+    "horizon_km": 124.76900770944683
+   },
+   "M": {
+    "p50_km": 59.023868156830105,
+    "p95_km": 197.42580249992875,
+    "positions": 45809937,
+    "positions_anchored": 43948405,
+    "share_beyond_cap": 0.040635986903889434,
+    "cap_km": 486.23908626610853,
+    "horizon_km": 278.99198272351845
+   },
+   "H": {
+    "p50_km": 130.07146322260226,
+    "p95_km": 360.8191644340295,
+    "positions": 48558786,
+    "positions_anchored": 46864657,
+    "share_beyond_cap": 0.034888207460540714,
+    "cap_km": 652.3581901250418,
+    "horizon_km": 426.1672930387784
+   }
+  },
+  "low_level_footprint": {
+   "cells_low_or_surface": {
+    "whole_archive": 3589,
+    "commercial_same_day": 1359,
+    "commercial_silver_5_days": 1858
+   },
+   "cells_low_only_below_3000ft": {
+    "whole_archive": 3435,
+    "commercial_same_day": 1295
+   },
+   "cells_cruise": {
+    "whole_archive": 19539,
+    "commercial_same_day": 18450
+   },
+   "cells_airborne": {
+    "whole_archive": 19773,
+    "commercial_same_day": 18627
+   }
+  }
+ }
+}
