@@ -1068,11 +1068,12 @@ def test_a_us_type_average_used_outside_the_united_states_is_an_assumed_seat_cou
 
 
 def test_a_legacy_openap_max_leg_keeps_assumed_seats_and_its_seat_error(db):
+    from airlanelog import disclosure, uncertainty
     # Runs published before 2027-01 carry seat_basis OPENAP_MAX; a rebuild or a recompute of their gold must not lose the flag or the error.
     kind = next(k for k in disclosure.KINDS if k.code == "ASSUMED_SEATS")
     for basis, flagged in [("OPENAP_MAX", 1), ("TYPE_SEAT_PRIOR", 1), ("BTS_T100:CARRIER_TYPE", 0)]:
         assert db.execute(f"SELECT count(*) FROM (SELECT '{basis}' AS seat_basis) WHERE {kind.sql}").fetchone() == (flagged,)
-    sigma = load_load_seed()["seat_sigma_pct"]
+    sigma = uncertainty.load_load_seed()["seat_sigma_pct"]
     assert sigma["OPENAP_MAX"] == 52.5 == sigma["TYPE_SEAT_PRIOR"]
     assert "WHEN 'OPENAP_MAX' THEN 52.5" in uncertainty.band_columns()
 
