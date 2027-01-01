@@ -175,22 +175,22 @@ def test_full_build_is_reproducible():
 def test_registry_covers_all_types_and_flags_unverified():
     entries, ref = aircraft.load_registry()
     aircraft.validate_coverage()
-    assert ref["version"] == "m3-2"
-    assert entries["A20N"].seats == 194
+    assert ref["version"] == "m3-3"
+    assert entries["A20N"].mtow_kg == 79000
+    assert entries["A20N"].mtow_source == "FAA ACD MTOW_lb 174165 lb"
     assert all(not e.seat_verified and not e.mtow_verified for e in entries.values())
-    # A type with no public prior stays NULL and flagged.
-    unverified = [e for e in entries.values() if e.seats is None]
-    assert unverified, "expected some types without a seat prior"
-    for e in unverified:
-        assert e.seat_verified is False
+    # The FAA file has no seat column: no seat prior ships, and nothing from OpenAP is in the registry.
+    assert all(e.seats is None and not e.seat_source for e in entries.values())
+    assert sum(e.mtow_kg is not None for e in entries.values()) == 33
+    assert all(e.mtow_source.startswith("FAA ACD") for e in entries.values() if e.mtow_kg is not None)
 
 
 def test_registry_loads_type_level_rows_only(db):
     for _ in range(2):
         assert load.load_aircraft_types(db) == 97
     assert db.execute(
-        "SELECT seat_prior, seat_verified, mtow_verified FROM dim_aircraft_type WHERE doc8643_typecode='A20N'"
-    ).fetchone() == (194, False, False)
+        "SELECT seat_prior, mtow_prior_kg, seat_verified, mtow_verified FROM dim_aircraft_type WHERE doc8643_typecode='A20N'"
+    ).fetchone() == (None, 79000, False, False)
     assert db.execute(
         "SELECT aircraft_version_sk,aircraft_sk FROM dim_aircraft_scd2"
     ).fetchall() == [(-1, -1)]

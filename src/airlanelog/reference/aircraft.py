@@ -5,9 +5,10 @@ ICAO type designator it records a seat count and an MTOW prior where a
 public source exists; otherwise the value is ``NULL`` and the row is
 flagged ``seat_verified = FALSE`` / ``mtow_verified = FALSE``.
 
-The priors committed in ``seeds/aircraft_registry.toml`` were taken from
-the OpenAP 2.6.2 aircraft parameter files (LGPL-3.0 code / GPL-3.0 data,
-treated as unverified model priors pending H-02 review). Never the OpenSky database and never tar1090-db.
+The MTOW priors committed in ``seeds/aircraft_registry.toml`` come from the
+FAA Aircraft Characteristics Database (US government publication). It has no
+seat column, so no seat counts ship and the seat prior stays NULL. Never the
+OpenSky database and never tar1090-db.
 """
 
 from __future__ import annotations

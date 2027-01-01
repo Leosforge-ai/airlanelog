@@ -197,8 +197,8 @@ Published per-leg data derived from adsb.lol is under ODbL-1.0. See
 | [OpenFlights](https://openflights.org/data.php) | Airline designators | ODbL-1.0 |
 | [OurAirports](https://ourairports.com/data/) | Airports | Public domain |
 | [DESNZ / DEFRA conversion factors](https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting) | Comparison factors | OGL-UK-3.0 |
-| [OpenAP](https://github.com/junzis/openap) | Fuel flow model (dependency) | LGPL-3.0, data GPL-3.0 |
-| FAA JO 7360.1 / JO 7340.2, BTS T-100 | Type and operator codes | US government publications |
+| [OpenAP](https://github.com/junzis/openap) | Fuel flow model (dependency, nothing bundled) | LGPL-3.0, data GPL-3.0 |
+| FAA JO 7360.1 / JO 7340.2, FAA Aircraft Characteristics Database, BTS T-100 | Type and operator codes, MTOW priors, seats and loads | US government publications |
 
 The GLEC Framework and ISO 14083 are cited only; no text or table from them is in this repository. Full register: [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). Notices: [NOTICE](NOTICE).
 

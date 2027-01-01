@@ -37,11 +37,14 @@ Aircraft type designators, operator codes and lookups come from public US
 government publications (FAA JO 7360.1 and JO 7340.2, BTS T-100 lookup
 tables), which are not subject to copyright in the United States.
 
-Seat and maximum take-off mass priors for 33 aircraft types were
-transcribed from OpenAP 2.6.2 model files (data folder GPL-3.0). They are
-marked unverified in the seed and are numeric facts; no OpenAP file is
-included. OpenAP itself (LGPL-3.0) is a dependency, installed from PyPI and
-imported only in the isolated fuel worker. Credit: OpenAP, TU Delft.
+Maximum take-off mass priors for 33 aircraft types are from the FAA
+Aircraft Characteristics Database (US government publication, file modified
+2025-01-03), converted from pounds to kilograms. They are marked unverified
+in the seed. No seat counts ship.
+
+OpenAP (LGPL-3.0, data folder GPL-3.0) is a dependency for fuel flow,
+installed from PyPI and imported only in the isolated fuel worker; no OpenAP
+file or value is included in this repository. Credit: OpenAP, TU Delft.
 
 Not included
 ------------

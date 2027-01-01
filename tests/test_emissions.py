@@ -863,7 +863,7 @@ def test_country_layer_needs_a_domestic_leg_and_seats_prefer_reported_figures(db
     db.execute("DELETE FROM silver_star.dim_allocation_load_prior_v2 WHERE measure = 'SEATS'")
     db.execute("DELETE FROM silver_star.fact_leg_load_prior")
     loadpriors.resolve(db, run)
-    assert db.execute("SELECT seats, seats_grain, seat_basis FROM silver_star.fact_leg_load_prior").fetchone() == (100.0, "OPENAP_MAX", "OPENAP_MAX")
+    assert db.execute("SELECT seats, seats_grain, seat_basis FROM silver_star.fact_leg_load_prior").fetchone() == (100.0, "TYPE_SEAT_PRIOR", "TYPE_SEAT_PRIOR")
 
 
 def test_allocation_carries_layer_source_period_and_the_default_label_into_gold(db, world, tmp_path):
@@ -889,7 +889,7 @@ def test_allocation_carries_layer_source_period_and_the_default_label_into_gold(
         " FROM silver_star.fact_leg_emissions_allocation WHERE leg_key=? AND factor_sk=? AND alloc_rule_sk=1",
         [keys["route"], PRIMARY],
     ).fetchone()
-    assert row == ("CLASS_DISTANCE_DEFAULT", "SRC_CLASS_DISTANCE_DEFAULT", "2025-10..2026-09", True, "OPENAP_MAX", 100.0, 70, 1500.0)
+    assert row == ("CLASS_DISTANCE_DEFAULT", "SRC_CLASS_DISTANCE_DEFAULT", "2025-10..2026-09", True, "TYPE_SEAT_PRIOR", 100.0, 70, 1500.0)
     run_qa(db, run)
     db.execute("UPDATE silver_star.dim_run_manifest SET run_status='APPROVED'")
     db.execute("INSERT INTO silver_star.current_release VALUES (20000101, ?)", [run])
@@ -898,7 +898,7 @@ def test_allocation_carries_layer_source_period_and_the_default_label_into_gold(
         [keys["route"]],
     ).fetchone()
     assert {"DEFAULT_LOAD", "MODELLED_LOAD", "ASSUMED_SEATS"} <= set(flags[0])
-    assert flags[1:] == ("CLASS_DISTANCE_DEFAULT", "SRC_CLASS_DISTANCE_DEFAULT", "2025-10..2026-09", "OPENAP_MAX")
+    assert flags[1:] == ("CLASS_DISTANCE_DEFAULT", "SRC_CLASS_DISTANCE_DEFAULT", "2025-10..2026-09", "TYPE_SEAT_PRIOR")
     block = disclosure.block(db, run)
     counts = {k["code"]: k["legs"] for k in block["kinds"]}
     assert counts["DEFAULT_LOAD"] == 2 and counts["ASSUMED_SEATS"] == 2
@@ -942,10 +942,10 @@ def test_load_layer_error_enters_the_fuel_band_and_the_per_passenger_and_per_ton
     db.execute("DELETE FROM silver_star.fact_leg_fuel_load")
     assert emissions.calculate(db, run, PRIMARY, DESNZ)
     wider = db.execute("SELECT intensity_pkm_rel_uncertainty_pct FROM silver_star.v_candidate WHERE is_primary AND is_default_rule").fetchone()[0]
-    assert wider == pytest.approx(math.hypot(fuel_rel, lf / 0.8, loads["seats"]["openap_abs_p68_pct"]))
+    assert wider == pytest.approx(math.hypot(fuel_rel, lf / 0.8, loads["seats"]["seat_prior_abs_p68_pct"]))
 
 
-def test_a_class_default_seat_count_is_the_last_resort_behind_openap(db, world):
+def test_a_class_default_seat_count_is_the_last_resort_behind_the_type_prior(db, world):
     from airlanelog import loadpriors
 
     run, build = world
@@ -955,8 +955,8 @@ def test_a_class_default_seat_count_is_the_last_resort_behind_openap(db, world):
     v2(db, "SEATS", "CLASS_DISTANCE_DEFAULT", 123.0, body_class="NARROWBODY", distance_band="500-1500")
     v2(db, "PAX_LF", "DESNZ_HAUL", 0.8, distance_band="SHORT")
     loadpriors.resolve(db, run)
-    # OpenAP knows the seats of this type (100), so the class average does not override it.
-    assert db.execute("SELECT seats, seats_grain, seat_basis, is_default_load FROM silver_star.fact_leg_load_prior").fetchone() == (100.0, "OPENAP_MAX", "OPENAP_MAX", True)
+    # The registry prior knows the seats of this type (100), so the class average does not override it.
+    assert db.execute("SELECT seats, seats_grain, seat_basis, is_default_load FROM silver_star.fact_leg_load_prior").fetchone() == (100.0, "TYPE_SEAT_PRIOR", "TYPE_SEAT_PRIOR", True)
     db.execute("UPDATE silver_star.dim_aircraft_type SET seat_prior = NULL")
     db.execute("DELETE FROM silver_star.fact_leg_load_prior")
     loadpriors.resolve(db, run)
@@ -1061,10 +1061,10 @@ def test_a_us_type_average_used_outside_the_united_states_is_an_assumed_seat_cou
     basis = dict(db.execute("SELECT leg_key, seat_basis FROM silver_star.fact_leg_load_prior").fetchall())
     assert basis[abroad] == "BTS_T100:TYPE_ALL_CARRIERS_NON_US" and basis[us] == "BTS_T100:TYPE_ALL_CARRIERS"
     kind = next(k for k in disclosure.KINDS if k.code == "ASSUMED_SEATS")
-    assert "BTS_T100:TYPE_ALL_CARRIERS_NON_US" in kind.sql and "OPENAP_MAX" in kind.sql
+    assert "BTS_T100:TYPE_ALL_CARRIERS_NON_US" in kind.sql and "TYPE_SEAT_PRIOR" in kind.sql
     # every seat basis that can occur has an error figure in the seed, carrier-specific seats none
     sigma = load_load_seed()["seat_sigma_pct"]
-    assert {"OPENAP_MAX", "BTS_T100:TYPE_ALL_CARRIERS", "BTS_T100:TYPE_ALL_CARRIERS_NON_US", "BTS_T100:CLASS_DISTANCE_DEFAULT"} <= set(sigma)
+    assert {"TYPE_SEAT_PRIOR", "BTS_T100:TYPE_ALL_CARRIERS", "BTS_T100:TYPE_ALL_CARRIERS_NON_US", "BTS_T100:CLASS_DISTANCE_DEFAULT"} <= set(sigma)
 
 
 def fuel_load_world(db, world, lf):

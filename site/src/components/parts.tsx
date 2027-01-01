@@ -22,7 +22,8 @@ export const LAYER_WORDS: Record<string, string> = {
   REVIEWED_TYPE: 'a reviewed figure for the type',
 }
 export const SEAT_WORDS: Record<string, string> = {
-  OPENAP_MAX: 'the maximum of the aircraft model library (more than most cabins hold)',
+  TYPE_SEAT_PRIOR: 'a reviewed maximum seat count for the type (more than most cabins hold)',
+  OPENAP_MAX: 'an assumed maximum seat count for the type (runs published before 2027-01)',
   'BTS_T100:CARRIER_ROUTE_TYPE': 'seats the airline reports on this route and type (US statistics)',
   'BTS_T100:CARRIER_TYPE': 'seats the airline reports for this type (US statistics)',
   'BTS_T100:TYPE_ALL_CARRIERS': 'a US average for the type over all airlines',

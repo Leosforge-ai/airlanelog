@@ -1,31 +1,28 @@
-version = "m3-2"
-source = "OpenAP 2.6.2 model priors only, unverified. Missing values remain NULL. See H-02 note in docs/DATA_SOURCES.md."
+version = "m3-3"
+# MTOW priors: FAA Aircraft Characteristics Database (ACD_Data sheet, column MTOW_lb, file modified 2025-01-03), a US government
+# publication. The pound value is converted at 0.45359237 kg per lb and rounded to whole kilograms. The ACD lists one value per ICAO
+# designator; its dictionary names the aircraft manufacturer manual as the origin. No seat counts ship: the ACD has no seat column, so
+# seats stay NULL and the load priors use the BTS T-100 class and distance default. Missing values remain NULL.
 
 [[types]]
 code = "A19N"
-seats = 160
-seat_source = "OpenAP 2.6.2 a19n.yml pax.max"
-seat_verified = false
 mtow_kg = 75500
-mtow_source = "OpenAP 2.6.2 a19n.yml mtow"
+mtow_source = "FAA ACD MTOW_lb 166449 lb"
+seat_verified = false
 mtow_verified = false
 
 [[types]]
 code = "A20N"
-seats = 194
-seat_source = "OpenAP 2.6.2 a20n.yml pax.max"
-seat_verified = false
 mtow_kg = 79000
-mtow_source = "OpenAP 2.6.2 a20n.yml mtow"
+mtow_source = "FAA ACD MTOW_lb 174165 lb"
+seat_verified = false
 mtow_verified = false
 
 [[types]]
 code = "A21N"
-seats = 244
-seat_source = "OpenAP 2.6.2 a21n.yml pax.max"
+mtow_kg = 95000
+mtow_source = "FAA ACD MTOW_lb 209439 lb"
 seat_verified = false
-mtow_kg = 97000
-mtow_source = "OpenAP 2.6.2 a21n.yml mtow"
 mtow_verified = false
 
 [[types]]
@@ -40,56 +37,44 @@ mtow_verified = false
 
 [[types]]
 code = "A318"
-seats = 136
-seat_source = "OpenAP 2.6.2 a318.yml pax.max"
-seat_verified = false
 mtow_kg = 68000
-mtow_source = "OpenAP 2.6.2 a318.yml mtow"
+mtow_source = "FAA ACD MTOW_lb 149914 lb"
+seat_verified = false
 mtow_verified = false
 
 [[types]]
 code = "A319"
-seats = 156
-seat_source = "OpenAP 2.6.2 a319.yml pax.max"
+mtow_kg = 76500
+mtow_source = "FAA ACD MTOW_lb 168653 lb"
 seat_verified = false
-mtow_kg = 75500
-mtow_source = "OpenAP 2.6.2 a319.yml mtow"
 mtow_verified = false
 
 [[types]]
 code = "A320"
-seats = 180
-seat_source = "OpenAP 2.6.2 a320.yml pax.max"
-seat_verified = false
 mtow_kg = 78000
-mtow_source = "OpenAP 2.6.2 a320.yml mtow"
+mtow_source = "FAA ACD MTOW_lb 171961 lb"
+seat_verified = false
 mtow_verified = false
 
 [[types]]
 code = "A321"
-seats = 220
-seat_source = "OpenAP 2.6.2 a321.yml pax.max"
+mtow_kg = 91000
+mtow_source = "FAA ACD MTOW_lb 200621 lb"
 seat_verified = false
-mtow_kg = 93500
-mtow_source = "OpenAP 2.6.2 a321.yml mtow"
 mtow_verified = false
 
 [[types]]
 code = "A332"
-seats = 406
-seat_source = "OpenAP 2.6.2 a332.yml pax.max"
+mtow_kg = 242000
+mtow_source = "FAA ACD MTOW_lb 533519 lb"
 seat_verified = false
-mtow_kg = 230000
-mtow_source = "OpenAP 2.6.2 a332.yml mtow"
 mtow_verified = false
 
 [[types]]
 code = "A333"
-seats = 440
-seat_source = "OpenAP 2.6.2 a333.yml pax.max"
-seat_verified = false
 mtow_kg = 242000
-mtow_source = "OpenAP 2.6.2 a333.yml mtow"
+mtow_source = "FAA ACD MTOW_lb 533519 lb"
+seat_verified = false
 mtow_verified = false
 
 [[types]]
@@ -114,11 +99,9 @@ mtow_verified = false
 
 [[types]]
 code = "A343"
-seats = 440
-seat_source = "OpenAP 2.6.2 a343.yml pax.max"
+mtow_kg = 276500
+mtow_source = "FAA ACD MTOW_lb 609578 lb"
 seat_verified = false
-mtow_kg = 276000
-mtow_source = "OpenAP 2.6.2 a343.yml mtow"
 mtow_verified = false
 
 [[types]]
@@ -133,11 +116,9 @@ mtow_verified = false
 
 [[types]]
 code = "A359"
-seats = 440
-seat_source = "OpenAP 2.6.2 a359.yml pax.max"
-seat_verified = false
 mtow_kg = 280000
-mtow_source = "OpenAP 2.6.2 a359.yml mtow"
+mtow_source = "FAA ACD MTOW_lb 617295 lb"
+seat_verified = false
 mtow_verified = false
 
 [[types]]
@@ -147,11 +128,9 @@ mtow_verified = false
 
 [[types]]
 code = "A388"
-seats = 853
-seat_source = "OpenAP 2.6.2 a388.yml pax.max"
+mtow_kg = 575000
+mtow_source = "FAA ACD MTOW_lb 1267658 lb"
 seat_verified = false
-mtow_kg = 560000
-mtow_source = "OpenAP 2.6.2 a388.yml mtow"
 mtow_verified = false
 
 [[types]]
@@ -186,20 +165,16 @@ mtow_verified = false
 
 [[types]]
 code = "B38M"
-seats = 210
-seat_source = "OpenAP 2.6.2 b38m.yml pax.max"
+mtow_kg = 82191
+mtow_source = "FAA ACD MTOW_lb 181200 lb"
 seat_verified = false
-mtow_kg = 82000
-mtow_source = "OpenAP 2.6.2 b38m.yml mtow"
 mtow_verified = false
 
 [[types]]
 code = "B39M"
-seats = 220
-seat_source = "OpenAP 2.6.2 b39m.yml pax.max"
+mtow_kg = 88314
+mtow_source = "FAA ACD MTOW_lb 194700 lb"
 seat_verified = false
-mtow_kg = 88000
-mtow_source = "OpenAP 2.6.2 b39m.yml mtow"
 mtow_verified = false
 
 [[types]]
@@ -239,11 +214,9 @@ mtow_verified = false
 
 [[types]]
 code = "B734"
-seats = 188
-seat_source = "OpenAP 2.6.2 b734.yml pax.max"
+mtow_kg = 68039
+mtow_source = "FAA ACD MTOW_lb 150000 lb"
 seat_verified = false
-mtow_kg = 68000
-mtow_source = "OpenAP 2.6.2 b734.yml mtow"
 mtow_verified = false
 
 [[types]]
@@ -258,29 +231,23 @@ mtow_verified = false
 
 [[types]]
 code = "B737"
-seats = 149
-seat_source = "OpenAP 2.6.2 b737.yml pax.max"
+mtow_kg = 70080
+mtow_source = "FAA ACD MTOW_lb 154500 lb"
 seat_verified = false
-mtow_kg = 70000
-mtow_source = "OpenAP 2.6.2 b737.yml mtow"
 mtow_verified = false
 
 [[types]]
 code = "B738"
-seats = 189
-seat_source = "OpenAP 2.6.2 b738.yml pax.max"
+mtow_kg = 79016
+mtow_source = "FAA ACD MTOW_lb 174200 lb"
 seat_verified = false
-mtow_kg = 79000
-mtow_source = "OpenAP 2.6.2 b738.yml mtow"
 mtow_verified = false
 
 [[types]]
 code = "B739"
-seats = 215
-seat_source = "OpenAP 2.6.2 b739.yml pax.max"
+mtow_kg = 85139
+mtow_source = "FAA ACD MTOW_lb 187700 lb"
 seat_verified = false
-mtow_kg = 85100
-mtow_source = "OpenAP 2.6.2 b739.yml mtow"
 mtow_verified = false
 
 [[types]]
@@ -290,29 +257,23 @@ mtow_verified = false
 
 [[types]]
 code = "B744"
-seats = 660
-seat_source = "OpenAP 2.6.2 b744.yml pax.max"
+mtow_kg = 412769
+mtow_source = "FAA ACD MTOW_lb 910000 lb"
 seat_verified = false
-mtow_kg = 396800
-mtow_source = "OpenAP 2.6.2 b744.yml mtow"
 mtow_verified = false
 
 [[types]]
 code = "B748"
-seats = 605
-seat_source = "OpenAP 2.6.2 b748.yml pax.max"
+mtow_kg = 447696
+mtow_source = "FAA ACD MTOW_lb 987000 lb"
 seat_verified = false
-mtow_kg = 447700
-mtow_source = "OpenAP 2.6.2 b748.yml mtow"
 mtow_verified = false
 
 [[types]]
 code = "B752"
-seats = 239
-seat_source = "OpenAP 2.6.2 b752.yml pax.max"
+mtow_kg = 115893
+mtow_source = "FAA ACD MTOW_lb 255500 lb"
 seat_verified = false
-mtow_kg = 115600
-mtow_source = "OpenAP 2.6.2 b752.yml mtow"
 mtow_verified = false
 
 [[types]]
@@ -327,11 +288,9 @@ mtow_verified = false
 
 [[types]]
 code = "B763"
-seats = 350
-seat_source = "OpenAP 2.6.2 b763.yml pax.max"
+mtow_kg = 186880
+mtow_source = "FAA ACD MTOW_lb 412000 lb"
 seat_verified = false
-mtow_kg = 158700
-mtow_source = "OpenAP 2.6.2 b763.yml mtow"
 mtow_verified = false
 
 [[types]]
@@ -341,20 +300,16 @@ mtow_verified = false
 
 [[types]]
 code = "B772"
-seats = 440
-seat_source = "OpenAP 2.6.2 b772.yml pax.max"
+mtow_kg = 297557
+mtow_source = "FAA ACD MTOW_lb 656000 lb"
 seat_verified = false
-mtow_kg = 297000
-mtow_source = "OpenAP 2.6.2 b772.yml mtow"
 mtow_verified = false
 
 [[types]]
 code = "B773"
-seats = 550
-seat_source = "OpenAP 2.6.2 b773.yml pax.max"
+mtow_kg = 299371
+mtow_source = "FAA ACD MTOW_lb 660000 lb"
 seat_verified = false
-mtow_kg = 299300
-mtow_source = "OpenAP 2.6.2 b773.yml mtow"
 mtow_verified = false
 
 [[types]]
@@ -364,29 +319,23 @@ mtow_verified = false
 
 [[types]]
 code = "B77W"
-seats = 550
-seat_source = "OpenAP 2.6.2 b77w.yml pax.max"
+mtow_kg = 351534
+mtow_source = "FAA ACD MTOW_lb 775000 lb"
 seat_verified = false
-mtow_kg = 351500
-mtow_source = "OpenAP 2.6.2 b77w.yml mtow"
 mtow_verified = false
 
 [[types]]
 code = "B788"
-seats = 380
-seat_source = "OpenAP 2.6.2 b788.yml pax.max"
+mtow_kg = 227930
+mtow_source = "FAA ACD MTOW_lb 502500 lb"
 seat_verified = false
-mtow_kg = 228000
-mtow_source = "OpenAP 2.6.2 b788.yml mtow"
 mtow_verified = false
 
 [[types]]
 code = "B789"
-seats = 420
-seat_source = "OpenAP 2.6.2 b789.yml pax.max"
+mtow_kg = 254012
+mtow_source = "FAA ACD MTOW_lb 560000 lb"
 seat_verified = false
-mtow_kg = 254000
-mtow_source = "OpenAP 2.6.2 b789.yml mtow"
 mtow_verified = false
 
 [[types]]
@@ -426,11 +375,9 @@ mtow_verified = false
 
 [[types]]
 code = "CRJ9"
-seats = 88
-seat_source = "OpenAP 2.6.2 crj9.yml pax.max"
+mtow_kg = 36514
+mtow_source = "FAA ACD MTOW_lb 80500 lb"
 seat_verified = false
-mtow_kg = 37421
-mtow_source = "OpenAP 2.6.2 crj9.yml mtow"
 mtow_verified = false
 
 [[types]]
@@ -490,38 +437,30 @@ mtow_verified = false
 
 [[types]]
 code = "E145"
-seats = 50
-seat_source = "OpenAP 2.6.2 e145.yml pax.max"
-seat_verified = false
 mtow_kg = 22000
-mtow_source = "OpenAP 2.6.2 e145.yml mtow"
+mtow_source = "FAA ACD MTOW_lb 48502 lb"
+seat_verified = false
 mtow_verified = false
 
 [[types]]
 code = "E170"
-seats = 78
-seat_source = "OpenAP 2.6.2 e170.yml pax.max"
+mtow_kg = 38600
+mtow_source = "FAA ACD MTOW_lb 85098 lb"
 seat_verified = false
-mtow_kg = 34200
-mtow_source = "OpenAP 2.6.2 e170.yml mtow"
 mtow_verified = false
 
 [[types]]
 code = "E190"
-seats = 114
-seat_source = "OpenAP 2.6.2 e190.yml pax.max"
-seat_verified = false
 mtow_kg = 50300
-mtow_source = "OpenAP 2.6.2 e190.yml mtow"
+mtow_source = "FAA ACD MTOW_lb 110892 lb"
+seat_verified = false
 mtow_verified = false
 
 [[types]]
 code = "E195"
-seats = 124
-seat_source = "OpenAP 2.6.2 e195.yml pax.max"
+mtow_kg = 52290
+mtow_source = "FAA ACD MTOW_lb 115280 lb"
 seat_verified = false
-mtow_kg = 50790
-mtow_source = "OpenAP 2.6.2 e195.yml mtow"
 mtow_verified = false
 
 [[types]]
@@ -536,11 +475,9 @@ mtow_verified = false
 
 [[types]]
 code = "E75L"
-seats = 88
-seat_source = "OpenAP 2.6.2 e75l.yml pax.max"
-seat_verified = false
 mtow_kg = 38790
-mtow_source = "OpenAP 2.6.2 e75l.yml mtow"
+mtow_source = "FAA ACD MTOW_lb 85517 lb"
+seat_verified = false
 mtow_verified = false
 
 [[types]]

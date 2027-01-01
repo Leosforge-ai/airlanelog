@@ -107,10 +107,10 @@ KINDS = (
     Kind(
         "ASSUMED_SEATS",
         "Seat count is an assumed figure",
-        "No reported seats per flight exist for this aircraft type and operator. The seat count is the maximum from the aircraft model library "
+        "No reported seats per flight exist for this aircraft type and operator. The seat count is a reviewed maximum for the aircraft type "
         "(more than most cabins hold), a US average for the type used outside the United States, or an average for the aircraft class. "
         "Passenger numbers and per-passenger figures can be off.",
-        "seat_basis IN ('OPENAP_MAX', 'BTS_T100:TYPE_ALL_CARRIERS_NON_US', 'BTS_T100:CLASS_DISTANCE_DEFAULT')",
+        "seat_basis IN ('TYPE_SEAT_PRIOR', 'BTS_T100:TYPE_ALL_CARRIERS_NON_US', 'BTS_T100:CLASS_DISTANCE_DEFAULT')",
     ),
     Kind(
         "DEFAULT_LOAD",

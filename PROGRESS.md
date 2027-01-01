@@ -40,7 +40,7 @@ M3 replaces the provisional seeds and adds the reference loaders. Retrieved
   selected passenger operators, nine documented cargo operators and 56
   explicit exclusions. OpenAP coverage is independent of admission.
 - Type-level priors live in `dim_aircraft_type` with both verification
-  flags false. H-02 must review the numeric OpenAP extraction.
+  flags false. The MTOW priors are from the FAA Aircraft Characteristics Database (no seat priors ship since 2027-01; the earlier OpenAP extraction was removed).
 - DESNZ 2026 supplies one per-kg FUEL row with verified combustion CO2
   and separate WTT, plus four no-RF freight TKM totals with unavailable
   RF basis. GWP basis stays NULL pending verification.
