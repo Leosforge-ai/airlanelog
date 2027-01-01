@@ -204,7 +204,7 @@ w("uv run --no-project s6_notes.py       # this file")
 w("```")
 w("")
 w("Credits: positions from the adsb.lol archive (ODbL-1.0), cleaned by AirLaneLog; Natural Earth (public domain) for land, coast and borders; "
-  "Host Grotesk and Atkinson Hyperlegible Next (SIL OFL 1.1) from the Leosforge brand kit. The shadow and receiver layers are a derived database of the archive: "
+  "Host Grotesk (SIL OFL 1.1) from the Leosforge brand kit, used for all text because Atkinson Hyperlegible Next has only a slashed zero. The shadow and receiver layers are a derived database of the archive: "
   "not for public release before the ODbL share-alike check of the owner.")
 (HERE / "coverage_notes.md").write_text("\n".join(lines) + "\n")
 print("coverage_notes.md written,", len(lines), "lines")

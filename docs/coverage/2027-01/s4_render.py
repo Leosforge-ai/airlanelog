@@ -20,9 +20,12 @@ matplotlib.use("Agg")
 import cairosvg
 import cartopy.crs as ccrs
 import cartopy.io.shapereader as shp
+import matplotlib.lines
 import matplotlib.pyplot as plt
+import matplotlib.text
 import numpy as np
 import shapely
+import shapely.geometry
 from cartopy import config as cconfig
 from common import BRAND, HERE, NROWS, WORK, horizon_km, n_cols_for_row
 from fontTools.ttLib import TTFont
@@ -52,8 +55,9 @@ for fam, f, ws in [("host-grotesk", "host-grotesk-latin.woff2", (500, 700)),
 
 
 def FP(family, weight, size):
-    fam = "host-grotesk" if family == "display" else "atkinson-hyperlegible-next"
-    return FontProperties(fname=str(FONT_DIR / f"{fam}-{weight}.ttf"), size=size)
+    """Host Grotesk for titles and text: Atkinson Hyperlegible Next has only a slashed zero (no alternate), which reads like another character."""
+    weight = 700 if weight >= 600 else 500
+    return FontProperties(fname=str(FONT_DIR / f"host-grotesk-{weight}.ttf"), size=size)
 
 
 # ------------------------------------------------------------------ colour: one single-hue ramp (OKLCH, lightness monotonic)
@@ -294,30 +298,94 @@ def chip(ax, x, y, k, theme, size=9, crs=None, zorder=12):
             bbox={"boxstyle": "circle,pad=0.22", "fc": T["ink"], "ec": T["halo"], "lw": 0.8})
 
 
-# shadow labels: rank -> (dx_pt, dy_pt) offsets of the text from the chip; set per layout after visual checks
-LABEL_OFFSET_WORLD = json.loads((HERE / "label_offsets.json").read_text()) if (HERE / "label_offsets.json").exists() else {}
+# shadow labels: rank -> [dx_pt, dy_pt, ha] offsets of the text from the mark, set per layout after visual and programmatic collision checks
+LABEL_OFFSETS = json.loads((HERE / "label_offsets.json").read_text()) if (HERE / "label_offsets.json").exists() else {}
+_PROJ_CACHE = {}
 
 
-def label_shadows(ax, theme, crs, ranks, fs=9, chip_size=8.5, with_text=True, offsets=None):
+def projected_shadows(crs):
+    key = id(crs)
+    if key not in _PROJ_CACHE:
+        _PROJ_CACHE[key] = [crs.project_geometry(g, PC) for g in SHADOW_GEOMS]
+    return _PROJ_CACHE[key]
+
+
+def anchor_of(ax, crs, j):
+    g = SHADOW_GEOMS[j]
+    big = max(g.geoms, key=lambda p: p.area) if g.geom_type == "MultiPolygon" else g
+    rp = big.representative_point()
+    x, y = crs.transform_point(rp.x, rp.y, PC)
+    ex0, ex1 = ax.get_xlim()
+    ey0, ey1 = ax.get_ylim()
+    return (x, y) if (ex0 <= x <= ex1 and ey0 <= y <= ey1) else None
+
+
+def label_shadows(ax, theme, crs, ranks, fs=9, chip_size=8.5, with_text=True, offsets=None, names=None, chips=True):
+    """Number chips on the shadows; text labels sit in open space and are tied to their shadow by a thin leader line.
+    Returns the text artists and the chip artists, so that the caller can run check_labels."""
     T = THEMES[theme]
     offsets = offsets or {}
+    texts, marks = [], []
     for j in ranks:
-        g = SHADOW_GEOMS[j]
-        big = max(g.geoms, key=lambda p: p.area) if g.geom_type == "MultiPolygon" else g
-        rp = big.representative_point()
-        x, y = crs.transform_point(rp.x, rp.y, PC)
-        ex0, ex1 = ax.get_xlim()
-        ey0, ey1 = ax.get_ylim()
-        if not (ex0 <= x <= ex1 and ey0 <= y <= ey1):
+        pt = anchor_of(ax, crs, j)
+        if pt is None:
             continue
-        chip(ax, x, y, j + 1, theme, chip_size)
-        if with_text:
-            dx, dy = offsets.get(str(j + 1), (10, 0))
-            ha = "left" if dx >= 0 else "right"
-            ax.annotate(short(str(SH["names"][j])), (x, y), xytext=(dx, dy), textcoords="offset points", ha=ha, va="center",
-                        fontproperties=FP("text", 700, fs), color=T["ink"], zorder=12, annotation_clip=True,
+        x, y = pt
+        if chips:
+            chip(ax, x, y, j + 1, theme, chip_size)
+            marks.append((j, x, y))
+        else:
+            ax.plot([x], [y], marker="o", ms=chip_size, mfc=T["ink"], mec=T["halo"], mew=1.0, zorder=12, ls="none")
+            marks.append((j, x, y))
+        if not with_text:
+            continue
+        o = offsets.get(str(j + 1), [10, 0, "left"])
+        dx, dy = o[0], o[1]
+        ha = o[2] if len(o) > 2 else ("left" if dx >= 0 else "right")
+        if ha == "center":
+            relpos = (0.5, 1.0 if dy < 0 else 0.0)
+        else:
+            relpos = (0.0, 0.5) if ha == "left" else (1.0, 0.5)
+        label = (names or {}).get(j + 1) or short(str(SH["names"][j]))
+        has_leader = abs(dx) > 14 or abs(dy) > 8
+        t = ax.annotate(label, (x, y), xytext=(dx, dy), textcoords="offset points", ha=ha, va="center",
+                        fontproperties=FP("text", 700, fs), color=T["ink"], zorder=13, annotation_clip=False,
                         path_effects=[pe.withStroke(linewidth=2.6, foreground=T["halo"])],
-                        arrowprops={"arrowstyle": "-", "color": T["ink"], "lw": 0.5, "shrinkA": 0, "shrinkB": 2} if abs(dx) > 14 or abs(dy) > 8 else None)
+                        arrowprops={"arrowstyle": "-", "color": T["ink"], "lw": 0.7, "shrinkA": 1.5, "shrinkB": 3.0, "relpos": relpos,
+                                    "path_effects": [pe.withStroke(linewidth=2.0, foreground=T["halo"])]} if has_leader else None)
+        texts.append((j, t))
+    return texts, marks
+
+
+def check_labels(fig, ax, crs, texts, marks, what):
+    """Report any text label that touches another label, a chip, a receiver marker or a shadow (hatched) area."""
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    inv = ax.transData.inverted()
+    boxes = {}
+    for j, t in texts:
+        bb = matplotlib.text.Text.get_window_extent(t, rend).padded(1.5)
+        (x0, y0), (x1, y1) = inv.transform((bb.x0, bb.y0)), inv.transform((bb.x1, bb.y1))
+        boxes[j] = shapely.geometry.box(x0, y0, x1, y1)
+    shadows = projected_shadows(crs)
+    pts = [crs.transform_point(a["lon"], a["lat"], PC) for a in RNG["receiver_areas"]]
+    x0_, x1_ = ax.get_xlim()
+    pt_unit = (x1_ - x0_) / (ax.bbox.width * 72 / fig.dpi)  # data units per point
+    problems = []
+    for j, b in boxes.items():
+        for j2, b2 in boxes.items():
+            if j2 > j and b.intersects(b2):
+                problems.append(f"{j + 1} x label {j2 + 1}")
+        for jm, x, y in marks:
+            if b.intersects(shapely.geometry.Point(x, y).buffer(pt_unit * 6)):
+                problems.append(f"{j + 1} x mark {jm + 1}")
+        for n, g in enumerate(shadows):
+            if b.intersects(g):
+                problems.append(f"{j + 1} x hatch {n + 1}")
+        if any(b.contains(shapely.geometry.Point(p)) for p in pts):
+            problems.append(f"{j + 1} x receiver marker")
+    print(f"label check {what}: " + ("clean" if not problems else "; ".join(problems)), flush=True)
+    return problems
 
 
 # ------------------------------------------------------------------ the three layouts
@@ -338,6 +406,15 @@ def put_logo(fig, theme, x_right, y_top, height_in, dpi):
     w_in = h_in * im.shape[1] / im.shape[0]
     fw, fh = fig.get_size_inches()
     ax = fig.add_axes([x_right - w_in / fw, y_top - h_in / fh, w_in / fw, h_in / fh])
+    ax.imshow(im, interpolation="lanczos")
+    ax.axis("off")
+
+
+def put_logo_left(fig, theme, x_in, y_top_in, height_in, dpi):
+    im = logo_rgba(theme, height_in * dpi)
+    w_in = height_in * im.shape[1] / im.shape[0]
+    fw, fh = fig.get_size_inches()
+    ax = fig.add_axes([x_in / fw, 1 - (y_top_in + height_in) / fh, w_in / fw, height_in / fh])
     ax.imshow(im, interpolation="lanczos")
     ax.axis("off")
 
@@ -461,23 +538,24 @@ def box_outline(ax, theme, world_crs_, inset_crs, e, lw=1.0):
 
 def render_master(theme, dpi=300):
     T = THEMES[theme]
-    W, H = 16.0, 14.0
+    W, H = 16.0, 14.6
+    MT = 2.1  # top of the world map
     fig = plt.figure(figsize=(W, H), dpi=dpi, facecolor=T["bg"])
     tot = STATS["totals"]
     n_areas = len(RNG["receiver_areas"])
     f = lambda xin, yin_top, win, hin: [xin / W, 1 - (yin_top + hin) / H, win / W, hin / H]
-    fig.text(0.5 / W, 1 - 0.38 / H, "Where AirLaneLog hears aircraft, and where it does not", fontproperties=FP("display", 700, 28), color=T["ink"], va="top")
-    fig.text(0.5 / W, 1 - 0.98 / H,
+    put_logo_left(fig, theme, 0.5, 0.3, 0.55, dpi)
+    fig.text(0.5 / W, 1 - 1.08 / H, "Where AirLaneLog hears aircraft, and where it does not", fontproperties=FP("display", 700, 28), color=T["ink"], va="top")
+    fig.text(0.5 / W, 1 - 1.66 / H,
              f"25 to 30 December 2026 (UTC)   ·   {tot['positions'] / 1e6:.1f} million positions, {tot['legs']:,} flights   ·   equal-area grid, 55 km cells   ·   "
              f"{n_areas} estimated receiver areas   ·   {N_SH} largest shadow areas numbered",
              fontproperties=FP("text", 400, 13), color=T["ink2"], va="top")
-    put_logo(fig, theme, 15.5 / W, 1 - 0.32 / H, 0.5, dpi)
 
     crs = world_crs()
     ext = world_extent(crs)
     map_w = 15.0
     map_h = map_w * (ext[3] - ext[2]) / (ext[1] - ext[0])
-    ax = fig.add_axes(f(0.5, 1.5, map_w, map_h), projection=crs)
+    ax = fig.add_axes(f(0.5, MT, map_w, map_h), projection=crs)
     base_map(ax, theme, crs, ext, int(map_w * dpi), int(map_h * dpi), lw=1.0)
     draw_shadows(ax, theme, lw=1.0)
     draw_receivers(ax, theme, crs, ext, rings="p95", ms=3.2, lw=1.0)
@@ -485,11 +563,12 @@ def render_master(theme, dpi=300):
               ("East and South-East Asia", laea(112, 30), (-3300e3, 3300e3, -2440e3, 2440e3))]
     for _, c, e in panels:
         box_outline(ax, theme, crs, c, e, lw=0.7)
-    label_shadows(ax, theme, crs, range(N_SH), fs=10.5, chip_size=9, offsets=LABEL_OFFSET_WORLD.get("world", {}))
+    texts, marks = label_shadows(ax, theme, crs, range(N_SH), fs=10.5, chip_size=9, offsets=LABEL_OFFSETS.get("world", {}))
+    check_labels(fig, ax, crs, texts, marks, f"master {theme}")
     scale_bar(ax, theme, crs, ext, 2000, x_frac=0.03, y_frac=0.05, fs=10)
     set_view(ax, ext)
 
-    y_top = 1.5 + map_h + 0.35
+    y_top = MT + map_h + 0.35
     w_in = 5.2
     for n, (name, c, e) in enumerate(panels):
         h_in = w_in * (e[3] - e[2]) / (e[1] - e[0])
@@ -502,7 +581,7 @@ def render_master(theme, dpi=300):
         label_shadows(a2, theme, c, range(N_SH), fs=9.5, chip_size=8.5, with_text=False)
         scale_bar(a2, theme, c, e, 500, x_frac=0.04, y_frac=0.06, fs=10)
         set_view(a2, e)
-    range_panel(fig, theme, f(2.05, 1.5 + 4.25, 3.0, 1.5), fs=10)
+    range_panel(fig, theme, f(2.05, MT + 4.25, 3.0, 1.5), fs=10)
     x_leg = 0.5 + 2 * (w_in + 0.3)
     legend_panel(fig, theme, f(x_leg, y_top + 0.42, W - 0.5 - x_leg, 3.9), fs=10.5)
     y_f = y_top + 0.42 + 3.95 + 0.25
@@ -510,67 +589,141 @@ def render_master(theme, dpi=300):
     return fig
 
 
-def crop_footer(fig, theme, W, H, dpi, lines, logo_h=0.3):
-    T = THEMES[theme]
-    fig.text(0.05, 0.035, "\n".join(lines), fontproperties=FP("text", 400, 11), color=T["ink2"], va="bottom", ha="left", linespacing=1.35)
-    put_logo(fig, theme, 1 - 0.05, 0.035 + logo_h / H, logo_h, dpi)
+CROP_NAMES = {1: "Iraq and Syria", 2: "Central China", 3: "Arabian Sea", 4: "South China Sea", 7: "Mid-Atlantic"}
 
 
-def render_square(theme, dpi=200):
-    """1200 x 1200: one focus, Asia (nine of the twelve largest shadows touch it)."""
+def fit_text(fig, x, y, s_, fp_fn, width_in, min_size, max_size, **kw):
+    """Place text, shrinking the font until it is no wider than width_in."""
+    size = max_size
+    while True:
+        t = fig.text(x, y, s_, fontproperties=fp_fn(size), **kw)
+        fig.canvas.draw()
+        w = t.get_window_extent(fig.canvas.get_renderer()).width / fig.dpi
+        if w <= width_in or size <= min_size:
+            return t
+        t.remove()
+        size -= 0.5
+
+
+def crop_scaffold(fig, theme, W, H, dpi, title, m, y_title):
     T = THEMES[theme]
-    W = H = 6.0
-    fig = plt.figure(figsize=(W, H), dpi=dpi, facecolor=T["bg"])
-    fig.text(0.05, 1 - 0.28 / H, "Where AirLaneLog cannot hear", fontproperties=FP("display", 700, 22), color=T["ink"], va="top")
-    fig.text(0.05, 1 - 0.78 / H, "Asia, 25 to 30 December 2026", fontproperties=FP("text", 400, 13), color=T["ink2"], va="top")
-    c = laea(92, 28)
-    e = (-4900e3, 4900e3, -2750e3, 2750e3)
-    w_in = 5.6
-    h_in = w_in * (e[3] - e[2]) / (e[1] - e[0])
-    ax = fig.add_axes([0.2 / W, 1 - (1.2 + h_in) / H, w_in / W, h_in / H], projection=c)
-    base_map(ax, theme, c, e, int(w_in * dpi), int(h_in * dpi), lw=1.5)
-    draw_shadows(ax, theme, lw=1.5)
-    draw_receivers(ax, theme, c, e, rings="p95", ms=4.0, lw=1.4)
-    offs = {"2": (-13, 0), "3": (13, -4), "4": (13, 0), "8": (-13, 0)}
-    label_shadows(ax, theme, c, [1, 2, 3, 7], fs=12, chip_size=11, offsets=offs)
-    set_view(ax, e)
+    put_logo_left(fig, theme, m, 0.26, 0.34, dpi)
+    fig.text(m / W, 1 - y_title / H, title, fontproperties=FP("display", 700, 23), color=T["ink"], va="top", linespacing=0.92)
+
+
+def big_numbers(fig, theme, W, H, m, y_top, items, num_size, txt_size):
+    T = THEMES[theme]
+    fr = (0.28, 0.33, 0.39)  # column widths follow the length of the text
+    x = m
+    for n, (num, l1, l2) in enumerate(items):
+        col = (W - 2 * m) * fr[n]
+        fit_text(fig, x / W, 1 - y_top / H, num, lambda z: FP("display", 700, z), col - 0.2, 20, num_size, color=T["ink"], va="top")
+        for k, line in enumerate((l1, l2)):
+            fit_text(fig, x / W, 1 - (y_top + 0.5 + k * 0.2) / H, line, lambda z: FP("text", 500, z), col - 0.16, 10, txt_size, color=T["ink2"], va="top")
+        if n:
+            fig.add_artist(matplotlib.lines.Line2D([(x - 0.1) / W] * 2, [1 - (y_top + 0.04) / H, 1 - (y_top + 0.88) / H], color=T["line"], lw=0.6))
+        x += col
+
+
+def legend_row(fig, theme, W, H, m, y, fs):
+    T = THEMES[theme]
+    ax = fig.add_axes([0, 0, 1, 1], facecolor="none")
+    ax.set_xlim(0, W)
+    ax.set_ylim(H, 0)
+    ax.axis("off")
+    plt.rcParams["hatch.linewidth"] = 0.8
+    rend = fig.canvas.get_renderer()
+    labels = ("Shadow: traffic seen, none received", "Estimated receiver area")
+    while True:  # shrink until the whole row fits between the margins
+        widths = []
+        for lab in labels:
+            t = ax.text(0, y, lab, fontproperties=FP("text", 500, fs))
+            widths.append(t.get_window_extent(rend).width / fig.dpi)
+            t.remove()
+        total = 0.4 + widths[0] + 0.3 + 0.25 + widths[1]
+        if total <= W - 2 * m or fs <= 9.5:
+            break
+        fs -= 0.25
+    ax.add_patch(Rectangle((m, y - 0.08), 0.3, 0.16, fill=False, ec=T["hatch"], hatch="////", lw=0.8))
+    ax.text(m + 0.4, y, labels[0], fontproperties=FP("text", 500, fs), color=T["ink"], va="center")
+    x2 = m + 0.4 + widths[0] + 0.3
+    ax.plot([x2 + 0.07], [y], marker="D", ms=6.5, mfc=T["ink"], mec=T["bg"], ls="none")
+    ax.text(x2 + 0.25, y, labels[1], fontproperties=FP("text", 500, fs), color=T["ink"], va="center")
+
+
+def credit_line(fig, theme, W, H, m, y_bottom, fs=10.5):
+    T = THEMES[theme]
+    fit_text(fig, m / W, 1 - y_bottom / H, "Data: adsb.lol (ODbL-1.0), 25 to 30 Dec 2026. Map: Natural Earth.", lambda z: FP("text", 500, z),
+             W - 2 * m, 9.5, fs, color=T["ink2"], va="bottom")
+
+
+def stat_items():
+    tot = STATS["totals"]
     reg = STATS["regions"]
-    ea = reg["East Asia"]
-    y0 = 1.2 + h_in + 0.22
-    fig.text(0.05, 1 - y0 / H, f"Only {ea['share_cells_with_any_position'] * 100:.0f}% of East Asian cells with traffic evidence have any\nreception. "
-             f"{ea['legs_with_gap_share'] * 100:.0f}% of flights leaving there have a gap\nof more than 5 minutes inside their track.", fontproperties=FP("text", 700, 13),
-             color=T["ink"], va="top", linespacing=1.05)
-    crop_footer(fig, theme, W, H, dpi, ["Hatched = shadow. Diamond = estimated receiver area.", "Data: adsb.lol (ODbL-1.0). Map: Natural Earth."], logo_h=0.3)
+    return [(f"{tot['legs_with_gap_share'] * 100:.0f}%", f"of {tot['legs']:,} flights", "hold a track gap"),
+            (f"{reg['Europe']['share_cells_with_any_position'] * 100:.0f}% / {reg['Africa']['share_cells_with_any_position'] * 100:.0f}%",
+             "of cells heard, Europe", "against Africa"),
+            (f"{len(RNG['receiver_areas'])}", "estimated receiver areas,",
+             f"range {RB_H['p50_km']:.0f} km, 95%: {RB_H['p95_km']:.0f}")]
+
+
+RB_H = RNG["range_by_band"]["H"]
+
+
+def render_world_crop(theme, W, H, dpi=200):
+    """Shared layout of the LinkedIn images (1200x1200 and 1080x1350): logo, two-line title, world map, three numbers, legend, credit."""
+    T = THEMES[theme]
+    fig = plt.figure(figsize=(W, H), dpi=dpi, facecolor=T["bg"])
+    m = 0.3 if W >= 6 else 0.27
+    extra = H - 6.0
+    crop_scaffold(fig, theme, W, H, dpi, "Where AirLaneLog\ncannot hear aircraft", m, 0.78)
+    crs = world_crs()
+    ext = world_extent(crs)
+    w_in = W - 2 * m
+    h_in = w_in * (ext[3] - ext[2]) / (ext[1] - ext[0])
+    y_map = 1.72 + extra * 0.35
+    ax = fig.add_axes([m / W, 1 - (y_map + h_in) / H, w_in / W, h_in / H], projection=crs)
+    base_map(ax, theme, crs, ext, int(w_in * dpi), int(h_in * dpi), lw=0.9)
+    draw_shadows(ax, theme, lw=1.0)
+    draw_receivers(ax, theme, crs, ext, rings=None, ms=2.8, lw=0.8)
+    texts, marks = label_shadows(ax, theme, crs, [0, 1, 2, 6], fs=11, chip_size=3.5, offsets=LABEL_OFFSETS.get("crop_world", {}), names=CROP_NAMES, chips=False)
+    set_view(ax, ext)
+    check_labels(fig, ax, crs, texts, marks, f"world crop {W}x{H} {theme}")
+    y_num = y_map + h_in + 0.3 + extra * 0.4
+    big_numbers(fig, theme, W, H, m, y_num, stat_items(), 25, 11)
+    y_leg = y_num + 1.1 + extra * 0.35
+    legend_row(fig, theme, W, H, m, y_leg, 11)
+    credit_line(fig, theme, W, H, m, H - 0.17)
     return fig
 
 
-def render_portrait(theme, dpi=200):
-    """1080 x 1350: world view and the ranking of the largest shadows."""
+def render_asia(theme, dpi=200):
+    """1200 x 1200 second image: Asia zoom, same header, numbers and credit style."""
     T = THEMES[theme]
-    W, H = 5.4, 6.75
+    W = H = 6.0
+    m = 0.3
     fig = plt.figure(figsize=(W, H), dpi=dpi, facecolor=T["bg"])
-    fig.text(0.05, 1 - 0.28 / H, "Coverage and shadow map", fontproperties=FP("display", 700, 21), color=T["ink"], va="top")
-    fig.text(0.05, 1 - 0.74 / H, "AirLaneLog, 25 to 30 December 2026", fontproperties=FP("text", 400, 13), color=T["ink2"], va="top")
-    crs = world_crs()
-    ext = world_extent(crs)
-    w_in = 5.0
-    h_in = w_in * (ext[3] - ext[2]) / (ext[1] - ext[0])
-    ax = fig.add_axes([0.2 / W, 1 - (1.12 + h_in) / H, w_in / W, h_in / H], projection=crs)
-    base_map(ax, theme, crs, ext, int(w_in * dpi), int(h_in * dpi), lw=0.9)
-    draw_shadows(ax, theme, lw=1.0)
-    draw_receivers(ax, theme, crs, ext, rings="p95", ms=2.2, lw=0.8)
-    label_shadows(ax, theme, crs, range(min(N_SH, 6)), fs=11, chip_size=10, with_text=False)
-    set_view(ax, ext)
-    y = 1.12 + h_in + 0.22
-    sh = STATS["shadow_areas"]
-    fig.text(0.05, 1 - y / H, "Largest shadow areas", fontproperties=FP("display", 700, 14), color=T["ink"], va="top")
-    fig.text(0.95, 1 - (y + 0.3) / H, "flights with a gap inside the area", fontproperties=FP("text", 400, 11), color=T["ink2"], va="top", ha="right")
-    for n, s_ in enumerate(sh[:6]):
-        yy = y + 0.58 + n * 0.29
-        fig.text(0.05, 1 - yy / H, f"{s_['rank']}", fontproperties=FP("display", 700, 13), color=T["ink"], va="top")
-        fig.text(0.13, 1 - yy / H, short(s_["name"]), fontproperties=FP("text", 700, 13), color=T["ink"], va="top")
-        fig.text(0.95, 1 - yy / H, f"{s_['legs_bridged_through']:,} flights", fontproperties=FP("text", 400, 13), color=T["ink2"], va="top", ha="right")
-    crop_footer(fig, theme, W, H, dpi, ["Hatched = shadow. Diamond = estimated receiver area.", "Data: adsb.lol (ODbL-1.0). Map: Natural Earth."], logo_h=0.28)
+    crop_scaffold(fig, theme, W, H, dpi, "Where AirLaneLog\ncannot hear: Asia", m, 0.78)
+    c = laea(92, 28)
+    e = (-4900e3, 4900e3, -2700e3, 2700e3)
+    w_in = W - 2 * m
+    h_in = w_in * (e[3] - e[2]) / (e[1] - e[0])
+    y_map = 1.6
+    ax = fig.add_axes([m / W, 1 - (y_map + h_in) / H, w_in / W, h_in / H], projection=c)
+    base_map(ax, theme, c, e, int(w_in * dpi), int(h_in * dpi), lw=1.4)
+    draw_shadows(ax, theme, lw=1.4)
+    draw_receivers(ax, theme, c, e, rings=None, ms=4.0, lw=1.4)
+    set_view(ax, e)
+    texts, marks = label_shadows(ax, theme, c, [1, 2, 7], fs=11, chip_size=4, offsets=LABEL_OFFSETS.get("asia", {}), names={2: "Central-eastern China", 3: "Arabian Sea", 4: "South China Sea", 8: "Bay of Bengal"}, chips=False)
+    check_labels(fig, ax, c, texts, marks, f"asia {theme}")
+    ea = STATS["regions"]["East Asia"]
+    y0 = y_map + h_in + 0.2
+    lines = [f"Only {ea['share_cells_with_any_position'] * 100:.0f}% of East Asian cells with traffic evidence are heard.",
+             f"{ea['legs_with_gap_share'] * 100:.0f}% of flights leaving East Asia hold a gap in their track."]
+    for k, ln in enumerate(lines):
+        fit_text(fig, m / W, 1 - (y0 + k * 0.27) / H, ln, lambda z: FP("text", 700, z), W - 2 * m, 10.5, 12.5, color=T["ink"], va="top")
+    legend_row(fig, theme, W, H, m, y0 + 0.7, 11)
+    credit_line(fig, theme, W, H, m, H - 0.17)
     return fig
 
 
@@ -586,11 +739,13 @@ def save(fig, stem, dpi, svg=False):
 
 if __name__ == "__main__":
     themes = ["light", "dark"] if len(sys.argv) < 2 or sys.argv[1] == "both" else [sys.argv[1]]
-    kinds = ["master", "square", "portrait"] if len(sys.argv) < 3 or sys.argv[2] == "all" else [sys.argv[2]]
+    kinds = ["master", "square", "portrait", "asia"] if len(sys.argv) < 3 or sys.argv[2] == "all" else [sys.argv[2]]
     for th in themes:
         if "master" in kinds:
             save(render_master(th), f"airlanelog_coverage_master_{th}", 300, svg=True)
         if "square" in kinds:
-            save(render_square(th), f"airlanelog_coverage_1200x1200_{th}", 200)
+            save(render_world_crop(th, 6.0, 6.0), f"airlanelog_coverage_1200x1200_{th}", 200)
         if "portrait" in kinds:
-            save(render_portrait(th), f"airlanelog_coverage_1080x1350_{th}", 200)
+            save(render_world_crop(th, 5.4, 6.75), f"airlanelog_coverage_1080x1350_{th}", 200)
+        if "asia" in kinds:
+            save(render_asia(th), f"airlanelog_coverage_1200x1200_asia_{th}", 200)
