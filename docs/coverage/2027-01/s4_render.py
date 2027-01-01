@@ -448,14 +448,18 @@ def legend_panel(fig, theme, rect, fs=10.5):
     step = 0.128
     y = 0.955
     bold = lambda yy, s_: ax.text(0.21, yy, s_, fontproperties=FP("text", 700, fs), color=T["ink"], va="center", ha="left")
-    sub = lambda yy, s_: ax.text(0.21, yy, s_, fontproperties=FP("text", 400, fs - 0.5), color=T["ink2"], va="center", ha="left")
+    avail = rect[2] * fig.get_size_inches()[0] * 0.79 - 0.05  # inches between the text start and the right margin
+
+    def sub(yy, s_):
+        lines = wrap_to_width(fig, s_, FP("text", 400, fs - 0.5), avail)
+        for k, ln in enumerate(lines):
+            ax.text(0.21, yy - k * 0.036, ln, fontproperties=FP("text", 400, fs - 0.5), color=T["ink2"], va="center", ha="left")
     ax.text(0.0, y, "How to read it", fontproperties=FP("display", 700, fs + 3), color=T["ink"], va="center", ha="left")
     y -= step * 0.95
     ax.imshow(T["ramp"][None, ::4], extent=(0.0, 0.17, y - 0.04, y + 0.04), aspect="auto", zorder=2)
     ax.add_patch(Rectangle((0.0, y - 0.04), 0.17, 0.08, fill=False, ec=T["line"], lw=0.6))
     bold(y + 0.028, "Received positions, cruise (FL250+)")
-    sub(y - 0.03, ("paler = fewer, darker = more" if theme == "light" else "darker = fewer, brighter = more")
-        + f"; per 55 km cell, 5 to {int(round(VMAX, -2)):,}")
+    sub(y - 0.03, f"5 to {int(round(VMAX, -2)):,} per cell; " + ("darker = more" if theme == "light" else "brighter = more"))
     y -= step
     ax.add_patch(Rectangle((0.0, y - 0.04), 0.17, 0.08, fill=False, ec=T["hatch"], hatch="///", lw=0.8))
     bold(y + 0.028, "Shadow area (numbered)")
@@ -479,9 +483,27 @@ def legend_panel(fig, theme, rect, fs=10.5):
     return ax
 
 
-def footer_text(fig, theme, x, y, lines, fs):
+def wrap_to_width(fig, text, fp, width_in):
+    """Greedy word wrap by measured width (inches) in the given font."""
+    rend = fig.canvas.get_renderer()
+    out, cur = [], ""
+    for word in text.split():
+        trial = (cur + " " + word).strip()
+        t = fig.text(0, 0, trial, fontproperties=fp)
+        w = t.get_window_extent(rend).width / fig.dpi
+        t.remove()
+        if w > width_in and cur:
+            out.append(cur)
+            cur = word
+        else:
+            cur = trial
+    return out + [cur]
+
+
+def footer_text(fig, theme, x, y, lines, fs, width_in):
     T = THEMES[theme]
-    fig.text(x, y, "\n".join(lines), fontproperties=FP("text", 400, fs), color=T["ink2"], ha="left", va="top", linespacing=1.45)
+    wrapped = [ln2 for ln in lines for ln2 in wrap_to_width(fig, ln, FP("text", 400, fs), width_in)]
+    fig.text(x, y, "\n".join(wrapped), fontproperties=FP("text", 400, fs), color=T["ink2"], ha="left", va="top", linespacing=1.45)
 
 
 CREDIT = ("Positions: adsb.lol archive (ODbL-1.0), cleaned and thinned by AirLaneLog.  Basemap: Natural Earth (public domain).  "
@@ -538,7 +560,7 @@ def box_outline(ax, theme, world_crs_, inset_crs, e, lw=1.0):
 
 def render_master(theme, dpi=300):
     T = THEMES[theme]
-    W, H = 16.0, 14.6
+    W, H = 16.0, 15.0
     MT = 2.1  # top of the world map
     fig = plt.figure(figsize=(W, H), dpi=dpi, facecolor=T["bg"])
     tot = STATS["totals"]
@@ -546,10 +568,10 @@ def render_master(theme, dpi=300):
     f = lambda xin, yin_top, win, hin: [xin / W, 1 - (yin_top + hin) / H, win / W, hin / H]
     put_logo_left(fig, theme, 0.5, 0.3, 0.55, dpi)
     fig.text(0.5 / W, 1 - 1.08 / H, "Where AirLaneLog hears aircraft, and where it does not", fontproperties=FP("display", 700, 28), color=T["ink"], va="top")
-    fig.text(0.5 / W, 1 - 1.66 / H,
-             f"25 to 30 December 2026 (UTC)   ·   {tot['positions'] / 1e6:.1f} million positions, {tot['legs']:,} flights   ·   equal-area grid, 55 km cells   ·   "
-             f"{n_areas} estimated receiver areas   ·   {N_SH} largest shadow areas numbered",
-             fontproperties=FP("text", 400, 13), color=T["ink2"], va="top")
+    sub_txt = (f"25 to 30 December 2026 (UTC)   ·   {tot['positions'] / 1e6:.1f} million positions, {tot['legs']:,} flights   ·   equal-area grid, 55 km cells   ·   "
+               f"{n_areas} estimated receiver areas   ·   {N_SH} largest shadow areas numbered")
+    fig.text(0.5 / W, 1 - 1.66 / H, "\n".join(wrap_to_width(fig, sub_txt, FP("text", 400, 13), W - 1.0)), fontproperties=FP("text", 400, 13),
+             color=T["ink2"], va="top")
 
     crs = world_crs()
     ext = world_extent(crs)
@@ -585,7 +607,7 @@ def render_master(theme, dpi=300):
     x_leg = 0.5 + 2 * (w_in + 0.3)
     legend_panel(fig, theme, f(x_leg, y_top + 0.42, W - 0.5 - x_leg, 3.9), fs=10.5)
     y_f = y_top + 0.42 + 3.95 + 0.25
-    footer_text(fig, theme, 0.5 / W, 1 - y_f / H, METHOD_LINES + [CREDIT], 9.6)
+    footer_text(fig, theme, 0.5 / W, 1 - y_f / H, METHOD_LINES + [CREDIT], 9.6, W - 1.0)
     return fig
 
 
@@ -727,7 +749,26 @@ def render_asia(theme, dpi=200):
     return fig
 
 
-def save(fig, stem, dpi, svg=False):
+def check_margins(fig, name, margin_in, tol=0.03):
+    """No text may leave the canvas or cross the margin (same margin on the left and right)."""
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    W, H = fig.get_size_inches()
+    bad = []
+    for t in fig.findobj(matplotlib.text.Text):
+        if not t.get_visible() or not t.get_text().strip():
+            continue
+        bb = matplotlib.text.Text.get_window_extent(t, rend)
+        x0, x1, y0, y1 = bb.x0 / fig.dpi, bb.x1 / fig.dpi, bb.y0 / fig.dpi, bb.y1 / fig.dpi
+        if x0 < margin_in - tol or x1 > W - margin_in + tol or y0 < margin_in * 0.4 - tol or y1 > H - tol:
+            bad.append(f"'{t.get_text()[:40]}' x {x0:.2f}-{x1:.2f} of {W:.2f}, y {y0:.2f}-{y1:.2f}")
+    print(f"margin check {name}: " + ("clean" if not bad else "; ".join(bad)), flush=True)
+    return bad
+
+
+def save(fig, stem, dpi, svg=False, margin=0.3):
+    if check_margins(fig, stem, margin):
+        raise SystemExit(f"text outside margins in {stem}")
     fig.savefig(OUT / f"{stem}.png", dpi=dpi, facecolor=fig.get_facecolor())
     if svg:
         fig.savefig(OUT / f"{stem}.pdf", facecolor=fig.get_facecolor())
@@ -742,10 +783,10 @@ if __name__ == "__main__":
     kinds = ["master", "square", "portrait", "asia"] if len(sys.argv) < 3 or sys.argv[2] == "all" else [sys.argv[2]]
     for th in themes:
         if "master" in kinds:
-            save(render_master(th), f"airlanelog_coverage_master_{th}", 300, svg=True)
+            save(render_master(th), f"airlanelog_coverage_master_{th}", 300, svg=True, margin=0.5)
         if "square" in kinds:
             save(render_world_crop(th, 6.0, 6.0), f"airlanelog_coverage_1200x1200_{th}", 200)
         if "portrait" in kinds:
-            save(render_world_crop(th, 5.4, 6.75), f"airlanelog_coverage_1080x1350_{th}", 200)
+            save(render_world_crop(th, 5.4, 6.75), f"airlanelog_coverage_1080x1350_{th}", 200, margin=0.27)
         if "asia" in kinds:
             save(render_asia(th), f"airlanelog_coverage_1200x1200_asia_{th}", 200)
