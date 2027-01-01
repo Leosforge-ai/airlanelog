@@ -118,6 +118,8 @@ def _verified_with_priors(monkeypatch):
         n = real(db)
         db.execute("INSERT INTO silver_star.dim_allocation_load_prior VALUES ('A320', 0.8, 0, NULL, 'SYNTHETIC-PRIOR', FALSE) ON CONFLICT DO NOTHING")
         db.execute("UPDATE silver_star.dim_factor_set SET is_disaggregation_verified=TRUE, rfi_co2_basis='SOURCE_EXACT' WHERE standard_id='ISO14083_CORSIA'")
+        # The registry ships no seat prior (the FAA file has no seat column), so the test supplies a synthetic one.
+        db.execute("UPDATE silver_star.dim_aircraft_type SET seat_prior=180 WHERE doc8643_typecode='A320'")
         return n
 
     monkeypatch.setattr(pipeline.load, "load_aircraft_types", wrapped)
@@ -368,6 +370,8 @@ def test_layered_load_priors_reach_the_allocation_manifest_audit_and_gold(tmp_pa
     def verified(db):
         n = real(db)
         db.execute("UPDATE silver_star.dim_factor_set SET is_disaggregation_verified=TRUE, rfi_co2_basis='SOURCE_EXACT' WHERE standard_id='ISO14083_CORSIA'")
+        # The registry ships no seat prior (the FAA file has no seat column), so the test supplies a synthetic one.
+        db.execute("UPDATE silver_star.dim_aircraft_type SET seat_prior=180 WHERE doc8643_typecode='A320'")
         return n
 
     monkeypatch.setattr(pipeline.load, "load_aircraft_types", verified)
