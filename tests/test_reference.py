@@ -175,12 +175,17 @@ def test_full_build_is_reproducible():
 def test_registry_covers_all_types_and_flags_unverified():
     entries, ref = aircraft.load_registry()
     aircraft.validate_coverage()
-    assert ref["version"] == "m3-3"
+    assert ref["version"] == "m3-4"
     assert entries["A20N"].mtow_kg == 79000
     assert entries["A20N"].mtow_source == "FAA ACD MTOW_lb 174165 lb"
-    assert all(not e.seat_verified and not e.mtow_verified for e in entries.values())
-    # The FAA file has no seat column: no seat prior ships, and nothing from OpenAP is in the registry.
-    assert all(e.seats is None and not e.seat_source for e in entries.values())
+    assert all(not e.mtow_verified for e in entries.values())
+    # The FAA file has no seat column: the seat priors are the manufacturers' typical seating, each with its own document and access date.
+    seated = {c: e for c, e in entries.items() if e.seats is not None}
+    assert set(seated) == {"A318", "A332", "AT75", "AT76", "B734", "B735", "B738", "B744", "B748", "B752", "B763", "B773", "B77L", "B77W", "E290"}
+    assert all(e.seat_verified and "accessed 2027-01-01" in e.seat_source and "https://" in e.seat_source for e in seated.values())
+    assert all("openap" not in e.seat_source.lower() for e in entries.values())
+    assert all(not e.seat_verified and not e.seat_source for c, e in entries.items() if c not in seated)  # E195 and SU95 have no manufacturer figure yet
+    assert all(0 < e.seats < 600 for e in seated.values())
     assert sum(e.mtow_kg is not None for e in entries.values()) == 33
     assert all(e.mtow_source.startswith("FAA ACD") for e in entries.values() if e.mtow_kg is not None)
 
@@ -191,6 +196,9 @@ def test_registry_loads_type_level_rows_only(db):
     assert db.execute(
         "SELECT seat_prior, mtow_prior_kg, seat_verified, mtow_verified FROM dim_aircraft_type WHERE doc8643_typecode='A20N'"
     ).fetchone() == (None, 79000, False, False)
+    assert db.execute(
+        "SELECT seat_prior, seat_verified FROM dim_aircraft_type WHERE doc8643_typecode='B738'"
+    ).fetchone() == (160, True)
     assert db.execute(
         "SELECT aircraft_version_sk,aircraft_sk FROM dim_aircraft_scd2"
     ).fetchall() == [(-1, -1)]

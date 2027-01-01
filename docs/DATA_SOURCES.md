@@ -220,12 +220,23 @@ priors from the FAA Aircraft Characteristics Database (US government
 publication, `ACD_Data` sheet, column `MTOW_lb`, file modified 2025-01-03),
 converted at 0.45359237 kg per lb and rounded to whole kilograms. The ACD
 lists one value per ICAO designator and names the manufacturer manual as its
-origin. It has no seat column, so the registry carries no seat counts: legs
-without a T-100 seat figure use the T-100 class and distance default. The
-MTOW prior does not enter the emissions calculation. Earlier versions of the
+origin. It has no seat column. Seat priors come from the manufacturers (below).
+The MTOW prior does not enter the emissions calculation. Earlier versions of the
 registry (until 2026-12) held seat and MTOW values transcribed from OpenAP
 2.6.2 data; nothing from OpenAP is in the registry now, and runs published
 before then carry the seat basis `OPENAP_MAX`.
+
+### Manufacturer seat priors (step 2 of the seat rule)
+
+Seat order: (1) BTS T-100 seats observed for the type, (2) the manufacturer's typical seating for the type (`seat_basis` = `TYPE_SEAT_PRIOR`), (3) the T-100
+class and distance default. Rule of step 2: the manufacturer's own published typical seating for the standard cabin of the type, typical two-class for mainline
+jets and typical single-class for regional jets and turboprops where that is how the manufacturer publishes it, the three-class total where only that is
+published (747-400, 747-8), never the maximum certified or exit-limit figure. Each value is in `seeds/aircraft_registry.toml` with its document, section and URL
+(accessed 2027-01-01): Airbus Aircraft Characteristics (A318, A330), Boeing Airplane Characteristics for Airport Planning (737, 747, 757, 767, 777), Embraer E-Jets E2
+Airport Planning Manual (E190-E2), ATR 72-500 and 72-600 specification documents. Only the seat count, a fact, is taken; no text or figure is copied. Types without a
+figure (E195, SU95, and every type not listed) stay on step 3. Dedicated freighters take no seat prior.
+**Note of 2027-01-01:** step 2 applies from the first day prepared after this change is merged. Days already published keep the seat count and the
+seat basis they were published with.
 
 ## Inputs and references
 

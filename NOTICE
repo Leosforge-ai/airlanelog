@@ -40,7 +40,14 @@ tables), which are not subject to copyright in the United States.
 Maximum take-off mass priors for 33 aircraft types are from the FAA
 Aircraft Characteristics Database (US government publication, file modified
 2025-01-03), converted from pounds to kilograms. They are marked unverified
-in the seed. No seat counts ship.
+in the seed.
+
+Seat priors for 15 aircraft types (second step of the seat rule) are the
+typical seating published by the manufacturers in their own airport planning
+documents, specification sheets and brochures (Airbus, Boeing, Embraer, ATR;
+document, section and URL per type in the seed, accessed 2027-01-01). Only the
+seat count, a fact, is used. They apply from the first day prepared after the
+change of 2027-01-01 is merged; days already published are unchanged.
 
 OpenAP (LGPL-3.0, data folder GPL-3.0) is a dependency for fuel flow,
 installed from PyPI and imported only in the isolated fuel worker; no OpenAP

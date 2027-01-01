@@ -1,8 +1,15 @@
-version = "m3-3"
+version = "m3-4"
 # MTOW priors: FAA Aircraft Characteristics Database (ACD_Data sheet, column MTOW_lb, file modified 2025-01-03), a US government
 # publication. The pound value is converted at 0.45359237 kg per lb and rounded to whole kilograms. The ACD lists one value per ICAO
-# designator; its dictionary names the aircraft manufacturer manual as the origin. No seat counts ship: the ACD has no seat column, so
-# seats stay NULL and the load priors use the BTS T-100 class and distance default. Missing values remain NULL.
+# designator; its dictionary names the aircraft manufacturer manual as the origin. Missing values remain NULL.
+#
+# Seat priors (seats, the second step of the seat rule, label TYPE_SEAT_PRIOR; applied from the first day prepared after 2027-01-01):
+# the manufacturer's own published typical seating for the standard cabin of the type, as its airport planning document, specification
+# sheet or brochure gives it: the typical two-class figure for mainline jets (Airbus, Boeing), the typical single-class figure for
+# regional jets and turboprops (Embraer, ATR), and the three-class total where the manufacturer publishes only that for the type
+# (747-400, 747-8). Never the maximum certified or exit-limit figure. Every value names its manufacturer document and the access date in
+# seat_source. A type without a manufacturer figure keeps seats NULL and stays on the BTS T-100 class and distance default.
+# The seat order is: (1) BTS T-100 seats observed for the type, (2) this prior, (3) the T-100 class and distance default.
 
 [[types]]
 code = "A19N"
@@ -37,9 +44,11 @@ mtow_verified = false
 
 [[types]]
 code = "A318"
+seats = 132
+seat_source = "Airbus Aircraft Characteristics AC A318 (Jul 2026), 'Standard Seating Capacity 132 (Single-Class)', https://mediaassets.airbus.com/pm_38_916_916233-ndc78dwuma.pdf?fileName=aca31801-jul-2026.pdf, accessed 2027-01-01"
 mtow_kg = 68000
 mtow_source = "FAA ACD MTOW_lb 149914 lb"
-seat_verified = false
+seat_verified = true
 mtow_verified = false
 
 [[types]]
@@ -65,9 +74,11 @@ mtow_verified = false
 
 [[types]]
 code = "A332"
+seats = 247
+seat_source = "Airbus Aircraft Characteristics AC A330 (Dec 2026), 'Standard Seating Capacity A330-200: 247 (in a two class layout)', https://mediaassets.airbus.com/pm_38_947_947445-4pkcw1ooov.pdf?fileName=ac-a330-dec-2026.pdf, accessed 2027-01-01"
 mtow_kg = 242000
 mtow_source = "FAA ACD MTOW_lb 533519 lb"
-seat_verified = false
+seat_verified = true
 mtow_verified = false
 
 [[types]]
@@ -155,12 +166,16 @@ mtow_verified = false
 
 [[types]]
 code = "AT75"
-seat_verified = false
+seats = 68
+seat_source = "ATR 72-500 specification sheet, 'STANDARD CONFIGURATION 68 seats' (68 pax at 31” pitch, single class), https://www.atr-aircraft.com/wp-content/uploads/2020/07/72-500.pdf, accessed 2027-01-01"
+seat_verified = true
 mtow_verified = false
 
 [[types]]
 code = "AT76"
-seat_verified = false
+seats = 72
+seat_source = "ATR 72-600 brochure, 'STANDARD CONFIGURATION 72 seats at 29” pitch' (single class), https://www.atr-aircraft.com/wp-content/uploads/2026/11/260611-Digital-72_600Brochure-3.pdf, accessed 2027-01-01"
+seat_verified = true
 mtow_verified = false
 
 [[types]]
@@ -214,14 +229,18 @@ mtow_verified = false
 
 [[types]]
 code = "B734"
+seats = 146
+seat_source = "Boeing Airplane Characteristics for Airport Planning D6-58325-6 Rev E (Nov 2023) 2.1.7 Model 737-400, two-class 146 (8 first + 138 economy), https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737CL_REV_E.pdf, accessed 2027-01-01"
 mtow_kg = 68039
 mtow_source = "FAA ACD MTOW_lb 150000 lb"
-seat_verified = false
+seat_verified = true
 mtow_verified = false
 
 [[types]]
 code = "B735"
-seat_verified = false
+seats = 108
+seat_source = "Boeing Airplane Characteristics for Airport Planning D6-58325-6 Rev E (Nov 2023) 2.1.8 Model 737-500, two-class 108 (8 first + 100 economy), https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737CL_REV_E.pdf, accessed 2027-01-01"
+seat_verified = true
 mtow_verified = false
 
 [[types]]
@@ -238,9 +257,11 @@ mtow_verified = false
 
 [[types]]
 code = "B738"
+seats = 160
+seat_source = "Boeing Airplane Characteristics for Airport Planning D6-58325-7 Rev C (Oct 2025) 2.1.3 Model 737-800, two-class 160, https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf, accessed 2027-01-01"
 mtow_kg = 79016
 mtow_source = "FAA ACD MTOW_lb 174200 lb"
-seat_verified = false
+seat_verified = true
 mtow_verified = false
 
 [[types]]
@@ -257,23 +278,29 @@ mtow_verified = false
 
 [[types]]
 code = "B744"
+seats = 400
+seat_source = "Boeing Airplane Characteristics for Airport Planning D6-58326-1 Rev F (Dec 2024) 2.1.1 Model 747-400, typical seating including upper deck: 42 business upper deck + 24 first, 32 business, 302 economy main deck = 400 (three-class), https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-400_Rev_F.pdf, accessed 2027-01-01"
 mtow_kg = 412769
 mtow_source = "FAA ACD MTOW_lb 910000 lb"
-seat_verified = false
+seat_verified = true
 mtow_verified = false
 
 [[types]]
 code = "B748"
+seats = 515
+seat_source = "Boeing Airplane Characteristics for Airport Planning D6-58326-3 Rev E (Jan 2026) 2.1.2 Model 747-8, typical seating including upper deck: 48 business upper deck + 19 first, 96 business, 352 economy main deck = 515 (three-class), https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-8_Rev_E.pdf, accessed 2027-01-01"
 mtow_kg = 447696
 mtow_source = "FAA ACD MTOW_lb 987000 lb"
-seat_verified = false
+seat_verified = true
 mtow_verified = false
 
 [[types]]
 code = "B752"
+seats = 186
+seat_source = "Boeing Airplane Characteristics for Airport Planning D6-58327 Rev H (Dec 2024) 2.1.1 Model 757-200, two-class 186 (16 first + 170 economy), https://www.boeing.com/content/dam/boeing/v2/airports/acaps/757_Rev_H.pdf, accessed 2027-01-01"
 mtow_kg = 115893
 mtow_source = "FAA ACD MTOW_lb 255500 lb"
-seat_verified = false
+seat_verified = true
 mtow_verified = false
 
 [[types]]
@@ -288,9 +315,11 @@ mtow_verified = false
 
 [[types]]
 code = "B763"
+seats = 261
+seat_source = "Boeing Airplane Characteristics for Airport Planning D6-58328 Rev K (Dec 2024) 2.1.3 Model 767-300 and 2.1.4 767-300ER, mixed class 261 (24 first + 237 economy), https://www.boeing.com/content/dam/boeing/v2/airports/acaps/767_REV_K.pdf, accessed 2027-01-01"
 mtow_kg = 186880
 mtow_source = "FAA ACD MTOW_lb 412000 lb"
-seat_verified = false
+seat_verified = true
 mtow_verified = false
 
 [[types]]
@@ -307,21 +336,27 @@ mtow_verified = false
 
 [[types]]
 code = "B773"
+seats = 451
+seat_source = "Boeing Airplane Characteristics for Airport Planning D6-58329-1 Rev E (Dec 2024) 2.1.4 Model 777-300, two-class 451 (40 first + 411 economy), https://www.boeing.com/content/dam/boeing/v2/airports/acaps/777-200-200ER-300_Rev_E.pdf, accessed 2027-01-01"
 mtow_kg = 299371
 mtow_source = "FAA ACD MTOW_lb 660000 lb"
-seat_verified = false
+seat_verified = true
 mtow_verified = false
 
 [[types]]
 code = "B77L"
-seat_verified = false
+seats = 279
+seat_source = "Boeing Airplane Characteristics for Airport Planning D6-58329-2 Rev G (Dec 2024) 2.1.1 Model 777-200LR, typical seating two class 279 (42 first + 237 economy), https://www.boeing.com/content/dam/boeing/v2/airports/acaps/777-200LR-300ER-F_Rev_G.pdf, accessed 2027-01-01"
+seat_verified = true
 mtow_verified = false
 
 [[types]]
 code = "B77W"
+seats = 339
+seat_source = "Boeing Airplane Characteristics for Airport Planning D6-58329-2 Rev G (Dec 2024) 2.1.1 Model 777-300ER, typical seating two class 339 (56 first + 283 economy), https://www.boeing.com/content/dam/boeing/v2/airports/acaps/777-200LR-300ER-F_Rev_G.pdf, accessed 2027-01-01"
 mtow_kg = 351534
 mtow_source = "FAA ACD MTOW_lb 775000 lb"
-seat_verified = false
+seat_verified = true
 mtow_verified = false
 
 [[types]]
@@ -465,7 +500,9 @@ mtow_verified = false
 
 [[types]]
 code = "E290"
-seat_verified = false
+seats = 104
+seat_source = "Embraer E-Jets E2 Airport Planning Manual APM 5824 Rev 25 (29 Nov 2024) 2.3 Embraer 190-E2, 104 passengers single class at 31 in pitch nominal, https://embraer.com/media/vmsjxvk5/e-jets-e2_apm_e-jetse2.pdf, accessed 2027-01-01"
+seat_verified = true
 mtow_verified = false
 
 [[types]]
