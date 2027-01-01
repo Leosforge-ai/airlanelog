@@ -24,7 +24,7 @@ TYPE_ALL_CARRIERS = 78.4           # ASSUMPTION: set equal to the class default
 # Freighter payload per departure is not measured separately, the same kilograms are used and the relative figure is large.
 
 [seats]
-# The manufacturer seat priors (seeds/aircraft_registry.toml, from 2027-01) against reported seats per departure: the 8 of the 15 types with a prior that
+# The manufacturer seat priors (seeds/aircraft_registry.toml, from 2027-01) against reported seats per departure: the 8 of the 16 types with a prior that
 # also have a T-100 type average over all carriers of 100 or more departures (A332, B734, B738, B744, B748, B752, B763, B77W; BTS T-100, 2025-10 to 2026-09,
 # `loadpriors.measure_seat_bias` logic on the TYPE_ALL_CARRIERS SEATS cells). Relative difference of the prior to the reported average, in percent.
 # Eight types are a small sample and the largest errors are the 747s (a three-class total against the mostly single-class seats US carriers report), so the

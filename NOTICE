@@ -42,7 +42,7 @@ Aircraft Characteristics Database (US government publication, file modified
 2025-01-03), converted from pounds to kilograms. They are marked unverified
 in the seed.
 
-Seat priors for 15 aircraft types (second step of the seat rule) are the
+Seat priors for 16 aircraft types (second step of the seat rule) are the
 typical seating published by the manufacturers in their own airport planning
 documents, specification sheets and brochures (Airbus, Boeing, Embraer, ATR;
 document, section and URL per type in the seed, accessed 2027-01-01). Only the

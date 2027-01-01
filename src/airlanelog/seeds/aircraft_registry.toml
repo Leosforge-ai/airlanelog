@@ -1,4 +1,4 @@
-version = "m3-4"
+version = "m3-5"
 # MTOW priors: FAA Aircraft Characteristics Database (ACD_Data sheet, column MTOW_lb, file modified 2025-01-03), a US government
 # publication. The pound value is converted at 0.45359237 kg per lb and rounded to whole kilograms. The ACD lists one value per ICAO
 # designator; its dictionary names the aircraft manufacturer manual as the origin. Missing values remain NULL.
@@ -493,9 +493,11 @@ mtow_verified = false
 
 [[types]]
 code = "E195"
+seats = 116
+seat_source = "Embraer E195 Specifications sheet (May 2017), single class configuration '116 seats at 32\u201d/31\u201d pitch' (the sheet also lists dual class 100 and high density 124; the single-class layout is taken, as for the other regional jets), original https://www.embraercommercialaviation.com/wp-content/uploads/2017/02/Embraer_spec_195_web.pdf (now 404), read from the Internet Archive snapshot 20250707125314 https://web.archive.org/web/20250707125314id_/https://www.embraercommercialaviation.com/wp-content/uploads/2017/02/Embraer_spec_195_web.pdf (file SHA-256 b0ec442e440ea7cc5e3853c24f4771d27035986bb4aff5a66ca735a85d53ba9d), accessed 2027-01-01"
 mtow_kg = 52290
 mtow_source = "FAA ACD MTOW_lb 115280 lb"
-seat_verified = false
+seat_verified = true
 mtow_verified = false
 
 [[types]]

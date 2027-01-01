@@ -233,8 +233,8 @@ class and distance default. Rule of step 2: the manufacturer's own published typ
 jets and typical single-class for regional jets and turboprops where that is how the manufacturer publishes it, the three-class total where only that is
 published (747-400, 747-8), never the maximum certified or exit-limit figure. Each value is in `seeds/aircraft_registry.toml` with its document, section and URL
 (accessed 2027-01-01): Airbus Aircraft Characteristics (A318, A330), Boeing Airplane Characteristics for Airport Planning (737, 747, 757, 767, 777), Embraer E-Jets E2
-Airport Planning Manual (E190-E2), ATR 72-500 and 72-600 specification documents. Only the seat count, a fact, is taken; no text or figure is copied. Types without a
-figure (E195, SU95, and every type not listed) stay on step 3. Dedicated freighters take no seat prior.
+Airport Planning Manual (E190-E2) and E195 specification sheet (single-class layout; the sheet is no longer on Embraer's site, read from the Internet Archive snapshot of 2025-07-07, SHA-256 in the seed), ATR 72-500 and 72-600 specification documents. Only the seat count, a fact, is taken; no text or figure is copied. Types without a
+figure (SU95, and every type not listed) stay on step 3. Dedicated freighters take no seat prior.
 **Note of 2027-01-01:** step 2 applies from the first day prepared after this change is merged. Days already published keep the seat count and the
 seat basis they were published with.
 
