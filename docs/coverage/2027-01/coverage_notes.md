@@ -1,5 +1,7 @@
 # AirLaneLog coverage and shadow map, 25 to 30 December 2026
 
+**Read first:** the map is the archive minus a filter (about 71% of the aircraft of a day are not counted), so it shows the adsb.lol network as seen through commercial flights. The coverage of the source itself, its access levels and the alternatives are in [`source_coverage.md`](source_coverage.md).
+
 Status: internal analysis for the owner. Nothing here is published, and no figure here is a product figure. It is a one-off look at where the positions in Silver come from and where they stop. The script, the numbers (`coverage_stats.json`) and the maps are in this folder.
 
 ## What is measured and what is estimated
@@ -173,6 +175,9 @@ uv run --no-project s3_stats.py       # shadow areas, region table, airports, wh
 uv run --no-project s5_finalise.py    # coverage_stats.json
 uv run --no-project s4_render.py      # maps: master (PNG, PDF), 1200x1200 and 1080x1350, light and dark
 uv run --no-project s6_notes.py       # this file
+uv run --no-project s7_source.py      # source_stats.json: what is dropped between the archive and the map, reach of the shadows from land
+uv run --no-project s9_source_notes.py  # source_coverage.md: coverage of the source itself, access levels, market context
+# s8_archive_footprint.py is prepared for a later run on one raw archive day (heavy, after 23:00 Berlin time, with the owner's approval)
 ```
 
 Credits: positions from the adsb.lol archive (ODbL-1.0), cleaned by AirLaneLog; Natural Earth (public domain) for land, coast and borders; Host Grotesk (SIL OFL 1.1) from the Leosforge brand kit, used for all text because Atkinson Hyperlegible Next has only a slashed zero. The shadow and receiver layers are a derived database of the archive: not for public release before the ODbL share-alike check of the owner.

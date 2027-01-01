@@ -29,6 +29,9 @@ cap = lambda t: t[:1].upper() + t[1:]
 w = lines.append
 w("# AirLaneLog coverage and shadow map, 25 to 30 December 2026")
 w("")
+w("**Read first:** the map is the archive minus a filter (about 71% of the aircraft of a day are not counted), so it shows the adsb.lol network as seen through commercial flights. "
+  "The coverage of the source itself, its access levels and the alternatives are in [`source_coverage.md`](source_coverage.md).")
+w("")
 w("Status: internal analysis for the owner. Nothing here is published, and no figure here is a product figure. It is a one-off look at "
   "where the positions in Silver come from and where they stop. The script, the numbers (`coverage_stats.json`) and the maps are in this folder.")
 w("")
@@ -201,6 +204,9 @@ w("uv run --no-project s3_stats.py       # shadow areas, region table, airports,
 w("uv run --no-project s5_finalise.py    # coverage_stats.json")
 w("uv run --no-project s4_render.py      # maps: master (PNG, PDF), 1200x1200 and 1080x1350, light and dark")
 w("uv run --no-project s6_notes.py       # this file")
+w("uv run --no-project s7_source.py      # source_stats.json: what is dropped between the archive and the map, reach of the shadows from land")
+w("uv run --no-project s9_source_notes.py  # source_coverage.md: coverage of the source itself, access levels, market context")
+w("# s8_archive_footprint.py is prepared for a later run on one raw archive day (heavy, after 23:00 Berlin time, with the owner's approval)")
 w("```")
 w("")
 w("Credits: positions from the adsb.lol archive (ODbL-1.0), cleaned by AirLaneLog; Natural Earth (public domain) for land, coast and borders; "
