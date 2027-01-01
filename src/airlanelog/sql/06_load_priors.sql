@@ -12,7 +12,7 @@ SELECT l.leg_key, op.icao_airline_code AS operator_icao, a.doc8643_typecode AS t
        CASE WHEN oa.country_iso2 IS NULL OR da.country_iso2 IS NULL OR l.gcd_km IS NULL THEN NULL
             WHEN oa.country_iso2 = da.country_iso2 THEN 'DOMESTIC'
             WHEN l.gcd_km < __DESNZ_BOUNDARY_KM__ THEN 'SHORT' ELSE 'LONG' END AS haul,
-       coalesce(a.seats_installed, ty.seat_prior) AS type_seats
+       coalesce(a.seats_installed, IF(l.flight_purpose = 'DEDICATED_FREIGHTER', NULL, ty.seat_prior)) AS type_seats  -- a passenger cabin count says nothing about a freighter
 FROM silver_star.dim_run_manifest m
 JOIN silver_star.fact_flight_leg l ON l.leg_build_run_id = m.leg_build_run_id
 JOIN silver_star.dim_aircraft_scd2 a ON a.aircraft_version_sk = l.aircraft_version_sk
@@ -39,7 +39,8 @@ UNION ALL BY NAME SELECT 'FREIGHTER_KG' AS measure, 'REVIEWED_TYPE' AS grain, do
        freighter_cargo_kg AS value, 1.0 AS n_departures, source_ref AS source_code, 0 AS rank, is_observed
        FROM silver_star.dim_allocation_load_prior WHERE freighter_cargo_kg IS NOT NULL;
 
--- Seats of a body class and distance band are only a last resort, behind the seat prior of the type registry (if one is set).
+-- Seat order: (1) T-100 seats observed for the type (any carrier layer), (2) the manufacturer seat prior of the type registry (TYPE_SEAT_PRIOR, if one is set),
+-- (3) the T-100 average of the body class and distance band, the last resort. Dedicated freighters take no seat prior.
 CREATE TEMP TABLE lp_seat_class AS
 SELECT g.leg_key, p.value AS class_seats, p.n_departures AS class_seats_n,
        strftime(p.ref_period_start, '%Y-%m') || '..' || strftime(p.ref_period_end, '%Y-%m') AS class_seats_period, p.source_code AS class_seats_source

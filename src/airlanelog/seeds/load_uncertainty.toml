@@ -2,7 +2,7 @@
 # (`loadpriors.measure_errors` and `measure_seat_bias`, run by hand on the T-100 tables built by `build_t100`). Cells are carrier x route x type with 20 or more
 # departures. Each figure is the 68th percentile of the absolute error, in load-factor points, or kilograms of cargo per departure.
 # The month-to-month spread inside a cell stands in for flight-to-flight variation, which T-100 does not publish.
-version = "m8b-1"
+version = "m8b-2"
 # Remeasured after the minimum load factor of 5% (seeds/load_sources.toml) removed 22 cells that were not passenger service.
 
 [lf_sigma_points]
@@ -24,16 +24,22 @@ TYPE_ALL_CARRIERS = 78.4           # ASSUMPTION: set equal to the class default
 # Freighter payload per departure is not measured separately, the same kilograms are used and the relative figure is large.
 
 [seats]
-# The seat maxima of the former prior (until 2026-12) against reported seats per departure, 29 types, departure weighted (T-100, same window).
-# No registry seat prior ships now, so the TYPE_SEAT_PRIOR basis below is not reached; its spread is the value measured for the former maxima, kept until a sourced prior is measured.
-seat_prior_over_reported_weighted_mean_pct = 19.3
-seat_prior_over_reported_median_pct = 23.3
-seat_prior_abs_p68_pct = 52.5
+# The manufacturer seat priors (seeds/aircraft_registry.toml, from 2027-01) against reported seats per departure: the 8 of the 15 types with a prior that
+# also have a T-100 type average over all carriers of 100 or more departures (A332, B734, B738, B744, B748, B752, B763, B77W; BTS T-100, 2025-10 to 2026-09,
+# `loadpriors.measure_seat_bias` logic on the TYPE_ALL_CARRIERS SEATS cells). Relative difference of the prior to the reported average, in percent.
+# Eight types are a small sample and the largest errors are the 747s (a three-class total against the mostly single-class seats US carriers report). The types that use the prior
+# because T-100 has no cell for them (A318, AT75, AT76, B735, B77L, E195, E290) are not in it, so the figure may understate their error. The
+# 68th percentile is a coarse figure.
+seat_prior_over_reported_weighted_mean_pct = -3.3
+seat_prior_over_reported_median_pct = 5.7
+seat_prior_abs_p68_pct = 22.0
+# The seat maxima of the former prior (until 2026-12, basis OPENAP_MAX) were 19.3% too high on average (median 23.3%, 68th percentile of the absolute difference 52.5%, 29 types).
+former_max_abs_p68_pct = 52.5
 
 # Relative error of the seat count in percent (absolute 68th percentile) by seat basis. Seats reported for the carrier and type
 # (BTS_T100:CARRIER_*) carry none.
 [seat_sigma_pct]
-TYPE_SEAT_PRIOR = 52.5                                   # as above
+TYPE_SEAT_PRIOR = 22.0                                   # the manufacturer typical seating of the type, measured as above
 OPENAP_MAX = 52.5                                   # legacy basis of runs published before 2027-01 (the former OpenAP type maximum), kept so a rebuild or recompute of those runs keeps its seat error
 "BTS_T100:TYPE_ALL_CARRIERS" = 12.8                 # type average over the other carriers against one carrier, 249 carrier and type cells
 "BTS_T100:TYPE_ALL_CARRIERS_NON_US" = 14.7          # the same average against foreign operators that fly to the US, 109 cells. Not measured for operators that never fly to the US (European short-haul cabins), the error there may be larger

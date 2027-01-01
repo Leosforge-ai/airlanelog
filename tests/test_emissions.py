@@ -965,6 +965,50 @@ def test_a_class_default_seat_count_is_the_last_resort_behind_the_type_prior(db,
     )
 
 
+def test_seat_order_observed_then_manufacturer_prior_then_class_default(db, world):
+    from airlanelog import loadpriors
+
+    run, build = world
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    db.execute("UPDATE silver_star.dim_aircraft_type SET body_class='NARROWBODY'")
+    leg(db, run, build, 1, "SCHEDULED_PAX_BELLY", fuel=5000.0, gcd=1000.0)
+    v2(db, "SEATS", "CLASS_DISTANCE_DEFAULT", 123.0, body_class="NARROWBODY", distance_band="500-1500")
+    v2(db, "PAX_LF", "DESNZ_HAUL", 0.8, distance_band="SHORT")
+
+    def seats():
+        db.execute("DELETE FROM silver_star.fact_leg_load_prior")
+        loadpriors.resolve(db, run)
+        return db.execute("SELECT seats, seats_grain, seat_basis FROM silver_star.fact_leg_load_prior").fetchone()
+
+    assert seats() == (100.0, "TYPE_SEAT_PRIOR", "TYPE_SEAT_PRIOR")  # a type with a prior beats the class default
+    v2(db, "SEATS", "TYPE_ALL_CARRIERS", 150.0, n=900, doc8643_typecode="PAX1")
+    assert seats()[0] == 150.0  # seats observed for the type beat the manufacturer prior
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior_v2 WHERE measure = 'SEATS' AND grain = 'TYPE_ALL_CARRIERS'")
+    db.execute("UPDATE silver_star.dim_aircraft_type SET seat_prior = NULL")
+    assert seats() == (123.0, "CLASS_DISTANCE_DEFAULT", "BTS_T100:CLASS_DISTANCE_DEFAULT")  # a type without a prior falls to the class default
+
+
+def test_a_dedicated_freighter_takes_no_manufacturer_seat_prior(db, world):
+    from airlanelog import loadpriors
+
+    run, build = world
+    db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
+    db.execute("UPDATE silver_star.dim_aircraft_type SET body_class='NARROWBODY'")
+    freighter = leg(db, run, build, 1, "DEDICATED_FREIGHTER", fuel=5000.0, gcd=1000.0)
+    v2(db, "FREIGHTER_KG", "CLASS_DISTANCE_DEFAULT", 9000.0, body_class="NARROWBODY", distance_band="500-1500")
+    loadpriors.resolve(db, run)
+    assert db.execute("SELECT seats, seat_basis FROM silver_star.fact_leg_load_prior WHERE leg_key=?", [freighter]).fetchone() == (None, None)
+
+
+def test_the_manufacturer_seat_prior_reaches_the_disclosure_and_the_seat_error(db):
+    from airlanelog import disclosure, uncertainty
+
+    kind = next(k for k in disclosure.KINDS if k.code == "ASSUMED_SEATS")
+    assert db.execute(f"SELECT count(*) FROM (SELECT 'TYPE_SEAT_PRIOR' AS seat_basis) WHERE {kind.sql}").fetchone() == (1,)
+    assert "manufacturer" in kind.text
+    assert "WHEN 'TYPE_SEAT_PRIOR' THEN 22.0" in uncertainty.band_columns()
+
+
 def test_a_tiny_load_factor_still_carries_one_passenger(db, world):
     run, build = world
     db.execute("DELETE FROM silver_star.dim_allocation_load_prior")
@@ -1074,7 +1118,8 @@ def test_a_legacy_openap_max_leg_keeps_assumed_seats_and_its_seat_error(db):
     for basis, flagged in [("OPENAP_MAX", 1), ("TYPE_SEAT_PRIOR", 1), ("BTS_T100:CARRIER_TYPE", 0)]:
         assert db.execute(f"SELECT count(*) FROM (SELECT '{basis}' AS seat_basis) WHERE {kind.sql}").fetchone() == (flagged,)
     sigma = uncertainty.load_load_seed()["seat_sigma_pct"]
-    assert sigma["OPENAP_MAX"] == 52.5 == sigma["TYPE_SEAT_PRIOR"]
+    assert sigma["OPENAP_MAX"] == 52.5  # the legacy basis keeps the error it was published with
+    assert sigma["TYPE_SEAT_PRIOR"] == uncertainty.load_load_seed()["seats"]["seat_prior_abs_p68_pct"] == 22.0  # measured for the manufacturer priors
     assert "WHEN 'OPENAP_MAX' THEN 52.5" in uncertainty.band_columns()
 
 

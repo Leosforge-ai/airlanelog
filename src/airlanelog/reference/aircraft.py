@@ -6,9 +6,10 @@ public source exists; otherwise the value is ``NULL`` and the row is
 flagged ``seat_verified = FALSE`` / ``mtow_verified = FALSE``.
 
 The MTOW priors committed in ``seeds/aircraft_registry.toml`` come from the
-FAA Aircraft Characteristics Database (US government publication). It has no
-seat column, so no seat counts ship and the seat prior stays NULL. Never the
-OpenSky database and never tar1090-db.
+FAA Aircraft Characteristics Database (US government publication). The seat
+priors are the manufacturer's own published typical seating (rule in the seed
+file, one source and access date per value); a type without one stays NULL.
+Never the OpenSky database, never tar1090-db and never OpenAP.
 """
 
 from __future__ import annotations
